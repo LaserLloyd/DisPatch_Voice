@@ -31,9 +31,9 @@ def test_two_sessions_default_to_the_15_token_first_chunk():
 
 
 def test_bots_block_and_per_bot_defaults():
-    s = RtSettings.from_mapping({"bots": {"doxy": {"backchannel": True, "follow_up": "no"}, 7: {}, "x": "bad"}})
-    assert s.bots == {"doxy": {"backchannel": True}}
-    assert s.bot("doxy") == {"backchannel": True, "follow_up": True}
+    s = RtSettings.from_mapping({"bots": {"helper": {"backchannel": True, "follow_up": "no"}, 7: {}, "x": "bad"}})
+    assert s.bots == {"helper": {"backchannel": True}}
+    assert s.bot("helper") == {"backchannel": True, "follow_up": True}
     assert s.bot("sage", backend="advisor") == {"backchannel": False, "follow_up": False}
     assert s.bot("nova", backend="gateway") == {"backchannel": False, "follow_up": True}
     assert s.bot(None) == {"backchannel": False, "follow_up": True}

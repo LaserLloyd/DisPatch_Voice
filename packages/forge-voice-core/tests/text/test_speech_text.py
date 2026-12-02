@@ -33,26 +33,26 @@ GOLDEN = [
      ("That's one thousand two hundred fifty dollars and fifty cents, due October fifteenth, twenty "
      "twenty-six — about fifteen percent of the eight thousand four hundred dollars total. Call zero "
      "nine zero, one two three four, five six seven eight if it bounces.")),
-    ("Oct 9th was the 3rd session this week; the waist is 42.9 in and bench went up 10 lb to 185 lbs.",
-     ("October ninth was the third session this week; the waist is forty-two point nine in and bench "
-     "went up ten pounds to one hundred eighty-five pounds.")),
-    ("The deploy ran in 1.8 s per turn (1,000 turns, 2.5 GB RAM) on the Ryzen AI 9 365 at 35°C.",
+    ("Nov 4th was the 2nd ride this week; the shelf is 31.5 in wide and the bag went up 5 lb to 62 lbs.",
+     ("November fourth was the second ride this week; the shelf is thirty-one point five in wide and the bag "
+     "went up five pounds to sixty-two pounds.")),
+    ("The deploy ran in 1.8 s per turn (1,000 turns, 2.5 GB RAM) on the Acme Orbit 7 410 at 35°C.",
      ("The deploy ran in one point eight seconds per turn (one thousand turns, two point five "
-     "gigabytes RAM) on the Ryzen AI 9 365 at thirty-five degrees.")),
-    (("Here's the plan:\n- check the SOFA dates\n- email HR\n- see https://example.com/offer-letter "
+     "gigabytes RAM) on the Acme Orbit 7 410 at thirty-five degrees.")),
+    (("Here's the plan:\n- check the PVC pipes\n- email HQ\n- see https://example.com/assembly-guide "
      "and alex@example.com"),
-     ("Here's the plan: check the SOFA dates. email HR. see example dot com and alex at example dot "
+     ("Here's the plan: check the PVC pipes. email HQ. see example dot com and alex at example dot "
      "com")),
     ("Hmm 🤔 good question!! 🎉 Let me think… ✨", "Hmm good question!! Let me think..."),
     ("The API returns JSON; NASA and the USAF use it. OK?",
      "The API returns JSON; NASA and the USAF use it. OK?"),
-    (("*wags tail* Yes ma'am. *pants* On it. \"Where do you want it, boss?\" she asks, *tilting her "
+    (("*stirs the pot* Yes chef. *hums* On it. \"Where do you want it, chef?\" she asks, *tilting her "
      "head*."),
-     ("*wags tail* Yes ma'am. *pants* On it. \"Where do you want it, boss?\" she asks, *tilting her "
+     ("*stirs the pot* Yes chef. *hums* On it. \"Where do you want it, chef?\" she asks, *tilting her "
      "head*.")),
-    (("\"Missed four days,\" Rae says. \"Today is gym day.\" *She slides the plan across.* Then: "
+    (("\"Missed four days,\" Rae says. \"Today is ride day.\" *She slides the plan across.* Then: "
      "\"One session. That's all.\""),
-     ("\"Missed four days,\" Rae says. \"Today is gym day.\" *She slides the plan across.* Then: "
+     ("\"Missed four days,\" Rae says. \"Today is ride day.\" *She slides the plan across.* Then: "
      "\"One session. That's all.\"")),
     ("[chuckle] Octopuses have three hearts. [laugh] Anyway. [whisper] secret [sigh]",
      "[chuckle] Octopuses have three hearts. [laugh] Anyway. secret [sigh]"),
@@ -60,9 +60,9 @@ GOLDEN = [
     ("Sam said: ```python\nprint('hi')\n``` and that's it. Range 10-20 minutes, in the 1990s.",
      ("Sam said: The code is in the chat. and that's it. Range 10 to 20 minutes, in the nineteen "
      "nineties.")),
-    (("*She pauses, considering* — \"Honestly? Take the deload.\" — then *grins* and the rest is "
+    (("*She pauses, considering* — \"Honestly? Take the shortcut.\" — then *grins* and the rest is "
      "unclosed *"),
-     ("*She pauses, considering* — \"Honestly? Take the deload.\" — then *grins* and the rest is "
+     ("*She pauses, considering* — \"Honestly? Take the shortcut.\" — then *grins* and the rest is "
      "unclosed *")),
 ]
 
@@ -73,30 +73,30 @@ def test_golden_table(raw, spoken):
 
 
 def test_golden_rp_rows_under_every_mode():
-    doxy = normalise(GOLDEN[7][0], tags_ok=False)
-    assert rp_render(doxy, "all") == [
-        ("character", ("wags tail. Yes ma'am. pants. On it. Where do you want it, boss? she asks, "
+    cook = normalise(GOLDEN[7][0], tags_ok=False)
+    assert rp_render(cook, "all") == [
+        ("character", ("stirs the pot. Yes chef. hums. On it. Where do you want it, chef? she asks, "
                       "tilting her head."))]
-    assert rp_render(doxy, "skip_actions") == [
-        ("character", "Yes ma'am. On it. Where do you want it, boss? she asks.")]
-    assert rp_render(doxy, "dialogue") == [("character", "Where do you want it, boss?")]
-    assert rp_render(doxy, "dialogue_narrator") == [
-        ("narrator", "wags tail. Yes ma'am. pants. On it."),
-        ("character", "Where do you want it, boss?"),
+    assert rp_render(cook, "skip_actions") == [
+        ("character", "Yes chef. On it. Where do you want it, chef? she asks.")]
+    assert rp_render(cook, "dialogue") == [("character", "Where do you want it, chef?")]
+    assert rp_render(cook, "dialogue_narrator") == [
+        ("narrator", "stirs the pot. Yes chef. hums. On it."),
+        ("character", "Where do you want it, chef?"),
         ("narrator", "she asks, tilting her head.")]
 
     trainer = normalise(GOLDEN[8][0], tags_ok=False)
     assert rp_render(trainer, "skip_actions") == [
-        ("character", "Missed four days, Rae says. Today is gym day. Then: One session. That's all.")]
+        ("character", "Missed four days, Rae says. Today is ride day. Then: One session. That's all.")]
     assert rp_render(trainer, "dialogue") == [
-        ("character", "Missed four days. Today is gym day. One session. That's all.")]
+        ("character", "Missed four days. Today is ride day. One session. That's all.")]
     assert rp_render(trainer, "dialogue_narrator") == [
         ("character", "Missed four days."), ("narrator", "Rae says."),
-        ("character", "Today is gym day."), ("narrator", "She slides the plan across. Then."),
+        ("character", "Today is ride day."), ("narrator", "She slides the plan across. Then."),
         ("character", "One session. That's all.")]
 
     unclosed = normalise(GOLDEN[12][0], tags_ok=False)
-    assert rp_render(unclosed, "dialogue") == [("character", "Honestly? Take the deload.")]
+    assert rp_render(unclosed, "dialogue") == [("character", "Honestly? Take the shortcut.")]
     assert rp_render(unclosed, "dialogue_narrator")[0] == ("narrator", "She pauses, considering.")
 
 
@@ -278,8 +278,8 @@ def test_segment_kinds_and_unclosed_openers():
         ("quote", "He said “no” to me,"), ("prose", "she said.")]
     assert segment("**Bold** words here.") == [("prose", "**Bold** words here.".replace("*", ""))]
     # an inch mark never opens a quotation; a spaced star is a literal
-    assert segment('The waist is 42.9" now and 3 * 4 is twelve.') == [
-        ("prose", 'The waist is 42.9" now and 3 4 is twelve.')]
+    assert segment('The shelf is 31.5" wide and 3 * 4 is twelve.') == [
+        ("prose", 'The shelf is 31.5" wide and 3 4 is twelve.')]
 
 
 @pytest.mark.parametrize("mode", MODES)

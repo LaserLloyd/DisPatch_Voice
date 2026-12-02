@@ -308,7 +308,7 @@ class SentenceSplitter:
             if any(a <= m.start() < b for a, b in code):
                 continue
             # Inside a closed action/quotation only when the match ends inside it;
-            # 'gym day."' ends the sentence together with its closing quote.
+            # 'ride day."' ends the sentence together with its closing quote.
             if any(a <= m.start() < b and m.end(1 if m.group(1) else 0) < b for a, b in rp):
                 continue
             if m.group(1):

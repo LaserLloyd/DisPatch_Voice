@@ -134,23 +134,23 @@ def test_an_open_action_is_held_until_it_closes():
 
 def test_an_open_quote_is_held_until_it_closes():
     sp = SentenceSplitter(min_words=1)
-    assert texts(sp.push('She says, "Today is gym day. You know it.')) == []
+    assert texts(sp.push('She says, "Today is ride day. You know it.')) == []
     assert texts(sp.push(' No excuses." Fine. ')) == [
-        'She says, "Today is gym day. You know it. No excuses."', "Fine."]
+        'She says, "Today is ride day. You know it. No excuses."', "Fine."]
 
 
 def test_a_sentence_never_ends_inside_a_closed_quote_but_does_at_its_closer():
-    src = ('"Missed four days," Rae says. "Today is gym day. You know it. No excuses." '
+    src = ('"Missed four days," Rae says. "Today is ride day. You know it. No excuses." '
            '*She slides the plan across.* Then: "One session. That\'s all."')
-    want = ['"Missed four days," Rae says.', '"Today is gym day. You know it. No excuses."',
+    want = ['"Missed four days," Rae says.', '"Today is ride day. You know it. No excuses."',
             "*She slides the plan across.*", 'Then: "One session. That\'s all."']
     for step in (1, 2, 5, 1000):
         assert stream(src, step) == want
 
 
 def test_an_inch_mark_or_a_spaced_star_never_holds():
-    assert stream('The waist is 42.9" now. Bench went up. 3 * 4 is twelve. Done.') == [
-        'The waist is 42.9" now.', "Bench went up.", "3 * 4 is twelve.", "Done."]
+    assert stream('The shelf is 31.5" wide. Weights went up. 3 * 4 is twelve. Done.') == [
+        'The shelf is 31.5" wide.', "Weights went up.", "3 * 4 is twelve.", "Done."]
 
 
 def test_an_unclosed_action_stops_holding_at_its_cap():
@@ -173,7 +173,7 @@ def test_an_unclosed_quote_holds_up_to_800_chars():
 SOURCES = [
     "**Two** things: see [the guide](https://example.com/x). Then rest, and a **bold** close.",
     "## Plan\n- milk\n- eggs\n\n1. call mum\n2. done\n\nThat's it!",
-    "*wags tail* Yes ma'am. *pants* On it. \"Where do you want it, boss?\" she asks, *tilting her head*.",
+    "*stirs the pot* Yes chef. *hums* On it. \"Where do you want it, chef?\" she asks, *tilting her head*.",
     "Run this:\n```\nx = 1. y = 2.\n```\nThen [[media:/a. b.png|x]] here. Ok",
     "Sure.  \n\n  I can do that today.   Ok   ",
     ("A very long first sentence that keeps going without any full stop at all, really, "

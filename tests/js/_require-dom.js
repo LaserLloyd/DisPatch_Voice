@@ -3,7 +3,7 @@
 // Several suites here need a DOM and skip cleanly when jsdom is absent, so a
 // fresh clone stays green. That is the right default for a human, and the
 // wrong one for CI: the workflow ran `node --test` with no install step, so
-// 60 tests — every Job Board render-path assertion, the modal focus traps,
+// 60 tests — every render-path assertion, the modal focus traps,
 // the whole sanitizer suite — reported as skips inside a green run. "333
 // passing" was a number that only existed on the maintainer's box.
 //
