@@ -24,7 +24,7 @@
 // settings for no visible gain. Users only ever read "voice chat".
 
 const Q = new URL(import.meta.url).search;
-const { el, railIcon, iconPaths, t, has, listFormat, language, isMobile, sentences } = await import(`./shell.js${Q}`);
+const { el, railIcon, iconPaths, t, has, listFormat, language, sentences } = await import(`./shell.js${Q}`);
 const { pickVoice, ringCursorFrom } = await import(`./bridge.js${Q}`);
 const sections = await import(`./voice-sections.js${Q}`);
 const uiKit = await import(`./ui-kit.js${Q}`);
@@ -1349,8 +1349,9 @@ function settingsMicRow(s, set) {
 function settingsSpeakerRow(s, set) {
   const sel = uiSelect('drive-speaker-select', t('drive.speaker'), [{ value: '', label: t('drive.device_default') }], s.sinkId, (v) => { set({ sinkId: v }); flash(r); });
   const r = srow('drive-speaker', t('drive.speaker'), t('drive.speaker_hint'), [sel]);
-  // Only a desktop browser with setSinkId lets a page choose where audio plays; a phone routes it itself.
-  if (canPickSpeaker() && !isMobile()) {
+  // The capability, not the window width: only a browser with setSinkId lets a page choose where
+  // audio plays (the quick sheet uses the same test).
+  if (canPickSpeaker()) {
     deviceOptions('audiooutput').then((o) => fillSelect(sel, o, o.some((x) => x.value === s.sinkId) ? s.sinkId : ''));
   } else setGrey(r, t('drive.badge_no_speaker_pick'));
   return r;

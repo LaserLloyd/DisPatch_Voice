@@ -419,7 +419,7 @@ The table below is generated from the schema (`python -m dispatch_voice.host.set
 | `DISPATCH_VOICE_STT_URL` | `stt_url` | - | A server with POST /v1/audio/transcriptions (whisper.cpp, faster-whisper-server, ...). |
 | `DISPATCH_VOICE_STT_MODEL` | `stt_model` | - | Transcription model |
 | `DISPATCH_VOICE_STT_TIMEOUT` | `stt_timeout_s` | 20.0 | Transcription timeout (s) |
-| `DISPATCH_VOICE_STT_API_KEY` | `stt_api_key` | (unset) | Only ever read from the environment. |
+| `DISPATCH_VOICE_STT_API_KEY` | `stt_api_key` | (unset) | Set in the environment or on the Voice tab (write-only); the environment wins. |
 | `DISPATCH_VOICE_STT` | `rt.stt_engine` | parakeet | Which recogniser hears you. Parakeet is the default; Moonshine is an optional extra (it falls back to Parakeet when missing). |
 | `DISPATCH_VOICE_THREADS` | `threads` | 6 | onnxruntime intra-op threads. |
 | `DISPATCH_VOICE_TTS_PROVIDER` | `tts_provider` | auto | auto (an OpenAI-compatible server when hq_url is set, else this computer), cpu (never the remote server), openai, or a plugin's id. The GPU rig is switched with rig.enabled. |
@@ -432,7 +432,7 @@ The table below is generated from the schema (`python -m dispatch_voice.host.set
 | `DISPATCH_VOICE_HQ_URL` | `hq_url` | - | A server with POST /v1/audio/speech; the reply text is sent to it, and any failure falls back to this computer's voice. |
 | `DISPATCH_VOICE_HQ_MODEL` | `hq_model` | - | Speech server model |
 | `DISPATCH_VOICE_HQ_TIMEOUT` | `hq_timeout_s` | 4.0 | Speech server timeout (s) |
-| `DISPATCH_VOICE_HQ_API_KEY` | `hq_api_key` | (unset) | Only ever read from the environment. |
+| `DISPATCH_VOICE_HQ_API_KEY` | `hq_api_key` | (unset) | Set in the environment or on the Voice tab (write-only); the environment wins. |
 | `DISPATCH_VOICE_MINIMAX_MODEL` | `minimax_model` | speech-2.8-turbo | MiniMax model |
 | `DISPATCH_VOICE_MINIMAX_VOICE` | `minimax_voice` | Wise_Woman | MiniMax voice |
 | `DISPATCH_VOICE_MINIMAX_BASE_URL` | `minimax_base_url` | https://api.minimax.io | MiniMax address |

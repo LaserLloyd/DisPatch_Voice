@@ -216,7 +216,7 @@ class HQTTS(_Base):
     exists yet; this is the contract it is wired against."""
 
     def __init__(self, url: str, model: str, timeout_s: float, sample_rate: int, *,
-                 api_key: str = "", transport=None) -> None:
+                 api_key: str = "", key_source=None, transport=None) -> None:
         base = url.rstrip("/")
         base = base[:-3] if base.endswith("/v1") else base          # a base URL that already ends in /v1
         self.url = base + "/v1/audio/speech"
@@ -224,6 +224,9 @@ class HQTTS(_Base):
         self.timeout_s = timeout_s
         self.sample_rate = sample_rate
         self.api_key = api_key                # sent as a bearer token, never logged
+        # Called per request when given (providers.speech_key): a key saved or cleared on the
+        # Voice tab applies to the next sentence, with no rebuild of the cached engine.
+        self.key_source = key_source
         self.transport = transport            # tests; None = httpx's own
 
     def synth(self, text: str, profile_id: str | None = None) -> tuple[np.ndarray, int]:
@@ -232,7 +235,8 @@ class HQTTS(_Base):
                 "sample_rate": self.sample_rate}
         if profile_id:
             body["voice"] = profile_id
-        headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
+        key = self.key_source() if self.key_source is not None else self.api_key
+        headers = {"Authorization": f"Bearer {key}"} if key else {}
         from . import netpolicy
         v = netpolicy.check_resolved(self.url)     # at request time: a name can be re-pointed after build
         if not v.ok:
@@ -410,8 +414,9 @@ def build_engine(settings):
             log.warning("voice: the speech server address (hq_url) is refused by the network policy (%s); "
                         "this computer speaks instead", verdict.code)
         else:
+            from . import providers
             eng = FallbackTTS(HQTTS(settings.hq_url, settings.hq_model, settings.hq_timeout_s, eng.sample_rate,
-                                    api_key=os.environ.get("DISPATCH_VOICE_HQ_API_KEY", "").strip()), eng)
+                                    key_source=lambda: providers.speech_key("tts")[0]), eng)
     return eng
 
 

@@ -546,6 +546,28 @@ test('mountDriveSettings for a Member with voice on: the same anatomy, device se
   } finally { bindShell(prev); }
 }));
 
+test('speaker row: greyed by the setSinkId capability, never by the window width', dom, () => withDom(async () => {
+  const { shell } = fakeShell({ perms: ['use_voice'] });
+  const prev = bindShell({ ...shell, isMobile: () => true });   // a narrow window: must not decide it
+  const prevAC = globalThis.AudioContext;
+  try {
+    const mount = () => {
+      const host = document.createElement('div');
+      mountDriveSettings(host, { status: ON_STATUS(), admin: false, voices: [], android: false });
+      return host.querySelector('#drive-speaker');
+    };
+    globalThis.AudioContext = class {};           // no setSinkId
+    let r = mount();
+    assert.ok(r.classList.contains('drive-greyed'));
+    assert.ok(r.querySelector('select').disabled);
+    globalThis.AudioContext = class { setSinkId() {} };
+    r = mount();
+    assert.equal(r.classList.contains('drive-greyed'), false, 'setSinkId present: the speaker can be chosen');
+    assert.equal(r.querySelector('select').disabled, false);
+    await settle(5);
+  } finally { globalThis.AudioContext = prevAC; bindShell(prev); }
+}));
+
 test('quick sheet: "Phone voice" is offered only when this device has one', dom, () => withDom(async () => {
   const { shell } = fakeShell();
   const prev = bindShell(shell);

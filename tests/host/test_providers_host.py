@@ -2,6 +2,11 @@
 from __future__ import annotations
 
 import json
+import logging
+
+import httpx
+import numpy as np
+import pytest
 
 from dispatch_voice.host import providers as P
 
@@ -98,3 +103,130 @@ def test_removing_the_speech_server_from_the_allow_list_stops_the_cached_engine_
     assert isinstance(tts.shared_engine(allowed), tts.FallbackTTS)
     dropped = VoiceSettings(tts_engine="local", hq_url=url, rig_allow=())
     assert not isinstance(tts.shared_engine(dropped), tts.FallbackTTS)
+
+
+# --------------------------------------------------------------------------- #
+# the speech-server keys reach the live engines (providers.speech_key: environment, then saved)
+# --------------------------------------------------------------------------- #
+
+SAVED = "sk-saved-7f3e9a1c-not-a-real-key"     # scrub-ok: test fixture
+ENVKEY = "sk-env-5d2b8c4e-not-a-real-key"      # scrub-ok: test fixture
+SERVER = "192.0.2.5"                            # TEST-NET: never routed, the transport is mocked
+
+
+@pytest.fixture
+def saved_keys(host_env, monkeypatch, tmp_path):
+    from dispatch_voice.host import rig
+    monkeypatch.setattr(P, "speech_keys_path", lambda: tmp_path / "state" / "speech-keys.json")
+    monkeypatch.setattr(rig, "_secret_store", lambda: None)
+
+    def save(kind, value):
+        assert P.write_speech_key(kind, value) == "file"
+    return save
+
+
+class _Recorder:
+    def __init__(self, status=200, content=b""):
+        self.requests, self.status, self.content = [], status, content
+
+    def __call__(self, request):
+        self.requests.append(request)
+        return httpx.Response(self.status, content=self.content, headers={"content-type": "application/json"})
+
+    def transport(self):
+        return httpx.MockTransport(self)
+
+
+def _settings(**kw):
+    from dispatch_voice.host.config import VoiceSettings
+    return VoiceSettings(rig_allow=(f"{SERVER}/32",), **kw)
+
+
+def _stt_call(rec):
+    from dispatch_voice.host import stt
+    eng = stt.remote_engine(_settings(stt_provider="openai", stt_url=f"http://{SERVER}:9/"))
+    eng.provider.transport = rec.transport()
+    return eng.transcribe(np.zeros(16000, np.float32))
+
+
+def _tts_engine():
+    from dispatch_voice.host import registry, tts
+
+    class Local:
+        sample_rate = 24000
+        streaming = False
+
+        def stream(self, text, profile_id=None, stop=None):
+            yield b""
+
+    registry.register_engine("local", lambda s: Local())
+    eng = tts.build_engine(_settings(tts_engine="local", hq_url=f"http://{SERVER}:9/"))
+    assert isinstance(eng, tts.FallbackTTS) and isinstance(eng.primary, tts.HQTTS)
+    return eng.primary
+
+
+def _tts_call(hq, rec):
+    hq.transport = rec.transport()
+    return hq.synth("A short test sentence.")
+
+
+def _auth(rec):
+    assert rec.requests and {r.url.host for r in rec.requests} == {SERVER}, "only the configured server"
+    return [r.headers.get("authorization") for r in rec.requests]
+
+
+def test_a_saved_transcription_key_is_the_bearer_of_the_live_request(saved_keys):
+    saved_keys("stt", SAVED)
+    rec = _Recorder(content=b'{"text": "hello"}')
+    assert _stt_call(rec) == "hello"
+    assert _auth(rec) == [f"Bearer {SAVED}"]
+
+
+def test_a_saved_speech_key_is_the_bearer_and_a_change_applies_without_a_rebuild(saved_keys):
+    hq = _tts_engine()
+    rec = _Recorder(content=b"\x00\x00" * 10)
+    saved_keys("tts", SAVED)
+    _tts_call(hq, rec)
+    assert _auth(rec) == [f"Bearer {SAVED}"]
+    P.clear_speech_key("tts")                         # same cached engine, key removed on the page
+    _tts_call(hq, rec)
+    assert _auth(rec)[-1] is None
+
+
+@pytest.mark.parametrize("kind", ["stt", "tts"])
+def test_the_environment_key_wins_over_the_saved_one(saved_keys, monkeypatch, kind):
+    saved_keys(kind, SAVED)
+    monkeypatch.setenv(P.SPEECH_KEYS[kind][1], ENVKEY)
+    rec = _Recorder(content=b'{"text": "x"}' if kind == "stt" else b"\x00\x00")
+    _stt_call(rec) if kind == "stt" else _tts_call(_tts_engine(), rec)
+    assert _auth(rec) == [f"Bearer {ENVKEY}"]
+
+
+@pytest.mark.parametrize("kind", ["stt", "tts"])
+def test_with_no_key_the_request_has_no_authorization_header(saved_keys, kind):
+    rec = _Recorder(content=b'{"text": "x"}' if kind == "stt" else b"\x00\x00")
+    _stt_call(rec) if kind == "stt" else _tts_call(_tts_engine(), rec)
+    assert _auth(rec) == [None]
+
+
+@pytest.mark.parametrize("kind", ["stt", "tts"])
+def test_a_refused_key_never_shows_in_the_error_the_log_or_the_health(saved_keys, caplog, kind):
+    caplog.set_level(logging.DEBUG)
+    saved_keys(kind, SAVED)
+    rec = _Recorder(status=401, content=b'{"error": "bad key"}')
+    with pytest.raises(Exception) as exc:
+        if kind == "stt":
+            from dispatch_voice.host import stt
+            eng = stt.remote_engine(_settings(stt_provider="openai", stt_url=f"http://{SERVER}:9/"))
+            eng.provider.transport = rec.transport()
+            try:
+                eng.transcribe(np.zeros(16000, np.float32))
+            finally:
+                health = eng.provider.health()
+                assert SAVED not in repr(health)
+        else:
+            _tts_call(_tts_engine(), rec)
+    assert _auth(rec) == [f"Bearer {SAVED}"]
+    text = "".join([str(exc.value), repr(exc.value), "".join(map(str, exc.value.args)), caplog.text])
+    assert SAVED not in text
+    assert SAVED not in json.dumps(P.speech_key_status())
