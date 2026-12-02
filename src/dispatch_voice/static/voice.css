@@ -490,6 +490,9 @@ body.drive-open .modal-backdrop { z-index: 1050; }
 @media (max-width: 899px) {
   #ext-pane-voice > :is(p.set-intro, .set-band, .dev-group, details.settings-sub) { margin-inline: var(--space-3, 12px); }
 }
+/* DisPatch 4.3+ puts the page gutter on the pane itself (its sections and band sit flush): the
+   intro then starts at the same edge as they do, at every width. */
+#ext-pane-voice > p.set-intro.drive-intro-flush { margin-inline: 0; }
 /* A greyed row: the reason is the badge on its label; the control says it is off. */
 .drive-greyed :is(input, select, button):disabled, .drive-env-locked :is(input, select, button):disabled { cursor: not-allowed; }
 .drive-greyed :is(input[type="range"], meter):disabled, .drive-greyed .drive-range:disabled { opacity: .5; }

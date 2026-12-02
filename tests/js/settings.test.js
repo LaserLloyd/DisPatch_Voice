@@ -934,3 +934,20 @@ test('characterDetailsRow: greyed with the reason while voice is off; role-play 
     assert.ok(failing.querySelector('.ui-error'), 'and says so on the row');
   } finally { bindShell(prev); }
 }));
+
+test('the intro sits flush on a host with the Settings builders (its pane has the gutter), not on an older one', dom, () => withDom(async () => {
+  const { fallbackKit, BUILDERS } = await import('../../src/dispatch_voice/static/ui-kit.js');
+  const { shell } = fakeShell();
+  const intro = (sh) => {
+    const prev = bindShell(sh);
+    try {
+      const host = document.createElement('div');
+      mountDriveSettings(host, { admin: true, status: ON_STATUS(), bots: () => [], voices: [], android: false });
+      return host.querySelector('#drive-intro');
+    } finally { bindShell(prev); }
+  };
+  assert.equal(intro(shell).classList.contains('drive-intro-flush'), false, 'older host: the intro keeps its own gutter');
+  const ui = Object.fromEntries(BUILDERS.map((b) => [b, fallbackKit[b]]));
+  assert.equal(intro({ ...shell, ui }).classList.contains('drive-intro-flush'), true);
+  await settle(5);
+}));
