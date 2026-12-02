@@ -421,7 +421,10 @@
     "server_saved": "保存しました。",
     "server_title": "音声サーバー",
     "voice_users_characters": "{names} が使っています。キャラクター固有の声は設定 → キャラクターで指定します。",
-    "voice_users_none_characters": "現在は使われていません。すべてのキャラクターに固有の声があります。"
+    "voice_users_none_characters": "現在は使われていません。すべてのキャラクターに固有の声があります。",
+    "key_other_server": "別のサーバー用に保存済み",
+    "key_other_server_hint": "このキーは上のアドレスには送信されません。このサーバーで使うには、もう一度入力して保存してください。",
+    "key_saved_away_hint": "音声サーバー用のキーがまだ保存されています。そのサーバーを使わなくなったら削除してください。"
   },
   "voices": {
     "title": "声",

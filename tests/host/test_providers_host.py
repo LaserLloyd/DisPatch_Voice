@@ -112,6 +112,7 @@ def test_removing_the_speech_server_from_the_allow_list_stops_the_cached_engine_
 SAVED = "sk-saved-7f3e9a1c-not-a-real-key"     # scrub-ok: test fixture
 ENVKEY = "sk-env-5d2b8c4e-not-a-real-key"      # scrub-ok: test fixture
 SERVER = "192.0.2.5"                            # TEST-NET: never routed, the transport is mocked
+OTHER = "192.0.2.6"                             # another server on the allow-list
 
 
 @pytest.fixture
@@ -120,8 +121,8 @@ def saved_keys(host_env, monkeypatch, tmp_path):
     monkeypatch.setattr(P, "speech_keys_path", lambda: tmp_path / "state" / "speech-keys.json")
     monkeypatch.setattr(rig, "_secret_store", lambda: None)
 
-    def save(kind, value):
-        assert P.write_speech_key(kind, value) == "file"
+    def save(kind, value, host=SERVER):
+        assert P.write_speech_key(kind, value, f"http://{host}:9/") == "file"
     return save
 
 
@@ -139,17 +140,17 @@ class _Recorder:
 
 def _settings(**kw):
     from dispatch_voice.host.config import VoiceSettings
-    return VoiceSettings(rig_allow=(f"{SERVER}/32",), **kw)
+    return VoiceSettings(rig_allow=(f"{SERVER}/32", f"{OTHER}/32"), **kw)
 
 
-def _stt_call(rec):
+def _stt_call(rec, host=SERVER):
     from dispatch_voice.host import stt
-    eng = stt.remote_engine(_settings(stt_provider="openai", stt_url=f"http://{SERVER}:9/"))
+    eng = stt.remote_engine(_settings(stt_provider="openai", stt_url=f"http://{host}:9/"))
     eng.provider.transport = rec.transport()
     return eng.transcribe(np.zeros(16000, np.float32))
 
 
-def _tts_engine():
+def _tts_engine(host=SERVER):
     from dispatch_voice.host import registry, tts
 
     class Local:
@@ -160,7 +161,7 @@ def _tts_engine():
             yield b""
 
     registry.register_engine("local", lambda s: Local())
-    eng = tts.build_engine(_settings(tts_engine="local", hq_url=f"http://{SERVER}:9/"))
+    eng = tts.build_engine(_settings(tts_engine="local", hq_url=f"http://{host}:9/"))
     assert isinstance(eng, tts.FallbackTTS) and isinstance(eng.primary, tts.HQTTS)
     return eng.primary
 
@@ -170,8 +171,8 @@ def _tts_call(hq, rec):
     return hq.synth("A short test sentence.")
 
 
-def _auth(rec):
-    assert rec.requests and {r.url.host for r in rec.requests} == {SERVER}, "only the configured server"
+def _auth(rec, host=SERVER):
+    assert rec.requests and {r.url.host for r in rec.requests} == {host}, "only the configured server"
     return [r.headers.get("authorization") for r in rec.requests]
 
 
@@ -230,3 +231,78 @@ def test_a_refused_key_never_shows_in_the_error_the_log_or_the_health(saved_keys
     text = "".join([str(exc.value), repr(exc.value), "".join(map(str, exc.value.args)), caplog.text])
     assert SAVED not in text
     assert SAVED not in json.dumps(P.speech_key_status())
+
+
+@pytest.mark.parametrize("kind", ["stt", "tts"])
+def test_a_key_saved_for_one_server_is_never_sent_to_another(saved_keys, kind):
+    """Review M1: the address moved from SERVER to OTHER after the key was saved."""
+    saved_keys(kind, SAVED, SERVER)
+    body = b'{"text": "x"}' if kind == "stt" else b"\x00\x00"
+    rec = _Recorder(content=body)
+    _stt_call(rec, OTHER) if kind == "stt" else _tts_call(_tts_engine(OTHER), rec)
+    assert _auth(rec, OTHER) == [None]
+    assert P.speech_key_status({kind: f"http://{OTHER}:9/"})[kind]["other_server"] is True
+    saved_keys(kind, SAVED, OTHER)                  # saved again for the server in use
+    rec = _Recorder(content=body)
+    _stt_call(rec, OTHER) if kind == "stt" else _tts_call(_tts_engine(OTHER), rec)
+    assert _auth(rec, OTHER) == [f"Bearer {SAVED}"]
+    rec = _Recorder(content=body)
+    _stt_call(rec, SERVER) if kind == "stt" else _tts_call(_tts_engine(SERVER), rec)
+    assert _auth(rec, SERVER) == [None], "and no longer to the first one"
+
+
+@pytest.mark.parametrize("kind", ["stt", "tts"])
+def test_a_redirect_to_another_host_is_not_followed(saved_keys, kind):
+    saved_keys(kind, SAVED)
+
+    sent = []
+
+    def handler(request):
+        sent.append(request)
+        return httpx.Response(307, headers={"location": f"http://{OTHER}:9/elsewhere"})
+    transport = httpx.MockTransport(handler)
+    with pytest.raises(Exception):
+        if kind == "stt":
+            from dispatch_voice.host import stt
+            eng = stt.remote_engine(_settings(stt_provider="openai", stt_url=f"http://{SERVER}:9/"))
+            eng.provider.transport = transport
+            eng.transcribe(np.zeros(16000, np.float32))
+        else:
+            hq = _tts_engine()
+            hq.transport = transport
+            hq.synth("A short test sentence.")
+    assert [r.url.host for r in sent] == [SERVER], "the key went to the configured host only"
+
+
+def test_the_speech_server_request_ignores_proxy_settings(saved_keys, monkeypatch):
+    """Review m3: like speech to text, text to speech never hands the bearer to an HTTP(S)_PROXY."""
+    monkeypatch.setenv("HTTPS_PROXY", "http://198.51.100.9:3128")
+    monkeypatch.setenv("HTTP_PROXY", "http://198.51.100.9:3128")
+    saved_keys("tts", SAVED)
+    seen = {}
+
+    def fake_post(url, **kw):
+        seen.update(kw, url=url)
+        return httpx.Response(200, content=b"\x00\x00", request=httpx.Request("POST", url))
+    monkeypatch.setattr(httpx, "post", fake_post)
+    hq = _tts_engine()
+    hq.synth("A short test sentence.")              # the production branch (no test transport)
+    assert seen["trust_env"] is False and seen.get("follow_redirects") is False
+    assert seen["headers"] == {"Authorization": f"Bearer {SAVED}"}
+
+
+def test_the_transcription_request_ignores_proxy_settings(saved_keys, monkeypatch):
+    monkeypatch.setenv("HTTP_PROXY", "http://198.51.100.9:3128")
+    saved_keys("stt", SAVED)
+    made = []
+    real = httpx.Client
+
+    def client(**kw):
+        made.append(kw)
+        kw["transport"] = _Recorder(content=b'{"text": "x"}').transport()
+        return real(**kw)
+    monkeypatch.setattr(httpx, "Client", client)
+    from dispatch_voice.host import stt
+    stt.remote_engine(_settings(stt_provider="openai", stt_url=f"http://{SERVER}:9/")).transcribe(
+        np.zeros(16000, np.float32))
+    assert made and made[0]["trust_env"] is False

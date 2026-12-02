@@ -422,7 +422,10 @@
     "server_saved": "Gespeichert.",
     "server_title": "Sprachserver",
     "voice_users_characters": "Genutzt von {names}. Gib einer Figur unter Einstellungen → Figuren eine eigene Stimme.",
-    "voice_users_none_characters": "Gerade nicht in Gebrauch: jede Figur hat eine eigene Stimme."
+    "voice_users_none_characters": "Gerade nicht in Gebrauch: jede Figur hat eine eigene Stimme.",
+    "key_other_server": "Für einen anderen Server gespeichert",
+    "key_other_server_hint": "Dieser Schlüssel wird nicht an die Adresse oben gesendet. Gib ihn erneut ein und speichere, um ihn mit diesem Server zu nutzen.",
+    "key_saved_away_hint": "Für den Sprachserver ist noch ein Schlüssel gespeichert. Entferne ihn, wenn du den Server nicht mehr nutzt."
   },
   "voices": {
     "title": "Stimmen",

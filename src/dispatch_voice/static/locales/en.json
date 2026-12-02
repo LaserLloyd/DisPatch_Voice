@@ -422,7 +422,10 @@
     "server_saved": "Saved.",
     "server_title": "Speech server",
     "voice_users_characters": "Used by {names}. Give a character its own voice in Settings → Characters.",
-    "voice_users_none_characters": "Not in use right now: every character has a voice of its own."
+    "voice_users_none_characters": "Not in use right now: every character has a voice of its own.",
+    "key_other_server": "Saved for a different server",
+    "key_other_server_hint": "This key is not sent to the address above. Type it again and save to use it with this server.",
+    "key_saved_away_hint": "A key is still saved for the speech server. Remove it if you no longer use that server."
   },
   "voices": {
     "title": "Voices",

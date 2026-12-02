@@ -835,7 +835,7 @@ def register_builtins(registry: ProviderRegistry = REGISTRY) -> None:
 
     def openai_stt(settings):
         return OpenAISTTProvider(getattr(settings, "stt_url", ""), getattr(settings, "stt_model", ""),
-                                 api_key=speech_key("stt")[0],
+                                 api_key=speech_key("stt", getattr(settings, "stt_url", ""))[0],
                                  timeout_s=float(getattr(settings, "stt_timeout_s", 20.0)),
                                  allow=allow_of(settings))
 
@@ -850,7 +850,7 @@ def register_builtins(registry: ProviderRegistry = REGISTRY) -> None:
     def openai_tts(settings):
         return openai_tts_provider(getattr(settings, "hq_url", ""), getattr(settings, "hq_model", ""),
                                    timeout_s=getattr(settings, "hq_timeout_s", 4.0),
-                                   api_key=speech_key("tts")[0], allow=allow_of(settings))
+                                   api_key=speech_key("tts", getattr(settings, "hq_url", ""))[0], allow=allow_of(settings))
 
     registry.register("stt", "cpu", "This computer (Parakeet)", cpu_stt)
     registry.register("stt", "rig", "Speech rig (GPU)", rig_stt)
@@ -878,6 +878,36 @@ def _env_secret(name: str) -> str:
 SPEECH_KEYS = {"stt": ("stt_api_key", "DISPATCH_VOICE_STT_API_KEY"),
                "tts": ("hq_api_key", "DISPATCH_VOICE_HQ_API_KEY")}
 KEY_MIN, KEY_MAX = 8, 512
+_KEYS_LOCK = threading.RLock()          # one writer of the keys file in this process
+_WARNED: set[str] = set()               # a loud line once per process, not once per status poll
+
+# A saved key is bound to the ORIGIN (scheme, host, port) of the address it was saved for, and is
+# only ever sent to that origin: an address changed later never carries the key to a new host.
+# The binding lives beside the key under "<name>.origin" (not a secret). An environment key is the
+# operator's own choice and is not bound.
+
+
+def origin_of(url: str | None) -> str | None:
+    """``scheme://host:port`` of an http(s) address (default port filled in, no user info, no
+    path), or None when there is no usable address."""
+    from urllib.parse import urlsplit
+    try:
+        u = urlsplit((url or "").strip())
+        port = u.port
+    except ValueError:
+        return None
+    scheme, host = (u.scheme or "").lower(), (u.hostname or "").lower()
+    if scheme not in ("http", "https") or not host:
+        return None
+    if ":" in host:
+        host = f"[{host}]"
+    return f"{scheme}://{host}:{port or (443 if scheme == 'https' else 80)}"
+
+
+def _warn_once(tag: str, msg: str, *args) -> None:
+    if tag not in _WARNED:
+        _WARNED.add(tag)
+        log.warning(msg, *args)
 
 
 def speech_keys_path():
@@ -886,14 +916,21 @@ def speech_keys_path():
     return rig.token_path().parent / "speech-keys.json"
 
 
-def _keys_from_file() -> dict:
+def _keys_from_file(*, for_write: bool = False) -> dict:
+    """The keys file's entries. A file other users can read is repaired (owner-only) when it can
+    be; one that cannot is ignored for READING, said once. ``for_write`` reads it whatever its
+    mode, because the caller rewrites it owner-only: the other direction's key is never lost."""
     from . import fsperm
     p = speech_keys_path()
     if not p.exists():
         return {}
-    if fsperm.others_can_read(p):
-        log.warning("voice: %s is readable by other users; the speech-server keys in it are ignored", p.name)
-        return {}
+    if not for_write and fsperm.others_can_read(p):
+        fsperm.ensure_private(p)
+        if fsperm.others_can_read(p):
+            _warn_once(f"open:{p}", "voice: %s is readable by other users and could not be made private; "
+                                    "the speech-server keys in it are ignored", p.name)
+            return {}
+        _warn_once(f"fixed:{p}", "voice: %s was readable by other users; it is owner-only again", p.name)
     try:
         import json
         data = json.loads(p.read_text(encoding="utf-8"))
@@ -902,32 +939,103 @@ def _keys_from_file() -> dict:
     return {k: v.strip() for k, v in data.items() if isinstance(v, str) and v.strip()} if isinstance(data, dict) else {}
 
 
-def speech_key(kind: str) -> tuple[str, str | None]:
-    """(value, source) of the key for ``kind`` ('stt' | 'tts'); source is env, secret, file or None."""
+def _ensure_keys_dir() -> None:
+    from . import fsperm
+    d = speech_keys_path().parent
+    if not d.exists():
+        d.mkdir(parents=True, exist_ok=True)
+        fsperm.ensure_private(d, directory=True)
+
+
+class _KeysFileLock:
+    """The in-process lock plus, where the OS has one (``fcntl``), an advisory lock on
+    ``speech-keys.json.lock``, so a read-modify-write of the file never loses the other key."""
+
+    _depth = 0
+
+    def __enter__(self):
+        _KEYS_LOCK.acquire()
+        self._fh = None
+        _KeysFileLock._depth += 1
+        if _KeysFileLock._depth > 1:    # nested in this thread: the file lock is already held
+            return self
+        try:
+            import fcntl
+        except ImportError:             # Windows: the server process is the only writer
+            return self
+        import os
+        try:
+            _ensure_keys_dir()
+            p = speech_keys_path()
+            fd = os.open(p.with_name(p.name + ".lock"), os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
+            self._fh = os.fdopen(fd, "r+")
+            fcntl.flock(self._fh, fcntl.LOCK_EX)
+        except OSError:
+            if self._fh is not None:
+                self._fh.close()
+            self._fh = None             # the write itself reports an unwritable folder
+        return self
+
+    def __exit__(self, *exc):
+        try:
+            if self._fh is not None:
+                import fcntl
+                fcntl.flock(self._fh, fcntl.LOCK_UN)
+                self._fh.close()
+        finally:
+            _KeysFileLock._depth -= 1
+            _KEYS_LOCK.release()
+
+
+def env_speech_key(kind: str) -> str:
+    """The key the server's environment sets for ``kind`` ('' when none)."""
     import os
+    return os.environ.get(SPEECH_KEYS[kind][1], "").strip()
+
+
+def saved_speech_key(kind: str) -> tuple[str, str | None, str | None]:
+    """(key, origin it is bound to, where: 'secret' | 'file' | None) of the key saved here."""
     from . import rig
-    name, env = SPEECH_KEYS[kind]
-    v = os.environ.get(env, "").strip()
-    if v:
-        return v, "env"
+    name = SPEECH_KEYS[kind][0]
     store = rig._secret_store()
     if store is not None:
         try:
             v = (store.get(name) or "").strip()
+            o = (store.get(name + ".origin") or "").strip() if v else ""
         except Exception:       # noqa: BLE001 - a locked keyring falls through to the file
-            v = ""
+            v = o = ""
         if v:
-            return v, "secret"
-    v = _keys_from_file().get(name, "")
-    return (v, "file") if v else ("", None)
+            return v, o or None, "secret"
+    data = _keys_from_file()
+    v = data.get(name, "")
+    return (v, data.get(name + ".origin") or None, "file") if v else ("", None, None)
 
 
-def speech_key_status() -> dict:
-    """What the page may know: per direction, whether a key is set, where from, and the variable."""
+def speech_key(kind: str, url: str | None = None) -> tuple[str, str | None]:
+    """(value, source) of the key to send to ``url`` for ``kind`` ('stt' | 'tts'): the
+    environment's, else the saved key when it was saved for ``url``'s origin, else ('', None).
+    Source is env, secret, file or None."""
+    v = env_speech_key(kind)
+    if v:
+        return v, "env"
+    v, origin, src = saved_speech_key(kind)
+    if v and origin is not None and origin == origin_of(url):
+        return v, src
+    return "", None
+
+
+def speech_key_status(urls: dict | None = None) -> dict:
+    """What the page may know, per direction: whether a key is set, where from, the variable, and
+    ``other_server`` when the saved key was saved for another address than ``urls[kind]`` (it is
+    then not sent anywhere)."""
     out = {}
     for kind, (_name, env) in SPEECH_KEYS.items():
-        v, src = speech_key(kind)
-        out[kind] = {"set": bool(v), "source": src, "env": env}
+        if env_speech_key(kind):
+            out[kind] = {"set": True, "source": "env", "env": env, "other_server": False}
+            continue
+        v, origin, src = saved_speech_key(kind)
+        other = bool(v) and (origin is None or origin != origin_of((urls or {}).get(kind)))
+        out[kind] = {"set": bool(v), "source": src, "env": env, "other_server": other}
     return out
 
 
@@ -942,47 +1050,81 @@ def _write_keys_file(data: dict) -> None:
         except FileNotFoundError:
             pass
         return
-    made = not p.parent.exists()
-    p.parent.mkdir(parents=True, exist_ok=True)
-    if made:
-        fsperm.ensure_private(p.parent, directory=True)
+    _ensure_keys_dir()
     tmp = p.with_name(p.name + ".tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        tmp.unlink()                    # a stale temp file (or a link planted in its place)
+    except FileNotFoundError:
+        pass
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
     with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
         json.dump(data, f)
     fsperm.ensure_private(tmp)
     os.replace(tmp, p)
 
 
-def write_speech_key(kind: str, value: str) -> str:
-    """Save the key for ``kind``: the host credential store when there is one, else the private
-    file. Returns where ('secret' | 'file'). ``ValueError`` (naming the rule, never the value)
-    for a malformed key; ``PermissionError`` when the environment decides it."""
-    import os
+def check_speech_key(value) -> str:
+    """The cleaned key, or ``ValueError`` naming the rule (never the value)."""
     from . import rig
-    name, env = SPEECH_KEYS[kind]
-    if os.environ.get(env, "").strip():
-        raise PermissionError(env)
     v = value.strip() if isinstance(value, str) else ""
     if not (KEY_MIN <= len(v) <= KEY_MAX) or not rig._TOKEN_OK.match(v) or any(c in v for c in "'\"`$\\"):
         raise ValueError(f"The key must be {KEY_MIN}-{KEY_MAX} visible characters with no spaces or quotes.")
-    store = rig._secret_store()
-    if store is not None:
-        try:
-            store.set(name, v)
-        except Exception:       # noqa: BLE001 - no usable store: the private file is the fallback
-            log.warning("voice: the host credential store refused the %s key; saving it to a private file", kind)
-        else:
-            data = _keys_from_file()
-            if data.pop(name, None) is not None:
-                _write_keys_file(data)          # an old copy must not outlive a later clear
-            log.info("voice: the %s server key was saved to the host credential store", kind)
-            return "secret"
-    data = _keys_from_file()
-    data[name] = v
-    _write_keys_file(data)
+    return v
+
+
+def _store_record(kind: str, v: str, origin: str) -> str:
+    """Save (key, origin): the host credential store when there is one, else the private file.
+    Returns where. A store that fails part-way is cleared, so an older key there cannot win."""
+    from . import rig
+    name = SPEECH_KEYS[kind][0]
+    with _KeysFileLock():
+        store = rig._secret_store()
+        if store is not None:
+            try:
+                store.set(name, v)
+                store.set(name + ".origin", origin)
+            except Exception:       # noqa: BLE001 - no usable store: the private file is the fallback
+                log.warning("voice: the host credential store refused the %s key; saving it to a private file", kind)
+                for n in (name, name + ".origin"):
+                    try:
+                        store.delete(n)
+                    except Exception:       # noqa: BLE001
+                        pass
+            else:
+                data = _keys_from_file(for_write=True)
+                if name in data or name + ".origin" in data:
+                    data.pop(name, None)
+                    data.pop(name + ".origin", None)
+                    _write_keys_file(data)          # an old copy must not outlive a later clear
+                log.info("voice: the %s server key was saved to the host credential store", kind)
+                return "secret"
+        data = _keys_from_file(for_write=True)
+        data[name], data[name + ".origin"] = v, origin
+        _write_keys_file(data)
     log.info("voice: the %s server key was saved to %s", kind, speech_keys_path().name)
     return "file"
+
+
+def write_speech_key(kind: str, value: str, url: str) -> str:
+    """Save the key for ``kind``, bound to the origin of ``url`` (the server it is for). Returns
+    where ('secret' | 'file'). ``ValueError`` (naming the rule, never the value) for a malformed
+    key or no usable address; ``PermissionError`` when the environment decides it."""
+    if env_speech_key(kind):
+        raise PermissionError(SPEECH_KEYS[kind][1])
+    v = check_speech_key(value)
+    origin = origin_of(url)
+    if origin is None:
+        raise ValueError("Enter the server's address first: the key is only ever sent to that server.")
+    return _store_record(kind, v, origin)
+
+
+def restore_speech_key(kind: str, record: tuple) -> None:
+    """Put back what :func:`saved_speech_key` returned before a change (undo of a failed save)."""
+    v, origin = record[0], record[1]
+    if v and origin:
+        _store_record(kind, v, origin)
+    else:
+        clear_speech_key(kind)
 
 
 def clear_speech_key(kind: str) -> bool:
@@ -991,18 +1133,24 @@ def clear_speech_key(kind: str) -> bool:
     from . import rig
     name, _env = SPEECH_KEYS[kind]
     had = False
-    store = rig._secret_store()
-    if store is not None:
-        try:
-            had = bool(store.get(name))
-            store.delete(name)
-        except Exception:       # noqa: BLE001
-            log.warning("voice: the host credential store could not remove the %s key", kind)
-    data = _keys_from_file()
-    if data.pop(name, None) is not None:
-        had = True
-        _write_keys_file(data)
+    with _KeysFileLock():
+        store = rig._secret_store()
+        if store is not None:
+            try:
+                had = bool(store.get(name))
+            except Exception:       # noqa: BLE001
+                pass
+            for n in (name, name + ".origin"):
+                try:
+                    store.delete(n)
+                except Exception:       # noqa: BLE001
+                    log.warning("voice: the host credential store could not remove the %s key", kind)
+        data = _keys_from_file(for_write=True)
+        if name in data or name + ".origin" in data:
+            had = had or name in data
+            data.pop(name, None)
+            data.pop(name + ".origin", None)
+            _write_keys_file(data)
     return had
-
 
 register_builtins()

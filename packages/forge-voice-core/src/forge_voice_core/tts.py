@@ -224,8 +224,9 @@ class HQTTS(_Base):
         self.timeout_s = timeout_s
         self.sample_rate = sample_rate
         self.api_key = api_key                # sent as a bearer token, never logged
-        # Called per request when given (providers.speech_key): a key saved or cleared on the
-        # Voice tab applies to the next sentence, with no rebuild of the cached engine.
+        # Called per request with the request's address when given (providers.speech_key): a key
+        # saved or cleared on the Voice tab applies to the next sentence, with no rebuild of the
+        # cached engine, and a saved key is only ever sent to the server it was saved for.
         self.key_source = key_source
         self.transport = transport            # tests; None = httpx's own
 
@@ -235,16 +236,19 @@ class HQTTS(_Base):
                 "sample_rate": self.sample_rate}
         if profile_id:
             body["voice"] = profile_id
-        key = self.key_source() if self.key_source is not None else self.api_key
+        key = self.key_source(self.url) if self.key_source is not None else self.api_key
         headers = {"Authorization": f"Bearer {key}"} if key else {}
         from . import netpolicy
         v = netpolicy.check_resolved(self.url)     # at request time: a name can be re-pointed after build
         if not v.ok:
             raise OSError(f"the speech server address resolves somewhere that is never used ({v.code})")
         if self.transport is None:
-            r = httpx.post(self.url, json=body, timeout=self.timeout_s, headers=headers)
+            # No proxy from the environment (the bearer would reach it) and no redirect (to another host).
+            r = httpx.post(self.url, json=body, timeout=self.timeout_s, headers=headers,
+                           trust_env=False, follow_redirects=False)
         else:
-            with httpx.Client(transport=self.transport, timeout=self.timeout_s) as c:
+            with httpx.Client(transport=self.transport, timeout=self.timeout_s, trust_env=False,
+                              follow_redirects=False) as c:
                 r = c.post(self.url, json=body, headers=headers)
         r.raise_for_status()      # 409 (lease) / 503 (priority hold) -> fallback
         return np.frombuffer(r.content, dtype="<i2"), self.sample_rate
@@ -416,7 +420,7 @@ def build_engine(settings):
         else:
             from . import providers
             eng = FallbackTTS(HQTTS(settings.hq_url, settings.hq_model, settings.hq_timeout_s, eng.sample_rate,
-                                    key_source=lambda: providers.speech_key("tts")[0]), eng)
+                                    key_source=lambda url: providers.speech_key("tts", url)[0]), eng)
     return eng
 
 

@@ -71,10 +71,10 @@ def remote_engine(settings):
     """``stt_provider = openai``: the same ``transcribe(audio) -> str`` seam, over
     ``POST {stt_url}/v1/audio/transcriptions`` (providers.OpenAISTTProvider). Not cached: it
     holds no model, and a changed address, model or key (providers.speech_key: the environment
-    first, then the key saved on the Voice tab) applies to the next chat."""
+    first, then the key saved on the Voice tab FOR THIS ADDRESS) applies to the next chat."""
     from . import providers
     return providers.OpenAISTTEngine(providers.OpenAISTTProvider(
-        settings.stt_url, settings.stt_model, api_key=providers.speech_key("stt")[0],
+        settings.stt_url, settings.stt_model, api_key=providers.speech_key("stt", settings.stt_url)[0],
         timeout_s=float(settings.stt_timeout_s), allow=tuple(getattr(settings, "rig_allow", ()) or ())))
 
 

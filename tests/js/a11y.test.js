@@ -65,7 +65,7 @@ for (const [label, stt, tts, rig] of [['cpu', 'cpu', 'cpu', false], ['server', '
       try {
         const host = document.createElement('div');
         document.body.append(host);
-        mountDriveSettings(host, { status: STATUS(stt, tts, rig), bots: () => [], voices: [], android: false });
+        mountDriveSettings(host, { admin: true, status: STATUS(stt, tts, rig), bots: () => [], voices: [], android: false });
         const controls = [...host.querySelectorAll('input:not([type=hidden]), select, textarea, button, [role=button], [role=switch], [role=checkbox], [role=radio]')];
         assert.ok(controls.length > 5, 'the pane rendered controls');
         const unnamed = controls.filter((c) => !accessibleName(c, document)).map((c) => c.outerHTML.slice(0, 120));

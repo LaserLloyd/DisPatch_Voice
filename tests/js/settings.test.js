@@ -306,7 +306,7 @@ test('Settings → Voice (1.7.0): intro, band, the Voice chat card, then the dro
     const host = document.createElement('div');
     document.body.append(host);
     const voices = [{ name: 'Alex', lang: 'en-US', localService: true, voiceURI: 'alex' }];
-    mountDriveSettings(host, { status: ON_STATUS(), cloning: true, bots: () => [], voices, android: false, setEnabled: async () => true });
+    mountDriveSettings(host, { admin: true, status: ON_STATUS(), cloning: true, bots: () => [], voices, android: false, setEnabled: async () => true });
     assert.equal(host.firstElementChild.id, 'drive-intro');
     assert.ok(host.firstElementChild.classList.contains('set-intro'));
     const band = host.children[1];
@@ -355,7 +355,7 @@ test('Settings → Voice: device rows save to the blob and change what start sen
   try {
     const host = document.createElement('div');
     document.body.append(host);
-    mountDriveSettings(host, { status: ON_STATUS(), bots: () => [], voices: [], android: false });
+    mountDriveSettings(host, { admin: true, status: ON_STATUS(), bots: () => [], voices: [], android: false });
     pick(host.querySelector('#drive-reactions select'), 'often');
     let s = JSON.parse(localStorage.getItem('dispatch-drive'));
     assert.equal(s.reactions, 'often');
@@ -383,7 +383,7 @@ test('Settings → Voice: the Phone voice row follows the slow-link choice; Andr
     const host = document.createElement('div');
     document.body.append(host);
     const desk = [{ name: 'Alex', lang: 'en-US', localService: true, voiceURI: 'alex' }];
-    mountDriveSettings(host, { status: ON_STATUS(), bots: () => [], voices: desk, android: false });
+    mountDriveSettings(host, { admin: true, status: ON_STATUS(), bots: () => [], voices: desk, android: false });
     assert.ok(host.querySelector('#drive-phone-voice select'), 'desktop: a picker');
     assert.equal(host.querySelector('#drive-phone-voice select option[value="alex"]').textContent,
       'Alex — English (United States)', 'no nested parentheses (review-T7b L2)');
@@ -398,14 +398,14 @@ test('Settings → Voice: the Phone voice row follows the slow-link choice; Andr
     const host2 = document.createElement('div');
     document.body.append(host2);
     localStorage.setItem('dispatch-drive', JSON.stringify({ v: 3, slowLink: 'phone' }));
-    mountDriveSettings(host2, { status: ON_STATUS(), bots: () => [], voices: [{ name: 'English', lang: 'en_US', localService: true, voiceURI: 'x' }], android: true });
+    mountDriveSettings(host2, { admin: true, status: ON_STATUS(), bots: () => [], voices: [{ name: 'English', lang: 'en_US', localService: true, voiceURI: 'x' }], android: true });
     const pr = host2.querySelector('#drive-phone-voice');
     assert.equal(pr.querySelector('select'), null, 'Android: no picker');
     assert.match(pr.textContent, /Text-to-speech output/);
 
     const host3 = document.createElement('div');
     document.body.append(host3);
-    mountDriveSettings(host3, { status: ON_STATUS(), bots: () => [], voices: [], android: false });
+    mountDriveSettings(host3, { admin: true, status: ON_STATUS(), bots: () => [], voices: [], android: false });
     assert.match(host3.querySelector('#drive-phone-voice').textContent, /no offline voice/);
   } finally { bindShell(prev); }
 }));
@@ -418,7 +418,7 @@ test('Settings → Voice: the narrator row shows only for "dialogue + narrator";
     try {
       const host = document.createElement('div');
       document.body.append(host);
-      mountDriveSettings(host, { status: { ...ON_STATUS(), rp_speech: 'all' }, bots: () => [], voices: [] });
+      mountDriveSettings(host, { admin: true, status: { ...ON_STATUS(), rp_speech: 'all' }, bots: () => [], voices: [] });
       assert.equal(host.querySelector('#drive-narrator').hidden, true);
       const rp = host.querySelector('#drive-rp select');
       rp.value = 'dialogue_narrator'; rp.dispatchEvent(new Event('change'));
@@ -435,25 +435,25 @@ test('Settings → Voice: off shows the switch card; setup lists what is missing
   try {
     const host = document.createElement('div');
     document.body.append(host);
-    mountDriveSettings(host, { status: { enabled: false, switch: false, missing: [] } });
+    mountDriveSettings(host, { admin: true, status: { enabled: false, switch: false, missing: [] } });
     assert.deepEqual(rowsOf(host).map((g) => g.id), ['drive-group-switch']);
     assert.ok(host.querySelector('#drive-switch-input'));
     assert.equal(host.querySelector('#drive-band').dataset.state, 'info');
-    mountDriveSettings(host, { status: { enabled: false, switch: true, missing: ['model parakeet-tdt-0.6b-v2'] } });
+    mountDriveSettings(host, { admin: true, status: { enabled: false, switch: true, missing: ['model parakeet-tdt-0.6b-v2'] } });
     assert.match(host.querySelector('#drive-setup').textContent, /fetch-models/);
     assert.equal(host.querySelector('#drive-band').dataset.state, 'warn');
     host.querySelector('#drive-band-go').click();
     assert.equal(host.querySelector('#drive-group-models').open, true, 'the band opens the drop-down with the fix');
-    mountDriveSettings(host, { status: { forced: 'off' } });
+    mountDriveSettings(host, { admin: true, status: { forced: 'off' } });
     const sw = host.querySelector('#drive-switch-input');
     assert.equal(sw.disabled, true, 'forced: the switch is shown, locked');
     assert.match(host.querySelector('#drive-switch .ui-setting__label').textContent, /Set by environment \(DISPATCH_VOICE\)/);
     let retried = 0;
-    mountDriveSettings(host, { status: null, retry: () => { retried += 1; } });
+    mountDriveSettings(host, { admin: true, status: null, retry: () => { retried += 1; } });
     assert.equal(host.querySelector('#drive-status-failed').dataset.state, 'bad');
     host.querySelector('#drive-status-retry').click();
     assert.equal(retried, 1);
-    mountDriveSettings(host, { status: null, loading: true });
+    mountDriveSettings(host, { admin: true, status: null, loading: true });
     assert.ok(host.querySelector('.vtool-loading'));
   } finally { bindShell(prev); }
 }));
@@ -625,7 +625,7 @@ test('Voices per character (older host): voice and role-play text through the ro
       const host = document.createElement('div');
       document.body.append(host);
       const st = { ...ON_STATUS(), bots: { atlas: { backchannel: false, follow_up: true } } };
-      mountDriveSettings(host, { status: st, bots: () => CHAR_BOTS(), voices: [], android: false, setRoster: () => {} });
+      mountDriveSettings(host, { admin: true, status: st, bots: () => CHAR_BOTS(), voices: [], android: false, setRoster: () => {} });
       const card = host.querySelector('#drive-char-atlas');
       assert.ok(card, 'one drop-down per character');
       assert.ok(card.classList.contains('set-more'));
@@ -655,7 +655,7 @@ test('Voices per character: with the per-character route only that character is 
       const host = document.createElement('div');
       document.body.append(host);
       const patched = [];
-      mountDriveSettings(host, { status: ON_STATUS(), bots: () => CHAR_BOTS(), voices: [], android: false, characterRoute: true,
+      mountDriveSettings(host, { admin: true, status: ON_STATUS(), bots: () => CHAR_BOTS(), voices: [], android: false, characterRoute: true,
         patchBot: (id, f) => patched.push([id, f]) });
       pick(host.querySelector('#drive-char-atlas-voice select'), 'p1');
       await settle();
@@ -672,7 +672,7 @@ test('Voices per character: on a host with the character slot it is one line and
   try {
     const host = document.createElement('div');
     let opened = 0;
-    mountDriveSettings(host, { status: ON_STATUS(), bots: () => CHAR_BOTS(), voices: [], android: false, characterSlot: true,
+    mountDriveSettings(host, { admin: true, status: ON_STATUS(), bots: () => CHAR_BOTS(), voices: [], android: false, characterSlot: true,
       openCharacters: () => { opened += 1; } });
     const g = host.querySelector('#drive-group-characters');
     assert.equal(g.querySelector('#drive-char-atlas'), null);
@@ -691,7 +691,7 @@ test('Voices per character: "Voice on locked devices" starts on Same as standard
       const host = document.createElement('div');
       document.body.append(host);
       const st = { ...ON_STATUS(), bots: { atlas: { backchannel: false, follow_up: true } } };
-      mountDriveSettings(host, { status: st, bots: () => CHAR_BOTS(), voices: [], android: false });
+      mountDriveSettings(host, { admin: true, status: st, bots: () => CHAR_BOTS(), voices: [], android: false });
       const row = host.querySelector('#drive-char-atlas-locked');
       const sel = row.querySelector('select');
       assert.ok(sel, 'the picker is in the character card');
@@ -717,7 +717,7 @@ test('Voices per character: a saved locked voice is shown selected; focusCharact
     const host = document.createElement('div');
     document.body.append(host);
     const st = { ...ON_STATUS(), bots: { atlas: { locked_voice: 'p1' } } };
-    mountDriveSettings(host, { status: st, bots: () => CHAR_BOTS(), voices: [], android: false });
+    mountDriveSettings(host, { admin: true, status: st, bots: () => CHAR_BOTS(), voices: [], android: false });
     assert.equal(host.querySelector('#drive-char-atlas-locked select').value, 'p1');
     const card = host.querySelector('#drive-char-atlas');
     assert.equal(card.open, false);
@@ -738,7 +738,7 @@ test('Settings → Voice: Follow-up is three-state — the bot\'s default, On, O
   try {
     const host = document.createElement('div');
     document.body.append(host);
-    mountDriveSettings(host, { status: ON_STATUS(), bots: () => [], voices: [] });
+    mountDriveSettings(host, { admin: true, status: ON_STATUS(), bots: () => [], voices: [] });
     const sel = host.querySelector('#drive-follow-up select');
     assert.deepEqual([...sel.options].map((o) => o.textContent),
       [EN.drive.follow_up_bot, EN.drive.follow_up_on, EN.drive.follow_up_off]);
@@ -765,7 +765,7 @@ test('Settings → Voice: a save merges only what was sent into the status (deep
       document.body.append(host);
       const st = { ...ON_STATUS(), rp_speech: 'all', opus: true, rt: { stt: 'parakeet', decoder_prompt_s: 6 } };
       let saved = 0;
-      mountDriveSettings(host, { status: st, bots: () => [], voices: [], saved: () => { saved += 1; } });
+      mountDriveSettings(host, { admin: true, status: st, bots: () => [], voices: [], saved: () => { saved += 1; } });
       const rp = host.querySelector('#drive-rp select');
       rp.value = 'dialogue_narrator'; rp.dispatchEvent(new Event('change'));
       await settle();
@@ -813,7 +813,7 @@ test('Settings → Voice: every control is named and described by its hint; serv
   try {
     const host = document.createElement('div');
     document.body.append(host);
-    mountDriveSettings(host, { status: ON_STATUS(), cloning: true, bots: () => [], voices: [], android: false, setEnabled: async () => true });
+    mountDriveSettings(host, { admin: true, status: ON_STATUS(), cloning: true, bots: () => [], voices: [], android: false, setEnabled: async () => true });
     const controls = [...host.querySelectorAll('.ui-setting__control > input, .ui-setting__control > select')];
     assert.ok(controls.length >= 15);
     for (const c of controls) {
@@ -858,7 +858,7 @@ test('Settings → Voice wording: no 3.x places (Bots tab, Owner, locked devices
     for (const host_profiles of [false, true]) {
       const host = document.createElement('div');
       document.body.append(host);
-      mountDriveSettings(host, { status: { ...ON_STATUS(), host_profiles }, bots: () => ROSTER_40(), voices: [], android: false });
+      mountDriveSettings(host, { admin: true, status: { ...ON_STATUS(), host_profiles }, bots: () => ROSTER_40(), voices: [], android: false });
       const hint = host.querySelector('#drive-default-voice .ui-setting__desc').textContent;
       assert.match(hint, /Used by Nova/);
       assert.doesNotMatch(host.textContent, /Bots tab/, `host_profiles=${host_profiles}`);
@@ -874,14 +874,14 @@ test('Settings → Voice wording: no 3.x places (Bots tab, Owner, locked devices
       host.remove();
     }
     const none = document.createElement('div');
-    mountDriveSettings(none, { status: { ...ON_STATUS(), host_profiles: true },
+    mountDriveSettings(none, { admin: true, status: { ...ON_STATUS(), host_profiles: true },
       bots: () => [{ id: 'echo', name: 'Echo', voice: 'p1', voice_rp: '', visible: true }], voices: [], android: false });
     const h2 = none.querySelector('#drive-default-voice .ui-setting__desc').textContent;
     assert.match(h2, /Not in use right now/);
     assert.doesNotMatch(h2, /Bots tab/);
     assert.match(h2, /Settings → Characters/);
     const slot = document.createElement('div');
-    mountDriveSettings(slot, { status: ON_STATUS(), bots: () => ROSTER_40(), voices: [], android: false, characterSlot: true });
+    mountDriveSettings(slot, { admin: true, status: ON_STATUS(), bots: () => ROSTER_40(), voices: [], android: false, characterSlot: true });
     assert.match(slot.querySelector('#drive-default-voice .ui-setting__desc').textContent, /Used by Nova\. .*Settings → Characters\./);
   } finally { bindShell(prev); }
 }));

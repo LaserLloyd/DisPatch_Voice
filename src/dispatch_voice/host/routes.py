@@ -644,34 +644,78 @@ def build_router() -> APIRouter:
     @r.put("/keys/{kind}")
     async def put_speech_key(kind: str, body: dict = Body(...)):
         """Save the API key of the OpenAI-compatible speech server for ``kind`` (stt | tts), like
-        the rig token: write-only, never returned or logged. 409 when the environment decides it."""
+        the rig token: write-only, never returned or logged. The key is bound to the server's
+        address (its origin) and only ever sent there. ``url`` saves the address in the same
+        action: the key first (a refused key changes nothing), then the address (a refused
+        address puts the old key back). 409 when the environment decides the key or the address."""
+        from . import config as _vc
         from . import providers as _p
+        from . import tts as _tts
         if kind not in _p.SPEECH_KEYS:
             raise HTTPException(404, "Unknown key")
-        if set(body) != {"key"} or not isinstance(body.get("key"), str):
-            raise HTTPException(422, "Send {\"key\": \"...\"}")
+        if ("key" not in body or not set(body) <= {"key", "url"} or not isinstance(body.get("key"), str)
+                or not isinstance(body.get("url", ""), str)):
+            raise HTTPException(422, "Send {\"key\": \"...\"} and, to save the address too, \"url\"")
         env = _p.SPEECH_KEYS[kind][1]
-        try:
-            await asyncio.to_thread(_p.write_speech_key, kind, body["key"])
-        except PermissionError:
+        if _p.env_speech_key(kind):
             raise HTTPException(409, f"{env} is set in the server's environment, which wins. "
-                                     "Remove it there to manage the key here.") from None
+                                     "Remove it there to manage the key here.")
+        try:
+            key = _p.check_speech_key(body["key"])
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from None
+        settings = load_settings()
+        field = "stt_url" if kind == "stt" else "hq_url"
+        current = getattr(settings, field) or ""
+        url = body["url"].strip() if "url" in body else current
+        update: dict = {}
+        warnings: list[str] = []
+        if url != current:
+            if settings.sources.get(field, {}).get("source") == "env":
+                raise HTTPException(409, f"The server's environment sets {field}, so the address can't change here.")
+            try:
+                update = _sch.validate_patch({field: url}, extra_keys=ROUTE_KEYS)
+            except _sch.SettingError as e:
+                raise HTTPException(422, str(e)) from None
+            warnings = _check_targets(update, settings)
+        if _p.origin_of(url) is None:
+            raise HTTPException(422, "Enter the server's address first: the key is only ever sent to that server.")
+        before = await asyncio.to_thread(_p.saved_speech_key, kind)
+        failed = "Could not save the key: the server's credential store and its private file both refused it."
+        try:
+            await asyncio.to_thread(_p.write_speech_key, kind, key, url)
         except ValueError as e:
             raise HTTPException(422, str(e)) from None
         except OSError:
             log.error("voice: could not save the %s server key (is the folder writable?)", kind)
-            raise HTTPException(500, "Could not save the key (is the folder writable?)") from None
-        return (await asyncio.to_thread(_p.speech_key_status))[kind]
+            raise HTTPException(500, failed) from None
+        # "Saved" only when the key reads back as the one live chats will send to this address.
+        if (await asyncio.to_thread(_p.speech_key, kind, url))[0] != key:
+            log.error("voice: the %s server key did not read back after saving", kind)
+            await asyncio.to_thread(_restore_key, _p, kind, before)
+            raise HTTPException(500, failed)
+        if update:
+            try:
+                await asyncio.to_thread(_vc.save_prefs, update)
+            except Exception:
+                log.exception("voice: could not save %s; the %s key was put back", field, kind)
+                await asyncio.to_thread(_restore_key, _p, kind, before)
+                raise HTTPException(500, "Could not save the address, so the key was not changed either.") from None
+            _tts.apply_live(load_settings())
+        out = (await asyncio.to_thread(_p.speech_key_status, _key_urls(load_settings())))[kind]
+        if warnings:
+            out["warnings"] = warnings
+        return out
 
     @r.delete("/keys/{kind}")
     async def delete_speech_key(kind: str):
         from . import providers as _p
         if kind not in _p.SPEECH_KEYS:
             raise HTTPException(404, "Unknown key")
-        if _p.speech_key(kind)[1] == "env":
+        if _p.env_speech_key(kind):
             raise HTTPException(409, f"{_p.SPEECH_KEYS[kind][1]} is set in the server's environment; remove it there.")
         await asyncio.to_thread(_p.clear_speech_key, kind)
-        return (await asyncio.to_thread(_p.speech_key_status))[kind]
+        return (await asyncio.to_thread(_p.speech_key_status, _key_urls(load_settings())))[kind]
 
     @r.get("/providers")
     async def get_providers():
@@ -953,8 +997,10 @@ async def status_payload(settings: VoiceSettings, request=None) -> dict:
     st["settings_env"] = {k: v["env"] for k, v in settings.sources.items()
                           if v.get("source") == "env" and v.get("env") and not k.startswith(("device.", "bots."))}
     st["tts_engines"] = _engine_names()
-    # Whether each speech-server key is set and where from (never the value).
-    st["keys"] = await asyncio.to_thread(_p.speech_key_status)
+    # Whether each speech-server key is set, where from, and whether it was saved for another
+    # address (never the value). Admin only: not even computed for anyone else.
+    if not (voice_access.tenant_mode() and not voice_access.is_admin(caller)):
+        st["keys"] = await asyncio.to_thread(_p.speech_key_status, _key_urls(settings))
     # The non-secret values the Settings pane edits in place (never a key or a token).
     st["config"] = {"rig_url": settings.rig.url, "stt_url": settings.stt_url, "stt_model": settings.stt_model,
                     "hq_url": settings.hq_url, "hq_model": settings.hq_model,
@@ -962,6 +1008,18 @@ async def status_payload(settings: VoiceSettings, request=None) -> dict:
     if voice_access.tenant_mode() and not voice_access.is_admin(caller):
         _redact_for_voice_user(st)
     return st
+
+
+def _key_urls(settings) -> dict:
+    """The address each speech-server key is sent to (what a saved key must be bound to)."""
+    return {"stt": settings.stt_url, "tts": settings.hq_url}
+
+
+def _restore_key(_p, kind: str, before: tuple) -> None:
+    try:
+        _p.restore_speech_key(kind, before)
+    except Exception:       # noqa: BLE001 - said in the journal; the reply already says it failed
+        log.exception("voice: could not put the earlier %s server key back", kind)
 
 
 #: Status keys only the Admin's settings pane reads (addresses, the provider catalog, install

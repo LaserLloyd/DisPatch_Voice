@@ -423,7 +423,10 @@
     "server_saved": "Enregistré.",
     "server_title": "Serveur vocal",
     "voice_users_characters": "Utilisée par {names}. Donnez à un personnage sa propre voix dans Réglages → Personnages.",
-    "voice_users_none_characters": "Inutilisée pour l’instant : chaque personnage a sa propre voix."
+    "voice_users_none_characters": "Inutilisée pour l’instant : chaque personnage a sa propre voix.",
+    "key_other_server": "Enregistrée pour un autre serveur",
+    "key_other_server_hint": "Cette clé n’est pas envoyée à l’adresse ci-dessus. Saisissez-la à nouveau et enregistrez pour l’utiliser avec ce serveur.",
+    "key_saved_away_hint": "Une clé est encore enregistrée pour le serveur vocal. Supprimez-la si vous n’utilisez plus ce serveur."
   },
   "voices": {
     "title": "Voix",

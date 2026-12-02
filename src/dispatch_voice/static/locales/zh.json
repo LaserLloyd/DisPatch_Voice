@@ -421,7 +421,10 @@
     "server_saved": "已保存。",
     "server_title": "语音服务器",
     "voice_users_characters": "{names} 正在使用。可在“设置 → 角色”中为角色指定专属声音。",
-    "voice_users_none_characters": "目前未使用：每个角色都有自己的声音。"
+    "voice_users_none_characters": "目前未使用：每个角色都有自己的声音。",
+    "key_other_server": "已为另一台服务器保存",
+    "key_other_server_hint": "此密钥不会发送到上面的地址。如需用于此服务器，请重新输入并保存。",
+    "key_saved_away_hint": "仍为语音服务器保存着一个密钥。如果不再使用该服务器，请将其移除。"
   },
   "voices": {
     "title": "声音",

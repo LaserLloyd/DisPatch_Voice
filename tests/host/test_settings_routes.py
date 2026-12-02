@@ -453,10 +453,14 @@ def test_a_plugin_loaded_through_the_environment_is_listed_as_on(voice_app, monk
 
 
 # --------------------------------------------------------------------------- #
-# the speech-server keys: write-only per direction, the environment wins
+# the speech-server keys: write-only per direction, bound to their server, the environment wins
 # --------------------------------------------------------------------------- #
 
 KEY = "sk-test-0a1b2c3d-not-a-real-key"  # scrub-ok: test fixture
+KEY2 = "sk-test-9e8d7c6b-not-a-real-key"  # scrub-ok: test fixture
+SRV_A = "http://127.0.0.1:9000"
+SRV_B = "http://127.0.0.1:9001"           # another port is another server
+URL_OF = {"stt": "stt_url", "tts": "hq_url"}
 
 
 @pytest.fixture
@@ -466,7 +470,13 @@ def keys_file(monkeypatch, tmp_path):
         monkeypatch.delenv(env, raising=False)
     path = tmp_path / "state" / "speech-keys.json"
     monkeypatch.setattr(P, "speech_keys_path", lambda: path)
+    P._WARNED.clear()
     return path
+
+
+def _status(kind, *, set_=True, source="file", other=False):
+    from dispatch_voice.host import providers as P
+    return {"set": set_, "source": source, "env": P.SPEECH_KEYS[kind][1], "other_server": other}
 
 
 @pytest.mark.parametrize("kind", ["stt", "tts"])
@@ -474,25 +484,32 @@ def test_a_server_key_is_saved_privately_and_never_comes_back(voice_app, keys_fi
     from dispatch_voice.host import providers as P
     c, _ = voice_app
     caplog.set_level(logging.DEBUG)
-    r = c.put(f"/api/voice/keys/{kind}", json={"key": KEY})
-    assert r.status_code == 200 and r.json() == {"set": True, "source": "file", "env": P.SPEECH_KEYS[kind][1]}
+    r = c.put(f"/api/voice/keys/{kind}", json={"key": KEY, "url": SRV_A})
+    assert r.status_code == 200 and r.json() == _status(kind)
+    assert c.get("/api/voice/settings").json()[URL_OF[kind]] == SRV_A, "the address is saved in the same action"
     assert_private(keys_file)
-    assert P.speech_key(kind) == (KEY, "file")
+    assert P.speech_key(kind, SRV_A) == (KEY, "file")
     other = "tts" if kind == "stt" else "stt"
-    assert P.speech_key(other) == ("", None), "one direction's key is not the other's"
+    assert P.speech_key(other, SRV_A) == ("", None), "one direction's key is not the other's"
     for path in ("/api/voice/settings", "/api/voice/status", "/api/voice/lab", "/api/voice/providers",
                  f"/api/voice/keys/{kind}"):
         assert KEY not in c.get(path).text, path
-    assert c.get("/api/voice/status").json()["keys"][kind] == {"set": True, "source": "file", "env": P.SPEECH_KEYS[kind][1]}
+    assert c.get("/api/voice/status").json()["keys"][kind] == _status(kind)
     assert KEY not in caplog.text, "never in a log line"
     d = c.delete(f"/api/voice/keys/{kind}")
     assert d.status_code == 200 and d.json()["set"] is False and not keys_file.exists()
 
 
+def test_a_key_needs_an_address_to_be_bound_to(voice_app, keys_file):
+    c, _ = voice_app
+    r = c.put("/api/voice/keys/stt", json={"key": KEY})
+    assert r.status_code == 422 and "address" in r.json()["detail"] and not keys_file.exists()
+
+
 def test_the_provider_uses_the_saved_key(voice_app, keys_file):
     from dispatch_voice.host import providers as P
     c, _ = voice_app
-    c.put("/api/voice/keys/stt", json={"key": KEY})
+    c.put("/api/voice/keys/stt", json={"key": KEY, "url": SRV_A})
     prov = P.REGISTRY.build("stt", "openai", vconfig.load_settings())
     assert prov.api_key == KEY
 
@@ -500,30 +517,164 @@ def test_the_provider_uses_the_saved_key(voice_app, keys_file):
 @pytest.mark.parametrize("bad", ["short", "has space in it 12345", "quote'd-key-12345", "x" * 600, "", 12345])
 def test_a_malformed_key_is_refused_without_echoing_it(voice_app, keys_file, bad):
     c, _ = voice_app
-    r = c.put("/api/voice/keys/tts", json={"key": bad})
+    r = c.put("/api/voice/keys/tts", json={"key": bad, "url": SRV_A})
     assert r.status_code == 422 and not keys_file.exists()
     assert str(bad)[:12] not in r.text or bad in ("", 12345, "short")
+    assert c.get("/api/voice/settings").json()["hq_url"] == "", "a refused key saves no address either"
     assert c.put("/api/voice/keys/tts", json={"key": KEY, "extra": 1}).status_code == 422
-    assert c.put("/api/voice/keys/vad", json={"key": KEY}).status_code == 404
+    assert c.put("/api/voice/keys/vad", json={"key": KEY, "url": SRV_A}).status_code == 404
 
 
-def test_the_environment_wins_over_a_saved_key(voice_app, keys_file, monkeypatch):
+def test_the_environment_wins_over_a_saved_key_and_is_not_bound(voice_app, keys_file, monkeypatch):
     from dispatch_voice.host import providers as P
     c, _ = voice_app
-    c.put("/api/voice/keys/stt", json={"key": KEY})
+    c.put("/api/voice/keys/stt", json={"key": KEY, "url": SRV_A})
     monkeypatch.setenv("DISPATCH_VOICE_STT_API_KEY", "env-key-value-123")
-    assert P.speech_key("stt") == ("env-key-value-123", "env")
-    assert c.put("/api/voice/keys/stt", json={"key": "another-key-value"}).status_code == 409
+    assert P.speech_key("stt", SRV_A) == ("env-key-value-123", "env")
+    assert P.speech_key("stt", SRV_B) == ("env-key-value-123", "env"), "the operator's own choice: any address"
+    assert c.put("/api/voice/keys/stt", json={"key": "another-key-value", "url": SRV_A}).status_code == 409
     assert c.delete("/api/voice/keys/stt").status_code == 409
     st = c.get("/api/voice/status")
-    assert st.json()["keys"]["stt"] == {"set": True, "source": "env", "env": "DISPATCH_VOICE_STT_API_KEY"}
+    assert st.json()["keys"]["stt"] == _status("stt", source="env")
     assert "env-key-value-123" not in st.text
+
+
+@pytest.mark.parametrize("kind", ["stt", "tts"])
+def test_a_saved_key_never_follows_the_address_to_another_server(voice_app, keys_file, kind):
+    """Review M1: save K for A, an Admin changes the address to B: K is not sent to B, the status
+    says the key was saved for a different server; saving it again for B binds it to B only."""
+    from dispatch_voice.host import providers as P
+    c, _ = voice_app
+    assert c.put(f"/api/voice/keys/{kind}", json={"key": KEY, "url": SRV_A}).status_code == 200
+    assert c.patch("/api/voice/settings", json={URL_OF[kind]: SRV_B}).status_code == 200
+    assert P.speech_key(kind, SRV_B) == ("", None)
+    assert c.get("/api/voice/status").json()["keys"][kind] == _status(kind, other=True)
+    assert c.put(f"/api/voice/keys/{kind}", json={"key": KEY2}).status_code == 200      # for the address in use
+    assert P.speech_key(kind, SRV_B) == (KEY2, "file")
+    assert P.speech_key(kind, SRV_A) == ("", None)
+    assert c.get("/api/voice/status").json()["keys"][kind] == _status(kind)
+
+
+def test_a_failed_key_save_leaves_the_address_and_the_key_as_they_were(voice_app, keys_file, monkeypatch):
+    from dispatch_voice.host import providers as P
+    c, _ = voice_app
+    c.put("/api/voice/keys/stt", json={"key": KEY, "url": SRV_A})
+    # 1. the key is refused (malformed): nothing moves
+    assert c.put("/api/voice/keys/stt", json={"key": "no", "url": SRV_B}).status_code == 422
+    # 2. the folder cannot be written: nothing moves either
+    real = P._write_keys_file
+
+    def broken(data):
+        raise OSError("read-only")
+    monkeypatch.setattr(P, "_write_keys_file", broken)
+    r = c.put("/api/voice/keys/stt", json={"key": KEY2, "url": SRV_B})
+    assert r.status_code == 500 and "could not save the key" in r.json()["detail"].lower()
+    monkeypatch.setattr(P, "_write_keys_file", real)
+    assert c.get("/api/voice/settings").json()["stt_url"] == SRV_A
+    assert P.speech_key("stt", SRV_A) == (KEY, "file")
+
+
+def test_a_failed_address_save_puts_the_old_key_back(voice_app, keys_file, monkeypatch):
+    from dispatch_voice.host import providers as P
+    c, _ = voice_app
+    c.put("/api/voice/keys/tts", json={"key": KEY, "url": SRV_A})
+
+    def refuse(update):
+        raise OSError("disk full")
+    monkeypatch.setattr(vconfig, "save_prefs", refuse)
+    r = c.put("/api/voice/keys/tts", json={"key": KEY2, "url": SRV_B})
+    assert r.status_code == 500 and "address" in r.json()["detail"]
+    assert P.saved_speech_key("tts")[:2] == (KEY, P.origin_of(SRV_A)), "not left bound to an address never saved"
+    assert c.get("/api/voice/settings").json()["hq_url"] == SRV_A
+
+
+class _Store:
+    """A host credential store; ``broken`` makes set/delete raise (the review's m6 case)."""
+
+    def __init__(self, broken=False):
+        self.data, self.broken = {}, broken
+
+    def get(self, name):
+        return self.data.get(name)
+
+    def set(self, name, value):
+        if self.broken:
+            raise RuntimeError("locked")
+        self.data[name] = value
+
+    def delete(self, name):
+        if self.broken:
+            raise RuntimeError("locked")
+        self.data.pop(name, None)
+
+
+def test_saved_is_only_said_when_the_key_reads_back(voice_app, keys_file, monkeypatch):
+    """Review m6: the store refuses the new key but still holds an older one, which would win at
+    read time: the reply is an error, not "saved"."""
+    from dispatch_voice.host import providers as P
+    c, _ = voice_app
+    store = _Store()
+    monkeypatch.setattr(rig, "_secret_store", lambda: store)
+    assert c.put("/api/voice/keys/stt", json={"key": KEY, "url": SRV_A}).json()["source"] == "secret"
+    store.broken = True
+    r = c.put("/api/voice/keys/stt", json={"key": KEY2, "url": SRV_A})
+    assert r.status_code == 500 and r.json()["detail"].startswith("Could not save the key")
+    assert KEY2 not in r.text
+
+
+def test_a_store_that_refuses_falls_back_to_the_file_and_that_key_is_used(voice_app, keys_file, monkeypatch):
+    from dispatch_voice.host import providers as P
+    c, _ = voice_app
+    monkeypatch.setattr(rig, "_secret_store", lambda: _Store(broken=True))
+    r = c.put("/api/voice/keys/tts", json={"key": KEY, "url": SRV_A})
+    assert r.status_code == 200 and r.json()["source"] == "file"
+    assert P.speech_key("tts", SRV_A) == (KEY, "file")
+    assert c.delete("/api/voice/keys/tts").json()["set"] is False, "a broken store never blocks Remove"
+
+
+def test_concurrent_saves_of_both_keys_keep_both(keys_file, monkeypatch):
+    """Review m4: the two directions' saves read-modify-write one file."""
+    import time
+
+    from dispatch_voice.host import providers as P
+    real = P._keys_from_file
+
+    def slow(**kw):
+        out = real(**kw)
+        time.sleep(0.05)              # both threads would read the empty file without the lock
+        return out
+    monkeypatch.setattr(P, "_keys_from_file", slow)
+    ts = [threading.Thread(target=P.write_speech_key, args=(k, KEY, SRV_A)) for k in ("stt", "tts")]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    monkeypatch.setattr(P, "_keys_from_file", real)
+    assert P.speech_key("stt", SRV_A)[0] == KEY and P.speech_key("tts", SRV_A)[0] == KEY
+
+
+def test_a_keys_file_others_can_read_is_repaired_once_and_loses_nothing(voice_app, keys_file, caplog):
+    """Review m5: never the other direction's key wiped, never a warning per status poll."""
+    from dispatch_voice.host import providers as P
+    c, _ = voice_app
+    c.put("/api/voice/keys/stt", json={"key": KEY, "url": SRV_A})
+    keys_file.chmod(0o644)
+    caplog.set_level(logging.WARNING)
+    for _ in range(2):
+        assert c.get("/api/voice/status").json()["keys"]["stt"]["set"] is True
+    assert_private(keys_file)
+    assert len([m for m in caplog.messages if "readable by other users" in m]) == 1
+    keys_file.chmod(0o644)
+    P._WARNED.clear()
+    P.write_speech_key("tts", KEY2, SRV_A)          # the save reads it whatever its mode
+    assert P.speech_key("stt", SRV_A)[0] == KEY and P.speech_key("tts", SRV_A)[0] == KEY2
+    assert_private(keys_file)
 
 
 def test_someone_who_is_not_the_voice_admin_cannot_set_a_key_or_an_address(voice_app, keys_file):
     c, ctx = voice_app
     ctx.operator = False
-    assert c.put("/api/voice/keys/stt", json={"key": KEY}).status_code == 403
+    assert c.put("/api/voice/keys/stt", json={"key": KEY, "url": SRV_A}).status_code == 403
     assert c.delete("/api/voice/keys/tts").status_code == 403
     assert c.patch("/api/voice/settings", json={"stt_url": "http://127.0.0.1:9000"}).status_code == 403
     assert not keys_file.exists()

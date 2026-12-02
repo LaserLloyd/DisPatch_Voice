@@ -162,6 +162,19 @@ export function serverForm(H, st, save, ctx, dir) {
   const keyRow = H.srow(`${pre}-key`, t('drive.server_key'), t('drive.server_key_hint'), [keyIn]);
   rowNote(urlRow, healthNote(healthOf(st, `${dir}_server`)));
   const envKey = key && key.source === 'env';
+  // A saved key is only ever sent to the server it was saved for (providers.speech_key): after the
+  // address changed it says so, with the next step, instead of quietly going unused.
+  const otherNote = el('p', { class: 'ui-setting__desc drive-note', id: `${pre}-key-other-note`,
+    text: t('drive.key_other_server_hint') });
+  const otherPill = k.pill('warn', t('drive.key_other_server'));
+  otherPill.id = `${pre}-key-other`;
+  const paintOther = (on) => {
+    otherPill.hidden = !on;
+    otherNote.hidden = !on;
+  };
+  labelBadge(keyRow, otherPill);
+  rowNote(keyRow, otherNote);
+  paintOther(!!(key && key.set && key.other_server));
   if (envKey) {
     keyIn.disabled = true;
     keyIn.placeholder = t('drive.key_env_placeholder');
@@ -184,17 +197,28 @@ export function serverForm(H, st, save, ctx, dir) {
     if (!Object.keys(patch).length && !typed) { res.say(t('drive.server_nothing'), null); return; }
     go.disabled = true;
     let ok = true;
-    if (Object.keys(patch).length) {
-      ok = await save(patch, { quiet: true, onError: (msg) => res.say(msg, false) });
-      if (ok) saved = { url: patch[ids.url] ?? saved.url, model: patch[ids.model] ?? saved.model };
-    }
-    if (ok && typed) {
+    if (typed) {
+      // The key and its address in ONE request: the server saves the key bound to this address,
+      // then the address, and puts the old key back if the address is refused. A refused key
+      // changes nothing, so nothing else is sent.
+      const body = { key: typed };
+      if (ids.url in patch) body.url = patch[ids.url];
       try {
         await H.voiceJson(`/api/voice/keys/${dir}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ key: typed }) });
+          body: JSON.stringify(body) });
         keyIn.value = '';                              // the browser keeps nothing
         keyIn.placeholder = t('drive.key_saved_placeholder');
+        paintOther(false);
+        if (ids.url in patch) { saved = { ...saved, url: patch[ids.url] }; delete patch[ids.url]; }
       } catch (e) { ok = false; res.say(H.saveErrorText(e), false); }
+    }
+    if (ok && Object.keys(patch).length) {
+      ok = await save(patch, { quiet: true, onError: (msg) => res.say(msg, false) });
+      if (ok) {
+        saved = { url: patch[ids.url] ?? saved.url, model: patch[ids.model] ?? saved.model };
+        // A saved key does not follow a new address to another server.
+        if (ids.url in patch && key && key.set && !envKey && !typed) paintOther(true);
+      }
     }
     go.disabled = false;
     if (ok) { res.say(t('drive.server_saved'), true); if (ctx.saved) ctx.saved(); }
@@ -204,6 +228,7 @@ export function serverForm(H, st, save, ctx, dir) {
     try {
       await H.voiceJson(`/api/voice/keys/${dir}`, { method: 'DELETE' });
       keyIn.placeholder = t('drive.key_none_placeholder');
+      paintOther(false);
       drop.remove();
       res.say(t('drive.key_removed'), true);
       if (ctx.saved) ctx.saved();
@@ -286,7 +311,7 @@ export function rigBlock(H, st, save, ctx) {
     // Set up on the provider select first: these rows only apply once the rig is chosen.
     for (const r of [urlRow, tokRow, toggleRow]) if (r) H.greyOut(r, t('drive.badge_rig_not_chosen'));
     go.disabled = true;
-    del.disabled = true;
+    // Remove stays reachable: revoking a stored secret never waits for choosing the rig.
   }
   return el('div', { class: 'drive-form', id: 'drive-rig-block' }, [
     el('h4', { class: 'set-card-title', text: t('drive.rig_title') }),
@@ -311,6 +336,29 @@ function providerRow(H, st, save, ctx, kind) {
   return guard(st, `${kind}_provider`, r, [sel]);
 }
 
+/** A key saved for the speech server while another provider is chosen: its state and Remove
+ *  stay here, so a stored secret can always be revoked. */
+export function savedKeyCard(H, st, ctx, dir) {
+  const key = ((st && st.keys) || {})[dir];
+  if (!key || !key.set || key.source === 'env') return null;
+  const k = H.k;
+  const pre = `drive-${dir}`;
+  const res = k.result();
+  res.id = `${pre}-key-result`;
+  const drop = k.button({ id: `${pre}-key-remove`, kind: 'danger', text: t('drive.key_remove'), onClick: async () => {
+    drop.disabled = true;
+    try {
+      await H.voiceJson(`/api/voice/keys/${dir}`, { method: 'DELETE' });
+      row.querySelector('.ui-setting__desc').textContent = t('drive.key_none_placeholder');
+      drop.remove();
+      res.say(t('drive.key_removed'), true);
+      if (ctx.saved) ctx.saved();
+    } catch (e) { drop.disabled = false; res.say(H.saveErrorText(e), false); }
+  } });
+  const row = H.srow(`${pre}-key`, t('drive.server_key'), t('drive.key_saved_away_hint'), []);
+  return k.card(row, el('div', { class: 'ui-setting drive-form-actions' }, [k.actions(drop), res]));
+}
+
 export function sttSection(H, st, save, ctx) {
   const k = H.k;
   const cur = selectedProvider(st, 'stt');
@@ -326,6 +374,7 @@ export function sttSection(H, st, save, ctx) {
   rows.push(engRow);
   const parts = [k.card(...rows)];
   if (cur === 'openai') parts.push(serverForm(H, st, save, ctx, 'stt'));
+  else { const kc = savedKeyCard(H, st, ctx, 'stt'); if (kc) parts.push(kc); }
   parts.push(rigBlock(H, st, save, ctx));
   return k.more({ kind: 'sub', id: 'drive-group-stt', anchor: 'stt', title: t('drive.group_stt'), hint: t('drive.group_stt_hint'),
     open: !!ctx.openStt }, ...parts);
@@ -348,6 +397,7 @@ export function ttsSection(H, st, save, ctx) {
   rows.push(engRow, ...(ctx.voiceRows || []));
   const parts = [k.card(...rows)];
   if (cur === 'openai') parts.push(serverForm(H, st, save, ctx, 'tts'));
+  else { const kc = savedKeyCard(H, st, ctx, 'tts'); if (kc) parts.push(kc); }
   if (cur === 'rig') parts.push(el('p', { class: 'dev-group-hint drive-rig-shared', text: t('drive.rig_shared_tts') }));
   parts.push(pluginsBlock(H, st, save, ctx));
   return k.more({ kind: 'sub', id: 'drive-group-tts', anchor: 'tts', title: t('drive.group_tts'), hint: t('drive.group_tts_hint') }, ...parts);

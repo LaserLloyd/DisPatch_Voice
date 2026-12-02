@@ -1134,7 +1134,7 @@ export function mountDriveSettings(host, ctx) {
   if (!host) return;
   const k = K();
   const st = ctx.status || null;
-  const admin = ctx.admin !== false;
+  const admin = ctx.admin === true;        // fail closed: Admin controls only when the caller says so
   const intro = el('p', { class: 'set-intro drive-settings-hint', id: 'drive-intro', text: t(admin ? 'drive.settings_hint' : 'drive.member_hint') });
   const state = voiceTabState(st);
   host.paneDispose = null;

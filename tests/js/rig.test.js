@@ -98,7 +98,7 @@ test('rig: the row sits in the Speech-to-text section of Settings › Voice', do
   mountDriveSettings(host, {
     status: { enabled: true, switch: true, ready: true, missing: [], stt: 'parakeet', tts: 'auto', smart_turn: true,
       profiles: [], builtin_voices: [], rig: READY },
-    bots: () => [], voices: [], android: false,
+    bots: () => [], voices: [], android: false, admin: true,
   });
   const stt = host.querySelector('#drive-group-stt');
   assert.ok(stt.querySelector('#drive-rig'));

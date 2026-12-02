@@ -423,7 +423,10 @@
     "server_saved": "Guardado.",
     "server_title": "Servidor de voz",
     "voice_users_characters": "Usada por {names}. Dê a uma personagem a sua própria voz em Definições → Personagens.",
-    "voice_users_none_characters": "Sem uso agora: cada personagem tem a sua própria voz."
+    "voice_users_none_characters": "Sem uso agora: cada personagem tem a sua própria voz.",
+    "key_other_server": "Guardada para outro servidor",
+    "key_other_server_hint": "Esta chave não é enviada para o endereço acima. Escreva-a de novo e guarde para a usar com este servidor.",
+    "key_saved_away_hint": "Ainda há uma chave guardada para o servidor de voz. Remova-a se já não usar esse servidor."
   },
   "voices": {
     "title": "Vozes",

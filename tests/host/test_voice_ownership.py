@@ -697,3 +697,13 @@ async def test_build_host_resolves_the_default_voice_with_the_owner_rule(world, 
     host = ws_mod.build_host(world.ctx, world.ctx.thread_socket("t-sw"), bot_id="swift")
     await host.submit("t-sw", "hello", {"reply_style": "short", "follow_up": False})
     assert seen and seen[-1] != "a-mine"          # prof-b's bot may not speak with prof-a's clone
+
+
+def test_a_voice_user_status_has_no_keys_field(env):
+    """The real GET /status as a non-Admin in a 4.0 host: whether a speech-server key is set is
+    the Admin's to know (not only the redaction helper on a hand-made dict)."""
+    as_(env, CALLER_A)
+    st = env.client.get("/api/voice/status")
+    assert st.status_code == 200 and "keys" not in st.json()
+    as_(env, CALLER_ADMIN)
+    assert "keys" in env.client.get("/api/voice/status").json()

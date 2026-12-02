@@ -43,7 +43,7 @@ const STATUS = (over = {}) => ({
 function mount(status, ctx = {}) {
   const host = document.createElement('div');
   document.body.append(host);
-  mountDriveSettings(host, { status, bots: () => [], voices: [], android: false, ...ctx });
+  mountDriveSettings(host, { status, bots: () => [], voices: [], android: false, admin: true, ...ctx });
   return host;
 }
 
@@ -551,6 +551,117 @@ test('ui-kit: the shell\'s builders when complete, the local copies otherwise, w
       assert.equal(cls(k.band({ text: 'x' })), 'set-band');
       const res = k.result(); res.say('ok', true);
       assert.equal(res.dataset.state, 'ok');
+    } finally { bindShell(prev); }
+  });
+});
+
+// ------------------------------------------------- stored secrets (review) --
+
+const OPENAI_STT = (keys, url = 'http://127.0.0.1:8000') => STATUS({
+  providers: { ...PROVIDERS, selected: { ...PROVIDERS.selected, stt: 'openai' } },
+  config: { rig_url: '', stt_url: url, stt_model: 'whisper-1', hq_url: '', hq_model: '', extensions: [] },
+  keys: { stt: keys, tts: { set: false, source: null, env: 'DISPATCH_VOICE_HQ_API_KEY', other_server: false } },
+});
+
+test('a key saved for another server: a warn pill and the next step on the key row', dom, async () => {
+  await withDom(async () => {
+    const { shell } = fakeShell();
+    const prev = bindShell(shell);
+    try {
+      const fine = mount(OPENAI_STT({ set: true, source: 'file', env: 'DISPATCH_VOICE_STT_API_KEY', other_server: false }));
+      assert.equal(fine.querySelector('#drive-stt-key-other').hidden, true);
+      const moved = mount(OPENAI_STT({ set: true, source: 'file', env: 'DISPATCH_VOICE_STT_API_KEY', other_server: true }));
+      const pill = moved.querySelector('#drive-stt-key .ui-setting__label #drive-stt-key-other');
+      assert.ok(pill && !pill.hidden && pill.classList.contains('ui-badge--warning'));
+      assert.match(pill.textContent, /different server/);
+      assert.equal(moved.querySelector('#drive-stt-key-other-note').hidden, false);
+      assert.match(moved.querySelector('#drive-stt-key-other-note').textContent, /Type it again and save/);
+    } finally { bindShell(prev); }
+  });
+});
+
+test('key and address are one action: the key PUT carries the address; a refused key sends nothing else', dom, async () => {
+  let refuse = false;
+  const fetch = fakeFetch({
+    ...ok,
+    'PUT /api/voice/keys/stt': () => (refuse ? { __status: 422, body: { detail: 'The key must be 8-512 visible characters with no spaces or quotes.' } }
+      : { set: true, source: 'file', env: 'DISPATCH_VOICE_STT_API_KEY', other_server: false }),
+  });
+  await withDom(async () => {
+    const { shell } = fakeShell();
+    const prev = bindShell(shell);
+    try {
+      const host = mount(OPENAI_STT({ set: true, source: 'file', env: 'DISPATCH_VOICE_STT_API_KEY', other_server: true }));
+      host.querySelector('#drive-stt-url-input').value = 'http://127.0.0.1:9000';
+      host.querySelector('#drive-stt-model-input').value = 'whisper-2';
+      host.querySelector('#drive-stt-key-input').value = 'sk-test-not-a-real-key';  // scrub-ok: test fixture
+      host.querySelector('#drive-stt-server-save').click();
+      await settle();
+      assert.deepEqual(fetch.calls.map((c) => `${c.method} ${c.path}`), ['PUT /api/voice/keys/stt', 'PATCH /api/voice/settings']);
+      assert.deepEqual(fetch.calls[0].body, { key: 'sk-test-not-a-real-key', url: 'http://127.0.0.1:9000' });  // scrub-ok: test fixture
+      assert.deepEqual(fetch.calls[1].body, { stt_model: 'whisper-2' }, 'the address went with the key');
+      assert.equal(host.querySelector('#drive-stt-key-other').hidden, true, 'bound to this server now');
+      assert.equal(host.querySelector('#drive-stt-key-input').value, '', 'the browser keeps nothing');
+
+      refuse = true;
+      const again = mount(OPENAI_STT({ set: false, source: null, env: 'DISPATCH_VOICE_STT_API_KEY', other_server: false }));
+      const before = fetch.calls.length;
+      again.querySelector('#drive-stt-url-input').value = 'http://127.0.0.1:9001';
+      again.querySelector('#drive-stt-key-input').value = 'bad key';
+      again.querySelector('#drive-stt-server-save').click();
+      await settle();
+      assert.deepEqual(fetch.calls.slice(before).map((c) => c.method), ['PUT'], 'no address saved after a refused key');
+      assert.match(again.querySelector('#drive-stt-server-result').textContent, /visible characters/);
+    } finally { bindShell(prev); }
+  }, { fetch });
+});
+
+test('a saved key keeps its Remove after the provider is switched away; an environment key has none', dom, async () => {
+  const fetch = fakeFetch({ 'DELETE /api/voice/keys/tts': { set: false, source: null, env: 'DISPATCH_VOICE_HQ_API_KEY', other_server: false } });
+  await withDom(async () => {
+    const { shell } = fakeShell();
+    const prev = bindShell(shell);
+    try {
+      const keys = (src) => ({ stt: { set: false, source: null, env: 'DISPATCH_VOICE_STT_API_KEY', other_server: false },
+        tts: { set: true, source: src, env: 'DISPATCH_VOICE_HQ_API_KEY', other_server: false } });
+      const host = mount(STATUS({ keys: keys('secret') }));            // tts provider: this computer
+      const tts = host.querySelector('#drive-group-tts');
+      const drop = tts.querySelector('#drive-tts-key-remove');
+      assert.ok(drop && !drop.disabled, 'Remove is offered whatever the provider');
+      assert.equal(host.querySelector('#drive-stt-key-remove'), null, 'nothing saved, nothing to remove');
+      drop.click();
+      await settle();
+      assert.deepEqual(fetch.calls.map((c) => `${c.method} ${c.path}`), ['DELETE /api/voice/keys/tts']);
+      assert.equal(tts.querySelector('#drive-tts-key-remove'), null);
+      assert.match(tts.querySelector('#drive-tts-key-result').textContent, /Removed/);
+      const env = mount(STATUS({ keys: keys('env') }));
+      assert.equal(env.querySelector('#drive-tts-key-remove'), null, 'the environment\'s key is removed there');
+    } finally { bindShell(prev); }
+  }, { fetch });
+});
+
+test('the rig token\'s Remove stays enabled while the rig is not the chosen provider', dom, async () => {
+  await withDom(async () => {
+    const { shell } = fakeShell();
+    const prev = bindShell(shell);
+    try {
+      const host = mount(STATUS({ rig: { configured: false, enabled: false, url_set: false, token: 'file' } }));
+      const del = host.querySelector('#drive-rig-token-remove');
+      assert.ok(del && !del.hidden && !del.disabled);
+      assert.equal(host.querySelector('#drive-rig-save').disabled, true, 'only the save waits for the rig to be chosen');
+    } finally { bindShell(prev); }
+  });
+});
+
+test('Admin controls only when the caller says it is the Admin (fail closed)', dom, async () => {
+  await withDom(async () => {
+    const { shell } = fakeShell();
+    const prev = bindShell(shell);
+    try {
+      const host = document.createElement('div');
+      mountDriveSettings(host, { status: STATUS(), bots: () => [], voices: [], android: false });
+      assert.equal(host.querySelector('#drive-group-stt'), null);
+      assert.equal(host.querySelector('#drive-switch'), null);
     } finally { bindShell(prev); }
   });
 });

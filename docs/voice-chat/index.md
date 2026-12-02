@@ -80,7 +80,8 @@ discovers through an entry point; nothing in DisPatch names it.
 **The page (1.7.0).** Intro, a one-sentence status band, the *Voice chat* card (switch, how
 you talk, default voice, speed, microphone, speaker, microphone test), then drop-downs:
 Speech to text (provider, recognition engine, an OpenAI-compatible server form with address,
-model and a write-only API key, the GPU rig form), Text to speech (provider, voice engine,
+model and a write-only API key that is only ever sent to the server it was saved for, the
+GPU rig form), Text to speech (provider, voice engine,
 role-play text, narrator, the server form, provider plugins), Listening, Voices you recorded,
 Voices per character, Models, Replies (reply length, follow-up, reactions, tones and, for an
 Admin, thinking, expressive tags and show timings), Connection, This device and a read-only
