@@ -111,7 +111,7 @@ test('voice off: the button hides, the pane shows the switch, no pill; turning i
       assert.deepEqual(fetch.calls.find((c) => c.method === 'PATCH').body, { enabled: true });
       assert.ok(fs.log.toasts.some((x) => /Voice is on/.test(x.text)));
       assert.equal(btn.hidden, false, 'voice came on: the button shows');
-      assert.ok(fs.paneHost.querySelector('#drive-group-input'), 'the everyday settings appear');
+      assert.ok(fs.paneHost.querySelector('#drive-group-listening'), 'the everyday settings appear');
       assert.equal(slot.hidden, false, 'the same Settings session: the slot shows');
       assert.ok(slot.querySelector('.bm-voice-pill'), 'the pill is there without a re-render');
       // And back off: the pill goes away again.
@@ -316,7 +316,7 @@ test('a Member (shell.can): the button and a device-only Settings pane; no serve
     try {
       assert.equal(fs.header.querySelector('#drive-btn').hidden, false, 'voice on → the Member gets the button');
       const pane = fs.paneHost;
-      assert.ok(pane.querySelector('#drive-member-status'), 'says whether voice is on');
+      assert.ok(pane.querySelector('#drive-band'), 'says whether voice is on');
       assert.equal(pane.querySelector('#drive-switch-input'), null, 'no server switch');
       for (const id of ['drive-group-tts', 'drive-group-stt', 'drive-default-voice', 'drive-group-characters', 'drive-group-status']) {
         assert.equal(pane.querySelector(`#${id}`), null, `no ${id}`);
@@ -347,4 +347,73 @@ test('an Admin (shell.can holds manage_plugins) keeps the full pane and the tool
       assert.ok(fetch.calls.map((c) => c.path).includes('/api/bots/all'));
     } finally { h.unmount(); }
   }, { fetch });
+});
+
+// ------------------------------------- a character's Details (DisPatch 4.3) ---
+
+test('versionAtLeast reads the host version string', async () => {
+  const { versionAtLeast } = await import('../../src/dispatch_voice/static/index.js');
+  assert.equal(versionAtLeast('4.3.0', 4, 2), true);
+  assert.equal(versionAtLeast('4.2.1', 4, 2), true);
+  assert.equal(versionAtLeast('4.1.9', 4, 2), false);
+  assert.equal(versionAtLeast('2.2.0', 4, 2), false);
+  assert.equal(versionAtLeast(undefined, 4, 2), false);
+});
+
+test('rowExtra with the character-details ctx: one Voice row; voice through onChange, flags through the add-on; Voices per character becomes a link', dom, async () => {
+  const fetch = routes(STATUS_ON(), { 'PATCH /api/characters/nova': (req) => req.body });
+  await withDom(async () => {
+    const fs = fakeShell({ bots: BOTS, perms: ['manage_plugins', 'manage_characters', 'use_voice'] });
+    const { fallbackKit } = await import('../../src/dispatch_voice/static/ui-kit.js');
+    // A 4.3 shell: the Settings builders and a version (the fake's own is a 2.x one).
+    const shell = Object.freeze({ ...fs.shell, ui: fallbackKit, version: '4.3.0' });
+    const h = await mount(shell, {});
+    await settle(10);
+    try {
+      const extra = fs.log.rowExtras[0].fn;
+      // Without ctx (the Bots tab of an older core): today's pill.
+      assert.ok(extra(BOTS[0], () => {}).querySelector('.bm-voice-pill'));
+      const sent = [];
+      const row = extra({ ...BOTS[0] }, async (p) => { sent.push(p); }, { surface: 'character-details' });
+      document.body.append(row);
+      assert.ok(row.classList.contains('ui-setting'), 'a standard row, placed as is');
+      assert.equal(row.id, 'drive-detail-nova');
+      const sel = row.querySelector('select.ui-select');
+      assert.ok(row.querySelector('.drive-preview'), 'with a play button');
+      const more = row.querySelector('details.set-more');
+      assert.ok(more, 'role-play and the flags under More');
+      assert.ok(more.querySelector('#drive-detail-nova-rp'));
+      assert.ok(more.querySelector('#drive-detail-nova-bc input[role="switch"]'));
+      sel.value = 'p1'; sel.dispatchEvent(new Event('change'));
+      await settle(5);
+      assert.deepEqual(sent, [{ voice: 'p1' }], 'the character field goes through the host');
+      assert.equal(fetch.calls.some((c) => c.path === '/api/bots/order'), false, 'no roster rewrite');
+      const bc = more.querySelector('#drive-detail-nova-bc input');
+      bc.checked = true; bc.dispatchEvent(new Event('change'));
+      await settle(5);
+      assert.deepEqual(fetch.calls.filter((c) => c.method === 'PATCH' && c.path === '/api/voice/settings').pop().body,
+        { bots: { nova: { backchannel: true } } }, 'the flags through the add-on\'s own route');
+      await settle(5);
+      const link = fs.paneHost.querySelector('#drive-open-characters');
+      assert.ok(link, 'the Voice tab now links to Characters');
+      assert.equal(fs.paneHost.querySelector('#drive-char-nova'), null);
+      link.click();
+      assert.deepEqual(fs.log.settingsOpened.slice(-1), ['characters']);
+    } finally { h.unmount(); }
+  }, { fetch });
+});
+
+test('rowExtra with ctx for someone who is not the voice Admin: the flags are locked with the reason', dom, async () => {
+  await withDom(async () => {
+    const fs = fakeShell({ bots: BOTS, perms: ['manage_characters', 'use_voice'] });
+    const h = await mount(fs.shell, {});
+    await settle(10);
+    try {
+      const row = fs.log.rowExtras[0].fn({ ...BOTS[0] }, async () => {}, { surface: 'character-details' });
+      const bc = row.querySelector('#drive-detail-nova-bc');
+      assert.equal(bc.querySelector('input').disabled, true);
+      assert.match(bc.querySelector('.ui-setting__label .ui-badge').textContent, /Only an Admin can change this/);
+      assert.equal(row.querySelector('select').disabled, false, 'the voice itself is the character editor\'s');
+    } finally { h.unmount(); }
+  }, { fetch: routes() });
 });

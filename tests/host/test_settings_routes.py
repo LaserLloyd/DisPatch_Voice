@@ -450,3 +450,84 @@ def test_a_plugin_loaded_through_the_environment_is_listed_as_on(voice_app, monk
     monkeypatch.setattr(routes, "_LOADED", ["dispatch-voice"])
     rows = {p["name"]: p for p in c.get("/api/voice/providers").json()["plugins"]}
     assert rows["kokoro"]["loaded"] is False and rows["kokoro"].get("source") != "env"
+
+
+# --------------------------------------------------------------------------- #
+# the speech-server keys: write-only per direction, the environment wins
+# --------------------------------------------------------------------------- #
+
+KEY = "sk-test-0a1b2c3d-not-a-real-key"  # scrub-ok: test fixture
+
+
+@pytest.fixture
+def keys_file(monkeypatch, tmp_path):
+    from dispatch_voice.host import providers as P
+    for _name, env in P.SPEECH_KEYS.values():
+        monkeypatch.delenv(env, raising=False)
+    path = tmp_path / "state" / "speech-keys.json"
+    monkeypatch.setattr(P, "speech_keys_path", lambda: path)
+    return path
+
+
+@pytest.mark.parametrize("kind", ["stt", "tts"])
+def test_a_server_key_is_saved_privately_and_never_comes_back(voice_app, keys_file, caplog, kind):
+    from dispatch_voice.host import providers as P
+    c, _ = voice_app
+    caplog.set_level(logging.DEBUG)
+    r = c.put(f"/api/voice/keys/{kind}", json={"key": KEY})
+    assert r.status_code == 200 and r.json() == {"set": True, "source": "file", "env": P.SPEECH_KEYS[kind][1]}
+    assert_private(keys_file)
+    assert P.speech_key(kind) == (KEY, "file")
+    other = "tts" if kind == "stt" else "stt"
+    assert P.speech_key(other) == ("", None), "one direction's key is not the other's"
+    for path in ("/api/voice/settings", "/api/voice/status", "/api/voice/lab", "/api/voice/providers",
+                 f"/api/voice/keys/{kind}"):
+        assert KEY not in c.get(path).text, path
+    assert c.get("/api/voice/status").json()["keys"][kind] == {"set": True, "source": "file", "env": P.SPEECH_KEYS[kind][1]}
+    assert KEY not in caplog.text, "never in a log line"
+    d = c.delete(f"/api/voice/keys/{kind}")
+    assert d.status_code == 200 and d.json()["set"] is False and not keys_file.exists()
+
+
+def test_the_provider_uses_the_saved_key(voice_app, keys_file):
+    from dispatch_voice.host import providers as P
+    c, _ = voice_app
+    c.put("/api/voice/keys/stt", json={"key": KEY})
+    prov = P.REGISTRY.build("stt", "openai", vconfig.load_settings())
+    assert prov.api_key == KEY
+
+
+@pytest.mark.parametrize("bad", ["short", "has space in it 12345", "quote'd-key-12345", "x" * 600, "", 12345])
+def test_a_malformed_key_is_refused_without_echoing_it(voice_app, keys_file, bad):
+    c, _ = voice_app
+    r = c.put("/api/voice/keys/tts", json={"key": bad})
+    assert r.status_code == 422 and not keys_file.exists()
+    assert str(bad)[:12] not in r.text or bad in ("", 12345, "short")
+    assert c.put("/api/voice/keys/tts", json={"key": KEY, "extra": 1}).status_code == 422
+    assert c.put("/api/voice/keys/vad", json={"key": KEY}).status_code == 404
+
+
+def test_the_environment_wins_over_a_saved_key(voice_app, keys_file, monkeypatch):
+    from dispatch_voice.host import providers as P
+    c, _ = voice_app
+    c.put("/api/voice/keys/stt", json={"key": KEY})
+    monkeypatch.setenv("DISPATCH_VOICE_STT_API_KEY", "env-key-value-123")
+    assert P.speech_key("stt") == ("env-key-value-123", "env")
+    assert c.put("/api/voice/keys/stt", json={"key": "another-key-value"}).status_code == 409
+    assert c.delete("/api/voice/keys/stt").status_code == 409
+    st = c.get("/api/voice/status")
+    assert st.json()["keys"]["stt"] == {"set": True, "source": "env", "env": "DISPATCH_VOICE_STT_API_KEY"}
+    assert "env-key-value-123" not in st.text
+
+
+def test_someone_who_is_not_the_voice_admin_cannot_set_a_key_or_an_address(voice_app, keys_file):
+    c, ctx = voice_app
+    ctx.operator = False
+    assert c.put("/api/voice/keys/stt", json={"key": KEY}).status_code == 403
+    assert c.delete("/api/voice/keys/tts").status_code == 403
+    assert c.patch("/api/voice/settings", json={"stt_url": "http://127.0.0.1:9000"}).status_code == 403
+    assert not keys_file.exists()
+    # And a voice user's status never says whether a key is set (DisPatch 4.0 redaction).
+    st = {"keys": {"stt": {"set": True}}, "config": {}, "rig": {}, "health": [], "missing": [], "plugins": {}}
+    routes._redact_for_voice_user(st)
+    assert "keys" not in st and "keys" in routes._ADMIN_ONLY_STATUS

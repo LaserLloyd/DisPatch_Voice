@@ -53,7 +53,9 @@ discovers through an entry point; nothing in DisPatch names it.
    Settings → Voice.
 3. **In Settings → Voice**: turn the switch on and press **Download** under *Models*
    (~1.4 GB: Silero VAD, Smart Turn, Parakeet, Chatterbox-Turbo, the stock voice; a
-   progress bar and Cancel). The page lists anything still missing with the fix. The
+   progress bar and Cancel; it reads *Installed* once the files are in place). The status
+   band at the top of the page says what is still missing, and the *Before it can run*
+   section lists it with the fix. The
    same download from a shell is `dispatch-voice fetch-models`; since 1.6.0 the files go
    into ONE folder, DisPatch's `models_dir`, as `speech/` and `chatterbox/`
    (`DISPATCH_SPEECH_MODELS` / `DISPATCH_VOICE_MODELS` still point a family elsewhere,
@@ -74,6 +76,20 @@ discovers through an entry point; nothing in DisPatch names it.
    `bots: {<bot id>: {flavour: wry|bright|trainer|gruff}}`) and name your own tools'
    status lines (`tools: [{match: <pattern>, say: <line>}]`); see
    [persona-acks-rp.md](persona-acks-rp.md).
+
+**The page (1.7.0).** Intro, a one-sentence status band, the *Voice chat* card (switch, how
+you talk, default voice, speed, microphone, speaker, microphone test), then drop-downs:
+Speech to text (provider, recognition engine, an OpenAI-compatible server form with address,
+model and a write-only API key, the GPU rig form), Text to speech (provider, voice engine,
+role-play text, narrator, the server form, provider plugins), Listening, Voices you recorded,
+Voices per character, Models, Replies (reply length, follow-up, reactions, tones and, for an
+Admin, thinking, expressive tags and show timings), Connection, This device and a read-only
+Status. Rows that do not apply stay visible, disabled, with the reason as a badge on the
+label. On a DisPatch 4.3 or later the add-on uses the core's Settings builders (`shell.ui`) and
+puts each character's voice in the character's Details (`bots.rowExtra` with
+`{surface: 'character-details'}`; role-play speech and the per-bot flags under *More*);
+*Voices per character* then links to Settings → Characters. On an older core the add-on's own
+copies of the builders (`static/ui-kit.js`) draw the same markup.
 
 Voice chat understands and speaks English only for now. On DisPatch 4.0 and later
 it is available to every signed-in profile with the voice permission, on the chats that

@@ -288,13 +288,17 @@ const ON_STATUS = () => ({
   sessions: { open: 1, max: 3 }, power_hold: 'held', rt: { stt: 'parakeet' },
 });
 
-function rowsOf(host, groupSel = 'section.dev-group') {
-  return [...host.querySelectorAll(groupSel)].map((g) => ({
-    id: g.id, rows: [...g.querySelectorAll(':scope > .dev-group-body > .dev-row')].filter((r) => !r.hidden).map((r) => r.id),
+/** The pane's sections and drop-downs in order, each with its visible rows (`.ui-setting[id]`). */
+function rowsOf(host) {
+  return [...host.querySelectorAll(':scope > section.dev-group, :scope > details.settings-sub')].map((g) => ({
+    id: g.id, rows: [...g.querySelectorAll('.ui-setting[id]')].filter((r) => !r.hidden && !r.closest('[hidden]')).map((r) => r.id),
   }));
 }
 
-test('Settings → Voice (1.6.0): switch, then 1 speech to text, 2 text to speech, 3 input and devices, 4 voices per character, then models and the device groups, and a collapsed Status', dom, () => withDom(async () => {
+/** Pick a value in a select and fire change. */
+function pick(sel, v) { sel.value = v; sel.dispatchEvent(new Event('change')); }
+
+test('Settings → Voice (1.7.0): intro, band, the Voice chat card, then the drop-downs in order, Status last', dom, () => withDom(async () => {
   const { shell } = fakeShell();
   const prev = bindShell(shell);
   try {
@@ -303,29 +307,44 @@ test('Settings → Voice (1.6.0): switch, then 1 speech to text, 2 text to speec
     document.body.append(host);
     const voices = [{ name: 'Alex', lang: 'en-US', localService: true, voiceURI: 'alex' }];
     mountDriveSettings(host, { status: ON_STATUS(), cloning: true, bots: () => [], voices, android: false, setEnabled: async () => true });
+    assert.equal(host.firstElementChild.id, 'drive-intro');
+    assert.ok(host.firstElementChild.classList.contains('set-intro'));
+    const band = host.children[1];
+    assert.equal(band.id, 'drive-band');
+    assert.ok(band.classList.contains('set-band'));
+    assert.equal(band.dataset.state, 'ok');
     const groups = rowsOf(host);
-    assert.deepEqual(groups.map((g) => g.id), ['drive-group-switch', 'drive-group-stt', 'drive-group-tts', 'drive-group-input',
-      'drive-group-characters', 'drive-group-models', 'drive-group-replies', 'drive-group-connection', 'drive-group-device']);
+    assert.deepEqual(groups.map((g) => g.id), ['drive-group-switch', 'drive-group-stt', 'drive-group-tts', 'drive-group-listening',
+      'drive-group-voices', 'drive-group-characters', 'drive-group-models', 'drive-group-replies', 'drive-group-connection',
+      'drive-group-device', 'drive-group-status']);
     const byId = Object.fromEntries(groups.map((g) => [g.id, g.rows]));
+    assert.deepEqual(byId['drive-group-switch'], ['drive-switch', 'drive-input-mode', 'drive-default-voice', 'drive-speed', 'drive-mic',
+      'drive-speaker', 'drive-mic-test-row']);
     assert.deepEqual(byId['drive-group-stt'].slice(0, 2), ['drive-stt-provider-row', 'drive-stt-engine-row']);
-    assert.deepEqual(byId['drive-group-tts'].slice(0, 2), ['drive-tts-provider-row', 'drive-tts-engine-row']);
-    assert.deepEqual(byId['drive-group-tts'].slice(2), ['drive-default-voice', 'drive-speed', 'drive-rp', 'drive-narrator',
-      'drive-manage-voices', 'drive-plugins-row']);
-    assert.deepEqual(byId['drive-group-input'], ['drive-input-mode', 'drive-patience', 'drive-barge-in',
-      'drive-interrupt-sensitivity', 'drive-mic', 'drive-mic-test-row']);
-    assert.deepEqual(byId['drive-group-replies'], ['drive-reply-length', 'drive-follow-up', 'drive-reactions', 'drive-tones']);
+    assert.deepEqual(byId['drive-group-tts'].slice(0, 4), ['drive-tts-provider-row', 'drive-tts-engine-row', 'drive-rp', 'drive-narrator']);
+    assert.deepEqual(byId['drive-group-listening'], ['drive-patience', 'drive-barge-in', 'drive-interrupt-sensitivity']);
+    assert.deepEqual(byId['drive-group-voices'], ['drive-manage-voices']);
+    assert.deepEqual(byId['drive-group-replies'], ['drive-reply-length', 'drive-follow-up', 'drive-reactions', 'drive-tones',
+      'drive-thinking', 'drive-expressive', 'drive-show-timings']);
     assert.deepEqual(byId['drive-group-connection'], ['drive-slow', 'drive-phone-voice']);
     assert.deepEqual(byId['drive-group-device'], ['drive-screen-on', 'drive-captions', 'drive-hangup-quiet']);
-    const status = host.querySelector('details#drive-group-status');
-    assert.ok(status, 'Status is a <details>');
-    assert.equal(status.open, false, 'collapsed');
-    const statusRows = [...status.querySelectorAll('.dev-row')].map((r) => r.id);
-    for (const id of ['drive-engine', 'drive-thinking', 'drive-show-timings', 'drive-expressive', 'drive-sessions']) assert.ok(statusRows.includes(id), id);
-    assert.equal(statusRows.includes('drive-speaker'), false, 'the speaker picker moved to Input and devices');
+    assert.deepEqual(byId['drive-group-status'], ['drive-engine', 'drive-sessions']);
+    // Every drop-down is a closed `details.settings-sub` with a one-line hint; Status is read-only.
+    for (const d of host.querySelectorAll(':scope > details.settings-sub')) {
+      assert.equal(d.open, false, d.id);
+      assert.ok(d.querySelector(':scope > summary .settings-sub-hint').textContent.length > 0, `${d.id} has a hint`);
+    }
+    assert.equal(host.querySelector('#drive-group-status').querySelectorAll('input, select, button').length, 0, 'Status is read-only');
     assert.match(host.querySelector('#drive-sessions').textContent, /1 of 3 open/);
-    // The switch row says the engines are English-only (H3).
-    assert.match(host.querySelector('#drive-switch').textContent, /English only/);
-    // No literal "Drive" anywhere on the page.
+    // The section hint says the engines are English-only (H3); titles carry no numbering.
+    assert.match(host.querySelector('#drive-group-switch > .dev-group-hint').textContent, /English only/);
+    assert.equal(host.querySelector('#drive-group-switch > .dev-group-title').textContent, 'Voice chat');
+    for (const s of host.querySelectorAll('summary > span:first-child')) assert.doesNotMatch(s.textContent, /^\d\./);
+    // One rendering per control: switches, standard selects, no segmented groups, no legacy look.
+    assert.equal(host.querySelectorAll('.drive-seg, .dev-switch, .lang-select, .dev-row').length, 0);
+    for (const sel of host.querySelectorAll('select')) assert.ok(sel.classList.contains('ui-select'), sel.id);
+    for (const cb of host.querySelectorAll('input[type="checkbox"]')) assert.equal(cb.getAttribute('role'), 'switch', cb.id);
+    for (const c of host.querySelectorAll('.ui-settings')) assert.ok(c.querySelectorAll('.btn-primary').length <= 1);
     assert.doesNotMatch(host.textContent, /\bDrive\b/);
   } finally { bindShell(prev); }
 }));
@@ -337,19 +356,19 @@ test('Settings → Voice: device rows save to the blob and change what start sen
     const host = document.createElement('div');
     document.body.append(host);
     mountDriveSettings(host, { status: ON_STATUS(), bots: () => [], voices: [], android: false });
-    host.querySelector('#drive-reactions .drive-seg-btn[data-value="often"]').click();
+    pick(host.querySelector('#drive-reactions select'), 'often');
     let s = JSON.parse(localStorage.getItem('dispatch-drive'));
     assert.equal(s.reactions, 'often');
     let f = startPayload(s);
     assert.equal(f.acks, 'often');
     assert.equal(f.rt.backchannels, true);
-    host.querySelector('#drive-reactions .drive-seg-btn[data-value="off"]').click();
+    pick(host.querySelector('#drive-reactions select'), 'off');
     f = startPayload(JSON.parse(localStorage.getItem('dispatch-drive')));
     assert.equal(f.acks, 'off');
     assert.equal(f.rt.backchannels, false);
-    host.querySelector('#drive-hangup-quiet .drive-seg-btn[data-value="30"]').click();
+    pick(host.querySelector('#drive-hangup-quiet select'), '30');
     assert.equal(JSON.parse(localStorage.getItem('dispatch-drive')).hangupQuietMin, 30);
-    host.querySelector('#drive-hangup-quiet .drive-seg-btn[data-value="0"]').click();
+    pick(host.querySelector('#drive-hangup-quiet select'), '0');
     assert.equal(JSON.parse(localStorage.getItem('dispatch-drive')).hangupQuietMin, 0);
     const cap = host.querySelector('#drive-captions input');
     cap.checked = false; cap.dispatchEvent(new Event('change'));
@@ -368,13 +387,12 @@ test('Settings → Voice: the Phone voice row follows the slow-link choice; Andr
     assert.ok(host.querySelector('#drive-phone-voice select'), 'desktop: a picker');
     assert.equal(host.querySelector('#drive-phone-voice select option[value="alex"]').textContent,
       'Alex — English (United States)', 'no nested parentheses (review-T7b L2)');
-    host.querySelector('#drive-slow .drive-seg-btn[data-value="wait"]').click();
+    pick(host.querySelector('#drive-slow select'), 'wait');
     assert.equal(host.querySelector('#drive-phone-voice'), null, 'Wait: no phone voice row');
-    host.querySelector('#drive-slow .drive-seg-btn[data-value="always_phone"]').click();
+    pick(host.querySelector('#drive-slow select'), 'always_phone');
     assert.ok(host.querySelector('#drive-phone-voice'));
     assert.match(host.querySelector('#drive-slow').textContent, /Fastest replies/);
-    const sel = host.querySelector('#drive-phone-voice select');
-    sel.value = 'alex'; sel.dispatchEvent(new Event('change'));
+    pick(host.querySelector('#drive-phone-voice select'), 'alex');
     assert.equal(JSON.parse(localStorage.getItem('dispatch-drive')).phoneVoice, 'alex');
 
     const host2 = document.createElement('div');
@@ -411,21 +429,28 @@ test('Settings → Voice: the narrator row shows only for "dialogue + narrator";
   }, { fetch });
 });
 
-test('Settings → Voice: off shows the switch alone; setup lists what is missing with the commands; failure offers Try again', dom, () => withDom(async () => {
+test('Settings → Voice: off shows the switch card; setup lists what is missing with the commands; failure offers Try again', dom, () => withDom(async () => {
   const { shell } = fakeShell();
   const prev = bindShell(shell);
   try {
     const host = document.createElement('div');
     document.body.append(host);
     mountDriveSettings(host, { status: { enabled: false, switch: false, missing: [] } });
-    assert.equal(host.querySelectorAll('section.dev-group').length, 1);
+    assert.deepEqual(rowsOf(host).map((g) => g.id), ['drive-group-switch']);
     assert.ok(host.querySelector('#drive-switch-input'));
+    assert.equal(host.querySelector('#drive-band').dataset.state, 'info');
     mountDriveSettings(host, { status: { enabled: false, switch: true, missing: ['model parakeet-tdt-0.6b-v2'] } });
     assert.match(host.querySelector('#drive-setup').textContent, /fetch-models/);
+    assert.equal(host.querySelector('#drive-band').dataset.state, 'warn');
+    host.querySelector('#drive-band-go').click();
+    assert.equal(host.querySelector('#drive-group-models').open, true, 'the band opens the drop-down with the fix');
     mountDriveSettings(host, { status: { forced: 'off' } });
-    assert.equal(host.querySelector('#drive-switch-input'), null);
+    const sw = host.querySelector('#drive-switch-input');
+    assert.equal(sw.disabled, true, 'forced: the switch is shown, locked');
+    assert.match(host.querySelector('#drive-switch .ui-setting__label').textContent, /Set by environment \(DISPATCH_VOICE\)/);
     let retried = 0;
     mountDriveSettings(host, { status: null, retry: () => { retried += 1; } });
+    assert.equal(host.querySelector('#drive-status-failed').dataset.state, 'bad');
     host.querySelector('#drive-status-retry').click();
     assert.equal(retried, 1);
     mountDriveSettings(host, { status: null, loading: true });
@@ -499,10 +524,25 @@ test('mountDriveSettings for a Member (admin: false): voice off says so, nothing
   try {
     const host = document.createElement('div');
     mountDriveSettings(host, { status: { ...ON_STATUS(), enabled: false, switch: false }, admin: false });
-    assert.ok(host.querySelector('#drive-member-status'));
+    assert.ok(host.querySelector('#drive-band'));
     assert.match(host.textContent, /An Admin can turn it on/);
     assert.equal(host.querySelector('#drive-switch-input'), null);
     assert.equal(host.querySelector('#drive-patience'), null, 'no device rows while voice is off');
+  } finally { bindShell(prev); }
+}));
+
+test('mountDriveSettings for a Member with voice on: the same anatomy, device settings only', dom, () => withDom(async () => {
+  const { shell } = fakeShell({ perms: ['use_voice'] });
+  const prev = bindShell(shell);
+  try {
+    const host = document.createElement('div');
+    mountDriveSettings(host, { status: ON_STATUS(), admin: false, voices: [], android: false });
+    assert.deepEqual(rowsOf(host).map((g) => g.id), ['drive-group-switch', 'drive-group-listening', 'drive-group-replies',
+      'drive-group-connection', 'drive-group-device']);
+    assert.deepEqual(rowsOf(host)[0].rows, ['drive-input-mode', 'drive-mic', 'drive-speaker', 'drive-mic-test-row']);
+    for (const id of ['drive-switch', 'drive-default-voice', 'drive-thinking', 'drive-expressive', 'drive-group-stt', 'drive-group-status']) {
+      assert.equal(host.querySelector(`#${id}`), null, `${id}: Admin only`);
+    }
   } finally { bindShell(prev); }
 }));
 
@@ -549,7 +589,7 @@ test('Bots pill (1.6.0): shows the voice and is a link to Voices per character; 
 
 const CHAR_BOTS = () => [{ id: 'atlas', name: 'Atlas', voice: '', voice_rp: '', visible: true }];
 
-test('Voices per character: every row saves at once — voice and role-play text through the bot route, the rest to voice.yaml', dom, async () => {
+test('Voices per character (older host): voice and role-play text through the roster route, the flags to voice.yaml', dom, async () => {
   const roster = [{ id: 'atlas', name: 'Atlas', voice: '', voice_rp: '' }, { id: 'zed', name: 'Zed', voice: 'p1', voice_rp: '' }];
   const fetch = fakeFetch({
     'PATCH /api/voice/settings': (req) => req.body,
@@ -565,25 +605,60 @@ test('Voices per character: every row saves at once — voice and role-play text
       const st = { ...ON_STATUS(), bots: { atlas: { backchannel: false, follow_up: true } } };
       mountDriveSettings(host, { status: st, bots: () => CHAR_BOTS(), voices: [], android: false, setRoster: () => {} });
       const card = host.querySelector('#drive-char-atlas');
-      assert.ok(card, 'one card per character, in the fourth section');
+      assert.ok(card, 'one drop-down per character');
+      assert.ok(card.classList.contains('set-more'));
       assert.equal(host.querySelector('#drive-group-characters').contains(card), true);
-      const voiceSel = card.querySelector('#drive-char-atlas-voice select');
-      const rpSel = card.querySelector('#drive-char-atlas-rp select');
-      voiceSel.value = 'p1'; voiceSel.dispatchEvent(new Event('change'));
+      pick(card.querySelector('#drive-char-atlas-voice select'), 'p1');
       await settle();
       let put = fetch.calls.find((c) => c.method === 'PUT');
       assert.deepEqual(put.body.bots, [{ id: 'atlas', order: 0, voice: 'p1' }, { id: 'zed', order: 1 }]);
-      rpSel.value = 'skip_actions'; rpSel.dispatchEvent(new Event('change'));
+      pick(card.querySelector('#drive-char-atlas-rp select'), 'skip_actions');
       await settle();
       put = fetch.calls.filter((c) => c.method === 'PUT')[1];
       assert.deepEqual(put.body.bots[0], { id: 'atlas', order: 0, voice_rp: 'skip_actions' });
-      const [bc] = card.querySelectorAll('#drive-char-atlas-bc input.dev-switch');
+      const bc = card.querySelector('#drive-char-atlas-bc input[role="switch"]');
       bc.checked = true; bc.dispatchEvent(new Event('change'));
       await settle();
       assert.deepEqual(fetch.calls.find((c) => c.method === 'PATCH').body, { bots: { atlas: { backchannel: true } } });
     } finally { bindShell(prev); }
   }, { fetch });
 });
+
+test('Voices per character: with the per-character route only that character is sent (no roster rewrite)', dom, async () => {
+  const fetch = fakeFetch({ 'PATCH /api/characters/atlas': (req) => ({ id: 'atlas', ...req.body }) });
+  await withDom(async () => {
+    const { shell } = fakeShell();
+    const prev = bindShell(shell);
+    try {
+      const host = document.createElement('div');
+      document.body.append(host);
+      const patched = [];
+      mountDriveSettings(host, { status: ON_STATUS(), bots: () => CHAR_BOTS(), voices: [], android: false, characterRoute: true,
+        patchBot: (id, f) => patched.push([id, f]) });
+      pick(host.querySelector('#drive-char-atlas-voice select'), 'p1');
+      await settle();
+      assert.deepEqual(fetch.calls.map((c) => `${c.method} ${c.path}`), ['PATCH /api/characters/atlas']);
+      assert.deepEqual(fetch.calls[0].body, { voice: 'p1' });
+      assert.deepEqual(patched, [['atlas', { voice: 'p1' }]]);
+    } finally { bindShell(prev); }
+  }, { fetch });
+});
+
+test('Voices per character: on a host with the character slot it is one line and a link to Characters', dom, () => withDom(async () => {
+  const { shell } = fakeShell();
+  const prev = bindShell(shell);
+  try {
+    const host = document.createElement('div');
+    let opened = 0;
+    mountDriveSettings(host, { status: ON_STATUS(), bots: () => CHAR_BOTS(), voices: [], android: false, characterSlot: true,
+      openCharacters: () => { opened += 1; } });
+    const g = host.querySelector('#drive-group-characters');
+    assert.equal(g.querySelector('#drive-char-atlas'), null);
+    assert.deepEqual([...g.querySelectorAll('.ui-setting[id]')].map((r) => r.id), ['drive-characters-moved']);
+    g.querySelector('#drive-open-characters').click();
+    assert.equal(opened, 1);
+  } finally { bindShell(prev); }
+}));
 
 test('Voices per character: "Voice on locked devices" starts on Same as standard, saves at once, and clears with ""', dom, async () => {
   const fetch = fakeFetch({ 'PATCH /api/voice/settings': (req) => req.body });
@@ -642,14 +717,14 @@ test('Settings → Voice: Follow-up is three-state — the bot\'s default, On, O
     const host = document.createElement('div');
     document.body.append(host);
     mountDriveSettings(host, { status: ON_STATUS(), bots: () => [], voices: [] });
-    const btn = (v) => host.querySelector(`#drive-follow-up .drive-seg-btn[data-value="${v}"]`);
-    assert.deepEqual([...host.querySelectorAll('#drive-follow-up .drive-seg-btn')].map((b) => b.textContent),
+    const sel = host.querySelector('#drive-follow-up select');
+    assert.deepEqual([...sel.options].map((o) => o.textContent),
       [EN.drive.follow_up_bot, EN.drive.follow_up_on, EN.drive.follow_up_off]);
-    assert.equal(btn('bot').getAttribute('aria-checked'), 'true', "a fresh device follows the bot");
-    btn('off').click();
+    assert.equal(sel.value, 'bot', 'a fresh device follows the bot');
+    pick(sel, 'off');
     assert.equal(JSON.parse(localStorage.getItem('dispatch-drive')).followUp, false);
     assert.equal(startPayload(JSON.parse(localStorage.getItem('dispatch-drive'))).follow_up, false);
-    btn('bot').click();
+    pick(sel, 'bot');
     assert.equal(JSON.parse(localStorage.getItem('dispatch-drive')).followUp, null, 'back to the bot\'s default');
     assert.equal('follow_up' in startPayload(JSON.parse(localStorage.getItem('dispatch-drive'))), false);
     assert.equal(followUpValue(true), 'on');
@@ -710,28 +785,25 @@ test('engine line: short sentences, a named engine, no middle dots (FR-ux L6)', 
   assert.match(line, /drive\.engine_turn_on drive\.engine_stt/);
 });
 
-test('Settings → Voice: every control is described by its hint; server-wide groups say so (FR-ux L7, L8)', dom, () => withDom(async () => {
+test('Settings → Voice: every control is named and described by its hint; server-wide rows say so (FR-ux L7, L8)', dom, () => withDom(async () => {
   const { shell } = fakeShell();
   const prev = bindShell(shell);
   try {
     const host = document.createElement('div');
     document.body.append(host);
     mountDriveSettings(host, { status: ON_STATUS(), cloning: true, bots: () => [], voices: [], android: false, setEnabled: async () => true });
-    const controls = [...host.querySelectorAll('input, select, [role="radiogroup"]')];
+    const controls = [...host.querySelectorAll('.ui-setting__control > input, .ui-setting__control > select')];
     assert.ok(controls.length >= 15);
     for (const c of controls) {
-      const row = c.closest('.dev-row');
-      const hint = row && row.querySelector('.dev-row-hint');
-      if (!hint) continue;
+      const row = c.closest('.ui-setting');
+      assert.ok(c.getAttribute('aria-label') || row.querySelector(`label[for="${c.id}"]`), `${row.id}: named`);
+      const hint = row.querySelector(':scope > .ui-setting__text > .ui-setting__desc');
+      if (!hint || c !== row.querySelector('.ui-setting__control > :is(input, select)')) continue;
       assert.equal(c.getAttribute('aria-describedby'), hint.id, `${row.id}: described by its hint`);
-      assert.ok(document.getElementById(hint.id) === hint);
     }
-    const groupHint = (id) => host.querySelector(`#${id} > .dev-group-hint`);
     const EN = loadBundle('en');
-    assert.equal(groupHint('drive-group-switch').textContent, EN.drive.group_server_hint);
-    assert.equal(groupHint('drive-group-tts').textContent, EN.drive.group_tts_hint);
-    assert.equal(groupHint('drive-group-input').textContent, EN.drive.group_input_hint);
-    assert.equal(groupHint('drive-group-replies'), null, 'device groups carry no server hint');
+    assert.match(host.querySelector('#drive-thinking .ui-setting__desc').textContent, new RegExp(EN.drive.group_server_hint));
+    assert.equal(host.querySelector('#drive-group-tts > summary .settings-sub-hint').textContent, EN.drive.group_tts_hint);
   } finally { bindShell(prev); }
 }));
 
@@ -765,7 +837,7 @@ test('Settings → Voice wording: no 3.x places (Bots tab, Owner, locked devices
       const host = document.createElement('div');
       document.body.append(host);
       mountDriveSettings(host, { status: { ...ON_STATUS(), host_profiles }, bots: () => ROSTER_40(), voices: [], android: false });
-      const hint = host.querySelector('#drive-default-voice .dev-row-hint').textContent;
+      const hint = host.querySelector('#drive-default-voice .ui-setting__desc').textContent;
       assert.match(hint, /Used by Nova/);
       assert.doesNotMatch(host.textContent, /Bots tab/, `host_profiles=${host_profiles}`);
       assert.match(hint, /Voices per character/);
@@ -782,10 +854,13 @@ test('Settings → Voice wording: no 3.x places (Bots tab, Owner, locked devices
     const none = document.createElement('div');
     mountDriveSettings(none, { status: { ...ON_STATUS(), host_profiles: true },
       bots: () => [{ id: 'echo', name: 'Echo', voice: 'p1', voice_rp: '', visible: true }], voices: [], android: false });
-    const h2 = none.querySelector('#drive-default-voice .dev-row-hint').textContent;
+    const h2 = none.querySelector('#drive-default-voice .ui-setting__desc').textContent;
     assert.match(h2, /Not in use right now/);
     assert.doesNotMatch(h2, /Bots tab/);
     assert.match(h2, /Settings → Characters/);
+    const slot = document.createElement('div');
+    mountDriveSettings(slot, { status: ON_STATUS(), bots: () => ROSTER_40(), voices: [], android: false, characterSlot: true });
+    assert.match(slot.querySelector('#drive-default-voice .ui-setting__desc').textContent, /Used by Nova\. .*Settings → Characters\./);
   } finally { bindShell(prev); }
 }));
 
@@ -800,5 +875,40 @@ test('Settings → Voice for a non-Admin: "an Admin", no Owner role; on 4.0 it s
       assert.match(host.textContent, /An Admin can turn it on/);
       assert.equal(/My bots/.test(host.textContent), host_profiles);
     }
+  } finally { bindShell(prev); }
+}));
+
+// --------------------------------------- per-character route and Details row ---
+
+test('setBotVoice with the per-character route sends that character only', async () => {
+  const saved = globalThis.fetch;
+  globalThis.fetch = fakeFetch({ 'PATCH /api/characters/nova': (req) => req.body });
+  try {
+    assert.deepEqual(await setBotVoice('nova', 'p1', { characterRoute: true }), []);
+    assert.deepEqual(globalThis.fetch.calls.map((c) => [c.method, c.path, c.body]), [['PATCH', '/api/characters/nova', { voice: 'p1' }]]);
+  } finally { globalThis.fetch = saved; }
+});
+
+test('characterDetailsRow: greyed with the reason while voice is off; role-play goes through onChange', dom, () => withDom(async () => {
+  const { shell } = fakeShell();
+  const prev = bindShell(shell);
+  try {
+    const { characterDetailsRow } = await import('../../src/dispatch_voice/static/drive-settings.js');
+    const off = characterDetailsRow({ id: 'atlas', name: 'Atlas', voice: '' }, ON_STATUS(), async () => {}, { voiceOn: false });
+    assert.equal(off.querySelector('#drive-detail-atlas-voice').disabled, true);
+    assert.match(off.querySelector('.ui-setting__label .drive-reason').textContent, /Voice chat is off/);
+    const sent = [];
+    const on = characterDetailsRow({ id: 'atlas', name: 'Atlas', voice: '', voice_rp: '' }, ON_STATUS(), async (p) => { sent.push(p); });
+    document.body.append(on);
+    const rp = on.querySelector('#drive-detail-atlas-rp');
+    rp.value = 'dialogue'; rp.dispatchEvent(new Event('change'));
+    await settle();
+    assert.deepEqual(sent, [{ voice_rp: 'dialogue' }]);
+    const failing = characterDetailsRow({ id: 'atlas', name: 'Atlas', voice: '' }, ON_STATUS(), async () => { throw Object.assign(new Error('x'), { status: 500 }); });
+    const v = failing.querySelector('#drive-detail-atlas-voice');
+    v.value = 'p1'; v.dispatchEvent(new Event('change'));
+    await settle();
+    assert.equal(v.value, '', 'a refused save puts the old value back');
+    assert.ok(failing.querySelector('.ui-error'), 'and says so on the row');
   } finally { bindShell(prev); }
 }));

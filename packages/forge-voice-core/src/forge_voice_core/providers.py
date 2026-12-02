@@ -835,7 +835,7 @@ def register_builtins(registry: ProviderRegistry = REGISTRY) -> None:
 
     def openai_stt(settings):
         return OpenAISTTProvider(getattr(settings, "stt_url", ""), getattr(settings, "stt_model", ""),
-                                 api_key=_env_secret("DISPATCH_VOICE_STT_API_KEY"),
+                                 api_key=speech_key("stt")[0],
                                  timeout_s=float(getattr(settings, "stt_timeout_s", 20.0)),
                                  allow=allow_of(settings))
 
@@ -850,7 +850,7 @@ def register_builtins(registry: ProviderRegistry = REGISTRY) -> None:
     def openai_tts(settings):
         return openai_tts_provider(getattr(settings, "hq_url", ""), getattr(settings, "hq_model", ""),
                                    timeout_s=getattr(settings, "hq_timeout_s", 4.0),
-                                   api_key=_env_secret("DISPATCH_VOICE_HQ_API_KEY"), allow=allow_of(settings))
+                                   api_key=speech_key("tts")[0], allow=allow_of(settings))
 
     registry.register("stt", "cpu", "This computer (Parakeet)", cpu_stt)
     registry.register("stt", "rig", "Speech rig (GPU)", rig_stt)
@@ -864,6 +864,145 @@ def register_builtins(registry: ProviderRegistry = REGISTRY) -> None:
 def _env_secret(name: str) -> str:
     import os
     return os.environ.get(name, "").strip()
+
+
+# ---------------------------------------------------------------- speech-server keys --
+#
+# The API key of an OpenAI-compatible speech server, one per direction. Kept like the rig token
+# (rig.read_token / write_token): the environment wins; else the host's credential store
+# (``ctx.secrets``); else a private 0600 file in the add-on's state folder. Write-only from the
+# page: the value is never returned, logged or echoed; the status says only whether one is set
+# and where it comes from.
+
+#: direction -> (credential name, environment variable)
+SPEECH_KEYS = {"stt": ("stt_api_key", "DISPATCH_VOICE_STT_API_KEY"),
+               "tts": ("hq_api_key", "DISPATCH_VOICE_HQ_API_KEY")}
+KEY_MIN, KEY_MAX = 8, 512
+
+
+def speech_keys_path():
+    """The private keys file, next to the rig token file (``<state_dir>/speech-keys.json``)."""
+    from . import rig
+    return rig.token_path().parent / "speech-keys.json"
+
+
+def _keys_from_file() -> dict:
+    from . import fsperm
+    p = speech_keys_path()
+    if not p.exists():
+        return {}
+    if fsperm.others_can_read(p):
+        log.warning("voice: %s is readable by other users; the speech-server keys in it are ignored", p.name)
+        return {}
+    try:
+        import json
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {k: v.strip() for k, v in data.items() if isinstance(v, str) and v.strip()} if isinstance(data, dict) else {}
+
+
+def speech_key(kind: str) -> tuple[str, str | None]:
+    """(value, source) of the key for ``kind`` ('stt' | 'tts'); source is env, secret, file or None."""
+    import os
+    from . import rig
+    name, env = SPEECH_KEYS[kind]
+    v = os.environ.get(env, "").strip()
+    if v:
+        return v, "env"
+    store = rig._secret_store()
+    if store is not None:
+        try:
+            v = (store.get(name) or "").strip()
+        except Exception:       # noqa: BLE001 - a locked keyring falls through to the file
+            v = ""
+        if v:
+            return v, "secret"
+    v = _keys_from_file().get(name, "")
+    return (v, "file") if v else ("", None)
+
+
+def speech_key_status() -> dict:
+    """What the page may know: per direction, whether a key is set, where from, and the variable."""
+    out = {}
+    for kind, (_name, env) in SPEECH_KEYS.items():
+        v, src = speech_key(kind)
+        out[kind] = {"set": bool(v), "source": src, "env": env}
+    return out
+
+
+def _write_keys_file(data: dict) -> None:
+    import json
+    import os
+    from . import fsperm
+    p = speech_keys_path()
+    if not data:
+        try:
+            p.unlink()
+        except FileNotFoundError:
+            pass
+        return
+    made = not p.parent.exists()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    if made:
+        fsperm.ensure_private(p.parent, directory=True)
+    tmp = p.with_name(p.name + ".tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(data, f)
+    fsperm.ensure_private(tmp)
+    os.replace(tmp, p)
+
+
+def write_speech_key(kind: str, value: str) -> str:
+    """Save the key for ``kind``: the host credential store when there is one, else the private
+    file. Returns where ('secret' | 'file'). ``ValueError`` (naming the rule, never the value)
+    for a malformed key; ``PermissionError`` when the environment decides it."""
+    import os
+    from . import rig
+    name, env = SPEECH_KEYS[kind]
+    if os.environ.get(env, "").strip():
+        raise PermissionError(env)
+    v = value.strip() if isinstance(value, str) else ""
+    if not (KEY_MIN <= len(v) <= KEY_MAX) or not rig._TOKEN_OK.match(v) or any(c in v for c in "'\"`$\\"):
+        raise ValueError(f"The key must be {KEY_MIN}-{KEY_MAX} visible characters with no spaces or quotes.")
+    store = rig._secret_store()
+    if store is not None:
+        try:
+            store.set(name, v)
+        except Exception:       # noqa: BLE001 - no usable store: the private file is the fallback
+            log.warning("voice: the host credential store refused the %s key; saving it to a private file", kind)
+        else:
+            data = _keys_from_file()
+            if data.pop(name, None) is not None:
+                _write_keys_file(data)          # an old copy must not outlive a later clear
+            log.info("voice: the %s server key was saved to the host credential store", kind)
+            return "secret"
+    data = _keys_from_file()
+    data[name] = v
+    _write_keys_file(data)
+    log.info("voice: the %s server key was saved to %s", kind, speech_keys_path().name)
+    return "file"
+
+
+def clear_speech_key(kind: str) -> bool:
+    """Forget the key for ``kind`` where the add-on keeps it (not the environment's). True when
+    there was one."""
+    from . import rig
+    name, _env = SPEECH_KEYS[kind]
+    had = False
+    store = rig._secret_store()
+    if store is not None:
+        try:
+            had = bool(store.get(name))
+            store.delete(name)
+        except Exception:       # noqa: BLE001
+            log.warning("voice: the host credential store could not remove the %s key", kind)
+    data = _keys_from_file()
+    if data.pop(name, None) is not None:
+        had = True
+        _write_keys_file(data)
+    return had
 
 
 register_builtins()

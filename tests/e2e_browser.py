@@ -11,7 +11,7 @@ targets (SPEC §12, the "Headless Chromium e2e" row):
                        real speech models (Parakeet, Smart Turn, the TTS). Proves the whole
                        loop as the server is TODAY: speak → transcript → the reply plays
                        through the player worklet with captions, tap-to-stop, Pause, Esc, plus
-                       Settings › Voice (19 rows / 6 groups + Status, Connection), the Bots
+                       Settings › Voice (the Voice chat card, the drop-downs, Status), the Bots
                        popover and the Voice lab at 390 and 1366 px. v3-only assertions run
                        when the server says ``ready.proto >= 3`` and are reported as SKIP
                        (with the reason) while it speaks v2. On a box where other jobs load
@@ -1609,7 +1609,7 @@ def theme_shots(pw, a, c: Checks, base: str, via: str, ref: RefTarget) -> dict:
                 br.shot(a.shots, f"v2-{w}-{theme}-settings-device")
                 dev = _pane_styles(br, "spane-device")
                 p.click("#stab-voice")
-                p.wait_for_selector("#drive-group-voices", timeout=20000)
+                p.wait_for_selector("#drive-group-status", timeout=20000)
                 p.wait_for_timeout(400)
                 br.shot(a.shots, f"v2-{w}-{theme}-settings-voice")
                 voi = _pane_styles(br, "spane-voice")
@@ -1834,24 +1834,26 @@ def dispatch_settings(pw, a, c: Checks, base: str, width: int, height: int) -> d
             # same Settings session (review T7a M1).
             p.click("#drive-switch-input")
             flipped = True
-        p.wait_for_selector("#drive-group-voices", timeout=20000)
+        p.wait_for_selector("#drive-group-status", timeout=20000)
         p.wait_for_timeout(500)
         out["switched_on"] = flipped
-        groups = br.ev("""() => [...document.querySelectorAll('#spane-voice section.dev-group, #spane-voice details.dev-group')]
-            .map((g) => [g.id, [...g.querySelectorAll(':scope > .dev-group-body > .dev-row')].filter((r) => !r.hidden).length])""")
+        # 1.7.0 (UI-STANDARD): one "Voice chat" section, then the drop-downs, Status last.
+        groups = br.ev("""() => [...document.querySelectorAll('#ext-pane-voice > section.dev-group, #ext-pane-voice > details.settings-sub')]
+            .map((g) => g.id)""")
         out["groups"] = groups
-        c.ok(f"{tag}: Settings › Voice: 6 groups + Status", len(groups) == 7 and groups[-1][0] == "drive-group-status", groups)
-        # Conditional rows (§7.1): the narrator row is rendered but hidden outside the narrator
-        # mode; the speed row exists only when built-in voices are installed (Kokoro plugin).
-        all_rows = br.ev("""() => [...document.querySelectorAll('#spane-voice section.dev-group > .dev-group-body > .dev-row')].length""")
-        builtins = br.ev("() => fetch('/api/voice/status').then((r) => r.json()).then((j) => (j.builtin_voices || []).length)")
-        want = 19 if builtins else 18
-        out["rows"] = {"rendered": all_rows, "builtin_voices": builtins}
-        c.ok(f"{tag}: Settings › Voice: the six groups hold the §7.1 rows (19; 18 without built-in voices)",
-             all_rows == want, out["rows"])
+        fixed = ["drive-group-switch", "drive-group-stt", "drive-group-tts", "drive-group-listening", "drive-group-characters",
+                 "drive-group-models", "drive-group-replies", "drive-group-connection", "drive-group-device", "drive-group-status"]
+        c.ok(f"{tag}: Settings › Voice: the Voice chat section, then the drop-downs in order, Status last",
+             [g for g in groups if g != "drive-group-voices"] == fixed, groups)
+        # The Voice chat card: switch, how you talk, default voice, speed, microphone, speaker, test
+        # (6 when there is no voice yet: one "no voice" row stands for default voice and speed).
+        main = br.ev("""() => [...document.querySelectorAll('#drive-group-switch .ui-setting[id]')].filter((r) => !r.hidden).map((r) => r.id)""")
+        out["main_rows"] = main
+        c.ok(f"{tag}: Settings › Voice: the Voice chat card holds its 7 rows (6 with no voice)",
+             len(main) == (6 if "drive-no-voice" in main else 7) and main[0] == "drive-switch", main)
         conn = br.ev("""() => { const g = document.getElementById('drive-group-connection'); if (!g) return null;
-            return { title: g.querySelector('.dev-group-title').textContent,
-                     seg: [...g.querySelectorAll('#drive-slow .drive-seg-btn')].map((b) => b.textContent.trim()),
+            return { title: g.querySelector(':scope > summary').textContent,
+                     seg: [...g.querySelectorAll('#drive-slow select option')].map((b) => b.textContent.trim()),
                      phone: !!g.querySelector('#drive-phone-voice') }; }""")
         c.ok(f"{tag}: the Connection group: four slow-link choices and the phone-voice row",
              conn and len(conn["seg"]) == 4 and conn["phone"], conn)
@@ -1871,7 +1873,7 @@ def dispatch_settings(pw, a, c: Checks, base: str, width: int, height: int) -> d
         if pills:
             # 1.6.0: the pill is a link to Settings → Voice → Voices per character (no popover any more)
             p.locator(".bm-voice-pill").first.click()
-            ok = br.wait("() => !!document.querySelector('#drive-group-characters .drive-char[open]')", 8)
+            ok = br.wait("() => !!document.querySelector('#drive-group-characters details.set-more[open]')", 8)
             c.ok(f"{tag}: the Bots-tab pill opens Voices per character on that character", ok)
             br.shot(a.shots, f"dispatch-{width}-bots-pill-link")
             p.click("#stab-bots")

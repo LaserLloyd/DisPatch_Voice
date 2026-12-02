@@ -36,6 +36,7 @@ const {
   voiceJson, voiceStatus, patchVoiceSettings, previewButton, selectInput, row, MIC_ICON, PLAY_ICON,
   builtinValue, PROFILES_API,
 } = await import(`./drive-settings.js${Q}`);
+const { kit } = await import(`./ui-kit.js${Q}`);
 
 const API = PROFILES_API;
 const RECORD_LIMIT_S = 40;
@@ -442,16 +443,17 @@ export function createVoicesPane(pane, ctx) {
       const consent = el('fieldset', { class: 'voices-consent' }, [el('legend', { text: t('voices.consent') })]);
       const note = el('input', { type: 'text', class: 'voices-name', maxlength: '300', autocomplete: 'off', placeholder: t('voices.note_ph'), 'aria-label': t('voices.note') });
       // Admins only: a household voice is everyone's; anyone else's clone is private to them.
-      const hh = isAdmin && hostProfiles ? el('input', { type: 'checkbox', class: 'voices-household-opt' }) : null;
-      const hhRow = hh ? el('label', { class: 'voices-consent-opt voices-household-row' }, [hh, el('span', { text: t('voices.household_opt') })]) : null;
+      // A tick sent with the Build button (UI-STANDARD 3: `check`, not a switch).
+      const hhRow = isAdmin && hostProfiles ? kit().check({ label: t('voices.household_opt') }) : null;
+      if (hhRow) hhRow.classList.add('voices-household-row');
+      const hh = hhRow ? hhRow.input : null;
+      if (hh) hh.classList.add('voices-household-opt');
       const build = el('button', { type: 'button', class: 'btn-primary', text: t('voices.build'), disabled: '' });
       const discard = el('button', { type: 'button', class: 'btn-secondary', text: t('voices.discard') });
       const kinds = [['self', 'voices.consent_self'], ['permission', 'voices.consent_permission'], ['synthetic', 'voices.consent_synthetic']];
-      for (const [value, key] of kinds) {
-        const r = el('input', { type: 'radio', name: 'voices-consent', value });
-        r.addEventListener('change', update);
-        consent.append(el('label', { class: 'voices-consent-opt' }, [r, el('span', { text: t(key) })]));
-      }
+      // Each answer is a sentence: radio choices (UI-STANDARD 3), under the fieldset's legend.
+      consent.append(kit().choices({ name: 'voices-consent', legend: t('voices.consent'), value: '',
+        options: kinds.map(([value, key]) => ({ value, label: t(key) })), onChange: () => update() }));
       review.replaceChildren(
         el('span', { class: 'dev-row-text' }, [el('strong', { text: t('voices.review') })]),
         player, chips,

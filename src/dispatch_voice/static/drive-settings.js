@@ -27,6 +27,7 @@ const Q = new URL(import.meta.url).search;
 const { el, railIcon, iconPaths, t, has, listFormat, language, isMobile, sentences } = await import(`./shell.js${Q}`);
 const { pickVoice, ringCursorFrom } = await import(`./bridge.js${Q}`);
 const sections = await import(`./voice-sections.js${Q}`);
+const uiKit = await import(`./ui-kit.js${Q}`);
 
 export const DRIVE_KEY = 'dispatch-drive';
 export const LEGACY_PATIENCE_KEY = 'dispatch-drive-patience';
@@ -274,9 +275,15 @@ export { voiceJson };
  * /api/bots/order keeps the order of the bots it is sent and appends the
  * rest, so the whole roster goes, in its current order, with `voice` set on
  * this bot only (every other field absent = unchanged). Returns the roster
- * the server answered with.
+ * the server answered with. With `characterRoute` (a DisPatch with PATCH /api/characters/{id})
+ * only this character is sent and [] comes back.
  */
-export async function setBotVoice(botId, voice) {
+export async function setBotVoice(botId, voice, { characterRoute = false } = {}) {
+  if (characterRoute) {
+    // DisPatch 4.2+: one character, nothing else rewritten.
+    await voiceJson(`/api/characters/${encodeURIComponent(botId)}`, jsonBody('PATCH', { voice: voice || '' }));
+    return [];
+  }
   const r = await voiceJson('/api/bots/all');
   const bots = Array.isArray(r) ? r : (r && r.bots) || [];
   if (!bots.some((b) => b && b.id === botId)) throw new Error('unknown bot');
@@ -739,12 +746,101 @@ export function buildQuickSheet({
   }, [el('div', { class: 'drive-sheet-head' }, [title, closeBtn]), body]);
 }
 
+
 // ------------------------------------------------------ Settings → Voice --
+//
+// Drawn with DisPatch's Settings builders (UI-STANDARD.md): `shell.ui` on a DisPatch that has
+// them, the add-on's own copies (ui-kit.js, the same markup) on an older one.
+
+/** The builders this page draws with. */
+const K = () => uiKit.kit();
+
+/** Does the host hand add-ons its Settings builders (`shell.ui`, DisPatch 4.3)? */
+export function hostHasUi(shell) { return uiKit.hasShellUi(shell); }
+
+/**
+ * One standard row (`.ui-setting`, UI-STANDARD 2) with `id` on the row. The first control is
+ * the one the label names (`label for`) and the hint describes (`aria-describedby`): it keeps
+ * its own id, or gets `<id>-input`.
+ */
+export function srow(id, label, hint, controls, { badges = null } = {}) {
+  const list = [].concat(controls || []).filter(Boolean);
+  const f = list[0];
+  if (f && /^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName) && !f.id && id) f.id = `${id}-input`;
+  const r = K().row({ label, hint, control: list, badges });
+  if (id) r.id = id;
+  return r;
+}
+
+/** A neutral chip on a row's label ("Set by environment", "Needs a restart"). */
+export function badge(text) {
+  return K().pill(null, text);
+}
+
+const GREY_CONTROLS = '.ui-setting__control :is(input, select, button, textarea)';
+
+/**
+ * A row that does not apply right now stays visible: its controls are disabled and the reason
+ * sits on its label as a badge (UI-STANDARD 2, 9). `reason` null lifts it again (only the
+ * controls this disabled come back; one the environment decides stays locked).
+ */
+export function setGrey(r, reason) {
+  if (!r) return r;
+  for (const b of r.querySelectorAll('.drive-reason')) b.remove();
+  for (const c of r.querySelectorAll(GREY_CONTROLS)) {
+    if (reason) { if (!c.disabled) { c.disabled = true; c.dataset.greyed = '1'; } }
+    else if (c.dataset.greyed) { c.disabled = false; delete c.dataset.greyed; }
+  }
+  r.classList.toggle('drive-greyed', !!reason);
+  if (reason) {
+    const b = badge(reason);
+    b.classList.add('drive-reason');
+    (r.querySelector('.ui-setting__label') || r).append(b);
+  }
+  return r;
+}
+export const greyOut = (r, reason) => setGrey(r, reason);
+
+/** A select in the standard look (`select.ui-select`). */
+export function uiSelect(id, label, options, value, onChange) {
+  const s = el('select', { class: 'ui-select drive-select', id, 'aria-label': label });
+  fillSelect(s, options, value);
+  if (onChange) s.addEventListener('change', () => onChange(s.value, s));
+  return s;
+}
+
+/** A switch (`input[role=switch]`, UI-STANDARD 3): one on/off that applies at once. */
+export function uiToggle(id, label, checked, onChange) {
+  let cb = null;
+  cb = K().toggle({ id, label, checked: !!checked, onChange: (v) => onChange && onChange(v, cb) });
+  return cb;
+}
+
+/** The reason a row's save failed, under it (`.ui-error`); '' clears it. */
+export function sayRow(r, text) {
+  if (!r) return;
+  let e = r.querySelector('.drive-row-error');
+  if (!text) { if (e) e.remove(); return; }
+  if (!e) {
+    e = el('p', { class: 'ui-error drive-row-error', role: 'alert' });
+    (r.querySelector('.ui-setting__text') || r).append(e);
+  }
+  e.textContent = text;
+}
+
+/** The row flashes once when it saved (UI-STANDARD 5a). */
+export function flash(r) {
+  if (!r || !r.classList) return;
+  r.classList.remove('settings-flash');
+  void r.offsetWidth;
+  r.classList.add('settings-flash');
+  setTimeout(() => r.classList.remove('settings-flash'), 1700);
+}
 
 /**
  * What Settings → Voice shows for this /api/voice/status answer.
- *   'none'    no status (network error): an error row and Try again
- *   'forced'  DISPATCH_VOICE=0 on the server: no switch, one line saying so
+ *   'none'    no status (network error): a band and Try again
+ *   'forced'  DISPATCH_VOICE=0 on the server: the switch is locked off, the band says so
  *   'off'     the switch is off (the default on a fresh install)
  *   'setup'   the switch is on, but voice can't run yet: what is missing
  *   'on'      voice works: the switch, then the everyday settings
@@ -792,7 +888,7 @@ export function stepsBlock(steps) {
   const box = el('div', { class: 'voice-steps' });
   for (const s of steps || []) {
     box.append(
-      el('p', { class: 'dev-row-hint voice-step-where', text: t(WHERE[s.where] || WHERE.backend) }),
+      el('p', { class: 'dev-row-hint ui-setting__desc voice-step-where', text: t(WHERE[s.where] || WHERE.backend) }),
       el('pre', { class: 'voice-cmd', dir: 'ltr' }, [el('code', { text: s.cmd })]),
     );
   }
@@ -802,12 +898,13 @@ export function stepsBlock(steps) {
 function missingNote(missing) {
   const list = Array.isArray(missing) ? missing.map(String) : [];
   if (!list.length) return null;
-  return el('p', { class: 'drive-missing', role: 'note' }, [
+  return el('p', { class: 'ui-setting__desc drive-missing', role: 'note' }, [
     el('strong', { text: t('drive.missing_title') }), ' ',
     el('span', { text: listFormat(list) }),
   ]);
 }
 
+/** A titled section of the old kit (the tool panes still draw with it). */
 export function group(titleKey, rows, { extraClass = '', id = null, hint = null } = {}) {
   return el('section', { class: 'dev-group drive-group' + (extraClass ? ' ' + extraClass : ''), id }, [
     el('h3', { class: 'dev-group-title', text: t(titleKey) }),
@@ -816,60 +913,9 @@ export function group(titleKey, rows, { extraClass = '', id = null, hint = null 
   ]);
 }
 
-/** A collapsed group (the Status group): <details> with the group title as its summary. */
-function foldGroup(titleKey, rows, { id = null } = {}) {
-  return el('details', { class: 'dev-group drive-group drive-fold', id }, [
-    el('summary', { class: 'dev-group-title drive-fold-title', text: t(titleKey) }),
-    el('div', { class: 'dev-group-body' }, rows.filter(Boolean)),
-  ]);
-}
-
-/** The switch on top of Settings → Voice. */
-function switchGroup(st, ctx) {
-  const forced = st.forced || null;
-  let r;
-  if (forced === 'off') {
-    r = row(t('drive.switch'), t('drive.switch_forced_off'), [], { id: 'drive-switch' });
-  } else {
-    const on = forced === 'on' ? true : !!st.switch;
-    const cb = switchInput(on, t('drive.switch'), async (v) => {
-      cb.disabled = true;
-      const ok = ctx.setEnabled ? await ctx.setEnabled(v) : false;
-      if (!ok) { cb.checked = !v; cb.disabled = false; }
-    });
-    cb.id = 'drive-switch-input';
-    if (forced === 'on') cb.disabled = true;
-    r = row(t('drive.switch'), forced === 'on' ? t('drive.switch_forced_on') : t('drive.switch_hint'), [cb], { id: 'drive-switch' });
-  }
-  // Always shown: the engines understand and speak English only (H3).
-  addHint(r, t('drive.english_only'), 'drive-english-only');
-  return group('drive.group_switch', [r], { id: 'drive-group-switch', hint: t('drive.group_server_hint') });
-}
-
-/** Below the switch while voice is off or not ready: what it needs. */
-function needsGroup(st, state) {
-  const missing = Array.isArray(st.missing) ? st.missing : [];
-  const r = row(
-    state === 'off' ? t('drive.needs_title_off') : t('drive.setup_title'),
-    state === 'off' ? t('drive.needs_hint_off') : t('drive.setup_hint'),
-    [], { id: 'drive-setup' },
-  );
-  r.classList.add('dev-row-block');
-  const note = missingNote(missing);
-  if (note) r.append(note);
-  const steps = setupSteps(missing);
-  if (steps.length) {
-    r.append(stepsBlock(steps));
-    r.append(el('p', { class: 'dev-row-hint drive-setup-fix', text: t('drive.setup_restart') }));
-  } else if (missing.length) {
-    r.append(el('p', { class: 'dev-row-hint drive-setup-fix', text: t('drive.setup_docs') }));
-  }
-  return group('drive.group_status', [r], { id: 'drive-group-needs' });
-}
-
 /**
  * The engines in words, as short sentences: "Your voices, with a built-in
- * fallback. Turn detection on. Speech recognition: Parakeet." (the Advanced
+ * fallback. Turn detection on. Speech recognition: Parakeet." (the Status
  * row and the Voice lab). No middle-dot meta string and no raw engine id
  * (FR-ux L6, SPEC §7.5).
  */
@@ -986,323 +1032,404 @@ export function rigLabLine(rg, fmt = (ms) => `${Math.round(ms)} ms`) {
 }
 
 /**
- * Settings › Voice: "Use the GPU rig when available" (server, voice.yaml
- * `rig.enabled`) with its status line. Disabled, with "Not set up on this
- * computer", until the server has an address and a token. null without a
- * `status.rig` (an older add-on server).
+ * "Use the GPU rig when available" (server, voice.yaml `rig.enabled`) with its status line.
+ * Disabled, with "Not set up on this computer", until the server has an address and a token.
+ * null without a `status.rig` (an older add-on server).
  */
 export function rigRow(st, save) {
   const rg = st && st.rig;
   if (!rg || typeof rg !== 'object') return null;
   const configured = !!rg.configured;
-  const status = el('span', { class: 'dev-row-hint drive-note drive-rig-status', id: 'drive-rig-status' });
+  const status = el('p', { class: 'ui-setting__desc drive-note drive-rig-status', id: 'drive-rig-status' });
   const paint = () => {
     const line = rigStatusLine(rg);
     status.textContent = line || '';
     status.hidden = !line;
   };
-  const cb = switchInput(configured && !!rg.enabled, t('drive.rig'), async (v) => {
+  const cb = uiToggle('drive-rig-input', t('drive.rig'), configured && !!rg.enabled, async (v) => {
     cb.disabled = true;
-    const ok = await save({ rig: { enabled: v } });
+    const ok = await save({ rig: { enabled: v } }, { row: r });
     cb.disabled = false;
     if (!ok) { cb.checked = !v; return; }
     rg.enabled = v;
     rg.state = v ? 'idle' : 'off';
     paint();
   });
-  cb.id = 'drive-rig-input';
-  cb.disabled = !configured;
-  const r = row(t('drive.rig'), t('drive.rig_hint'), [cb], { id: 'drive-rig' });
-  r.querySelector('.dev-row-text').append(status);
+  const r = srow('drive-rig', t('drive.rig'), t('drive.rig_hint'), [cb]);
+  (r.querySelector('.ui-setting__text') || r).append(status);
+  if (!configured) setGrey(r, t('drive.rig_not_setup'));
   paint();
   return r;
 }
 
+/** The band on top of the pane (UI-STANDARD 1.2): what speech is ready, or what is missing and the next step. */
+export function statusBand(st, state, { admin = true, openGroup = null } = {}) {
+  const k = K();
+  const go = (groupId, key) => (openGroup ? k.button({ id: 'drive-band-go', text: t(key), onClick: () => openGroup(groupId) }) : null);
+  let b;
+  if (!admin) {
+    const on = state === 'on';
+    const parts = [t(on ? 'drive.member_on' : 'drive.member_off')];
+    if (on) parts.push(t('drive.english_only'));
+    if (st && st.host_profiles === true) parts.push(t('drive.my_bots_voice'));
+    b = k.band({ state: on ? 'ok' : 'info', text: sentences(parts) });
+  } else if (state === 'forced') {
+    b = k.band({ state: 'info', text: t('drive.switch_forced_off') });
+  } else if (state === 'off') {
+    const missing = Array.isArray(st.missing) && st.missing.length;
+    b = k.band({ state: 'info', text: t(missing ? 'drive.band_off_missing' : 'drive.band_off') });
+  } else if (state === 'setup') {
+    const steps = setupSteps(st.missing);
+    b = k.band({ state: 'warn', text: t('drive.band_setup'),
+      action: steps.includes(DV_STEPS.models) ? go('drive-group-models', 'drive.band_open_models') : null });
+  } else {
+    const where = { stt_server: 'drive-group-stt', stt_provider: 'drive-group-stt', rig: 'drive-group-stt',
+      tts_server: 'drive-group-tts', tts_provider: 'drive-group-tts', models: 'drive-group-models', model_folders: 'drive-group-models' };
+    const bad = ((st && st.health) || []).filter((h) => h && h.state && h.state !== 'ok' && h.id !== 'switch');
+    const worst = bad.find((h) => h.state === 'down') || bad[0];
+    if (worst) {
+      b = k.band({ state: worst.state === 'down' ? 'bad' : 'warn',
+        text: sentences([t('drive.band_problem'), worst.reason || '', worst.fix ? t('drive.health_fix', { fix: worst.fix }) : '']),
+        action: where[worst.id] ? go(where[worst.id], 'drive.band_open') : null });
+    } else {
+      const prov = (kind) => sections.providerLabel(sections.selectedProvider(st, kind), (st.providers || {}).providers, kind);
+      b = k.band({ state: 'ok', text: t('drive.band_ready', { stt: prov('stt'), tts: prov('tts') }) });
+    }
+  }
+  b.id = 'drive-band';
+  return b;
+}
+
+/** Open one drop-down of the pane and put the keyboard on it (the band's button). */
+function openGroupIn(host, id) {
+  const d = host.querySelector(`[id="${id}"]`);
+  if (!d) return;
+  d.open = true;
+  const s = d.querySelector(':scope > summary');
+  try { (s || d).scrollIntoView({ block: 'start' }); } catch { /* jsdom */ }
+  if (s && s.focus) { try { s.focus({ preventScroll: true }); } catch { s.focus(); } }
+}
+
 /**
- * Settings → Voice (SPEC §7.1). `host` is the pane body. Re-callable: it
+ * Settings → Voice (SPEC §7.1, UI-STANDARD 1). `host` is the pane body. Re-callable: it
  * rebuilds from scratch whenever the status changes.
  *
  * ctx: {
  *   status,                         the last /api/voice/status (null = not loaded / failed)
  *   loading: bool,                  a status request is in flight
+ *   admin: bool,                    the voice Admin's page (false = a voice user's)
  *   bots: () => [{id,name,voice?,safe,visible}],
  *   setEnabled(on) → Promise<bool>  save the switch (index.js re-reads status)
  *   cloning: bool, openCloning()    "Manage voices" (the Voice cloning tool)
- *   retry()                         re-read the status (the error row's button)
+ *   myVoices(host) → dispose        "My voices" for a profile that may clone
+ *   characterSlot: bool             the host shows a character's voice in its Details
+ *   characterRoute: bool            the host has PATCH /api/characters/{id}
+ *   openCharacters()                Settings → Characters
+ *   retry()                         re-read the status (the band's button)
  *   toast(msg, err)
  *   voices, android                 phone voices (tests inject them)
  * }
  */
 export function mountDriveSettings(host, ctx) {
   if (!host) return;
+  const k = K();
   const st = ctx.status || null;
-  const lead = el('p', { class: 'muted modal-hint drive-settings-hint', text: t('drive.settings_hint') });
+  const admin = ctx.admin !== false;
+  const intro = el('p', { class: 'set-intro drive-settings-hint', id: 'drive-intro', text: t(admin ? 'drive.settings_hint' : 'drive.member_hint') });
   const state = voiceTabState(st);
+  host.paneDispose = null;
   if (state === 'none') {
     if (ctx.loading) {
-      host.replaceChildren(lead, el('p', { class: 'dev-group-hint vtool-loading', text: t('drive.loading') }));
+      host.replaceChildren(intro, el('p', { class: 'set-band vtool-loading', role: 'status', text: t('drive.loading') }));
       return;
     }
-    const again = el('button', { type: 'button', class: 'btn-secondary', id: 'drive-status-retry', text: t('drive.try_again') });
-    again.addEventListener('click', () => ctx.retry && ctx.retry());
-    const r = row(t('drive.status_failed'), t('drive.status_failed_hint'), [again], { id: 'drive-status-failed' });
-    r.classList.add('dev-row-action');
-    host.replaceChildren(lead, group('drive.group_status', [r]));
+    const again = k.button({ id: 'drive-status-retry', text: t('drive.try_again'), onClick: () => ctx.retry && ctx.retry() });
+    const b = k.band({ state: 'bad', text: sentences([t('drive.status_failed'), t('drive.status_failed_hint')]), action: again });
+    b.id = 'drive-status-failed';
+    host.replaceChildren(intro, b);
     return;
   }
   const s = loadDriveSettings(storage());
   const set = (patch) => saveDriveSettings(storage(), patch);
-  // DisPatch 3.0: a Member uses voice but does not administer it (ctx.admin === false).
-  if (ctx.admin === false) { mountMemberSettings(host, st, state, s, set, ctx); return; }
   const notify = (m) => ctx.toast && ctx.toast(m, true);
-  const save = async (patch) => {
+  /**
+   * Save server settings. `row`: where a refusal is shown (else a toast); `onError(msg)` for a
+   * form's result line. Only what was sent goes into the status copy (the PATCH answer is the
+   * settings view, not the status shape: review L3); the owner then re-reads the status.
+   */
+  const save = async (patch, { row: r = null, onError = null } = {}) => {
     try {
       await patchVoiceSettings(patch);
     } catch (e) {
-      notify(e && e.status === 404 ? t('drive.err_settings_missing') : saveErrorText(e));
+      const msg = e && e.status === 404 ? t('drive.err_settings_missing') : saveErrorText(e);
+      if (onError) onError(msg); else if (r) sayRow(r, msg); else notify(msg);
       return false;
     }
-    // Only what was sent goes into the status copy: the PATCH answer is the
-    // settings view (`enabled` = the bare switch, `rt.power_hold`, `opus:
-    // auto|off`), not the status shape (review L3). The owner then re-reads
-    // the status in the background.
+    if (r) { sayRow(r, ''); flash(r); }
     mergeInto(st, patch);
     if (ctx.saved) ctx.saved();
     return true;
   };
+  const H = helpers(notify);
+  const disposers = [];
+  const parts = [intro, statusBand(st, state, { admin, openGroup: (id) => openGroupIn(host, id) })];
+  const on = state === 'on';
 
-  const groups = [switchGroup(st, ctx)];
-  const paneDisposers = [];
-  if (state !== 'on') {
+  // ---- Voice chat: the card with what people change.
+  const main = [];
+  if (admin) main.push(switchRow(st, ctx));
+  if (on) {
+    main.push(sections.inputModeRow(H, s, set));
+    if (admin) main.push(...defaultVoiceRows(st, ctx, save, notify));
+    main.push(settingsMicRow(s, set), settingsSpeakerRow(s, set));
+    const test = sections.micTest(H, s, ctx);
+    disposers.push(test.dispose);
+    main.push(test);
+  }
+  if (main.length) {
+    parts.push(K().section({ id: 'drive-group-switch', anchor: 'voice-chat', title: t('drive.group_switch'),
+      hint: admin ? sentences([t('drive.group_main_hint'), t('drive.english_only')]) : t('drive.group_input_hint') }, k.card(...main)));
+  }
+
+  if (admin && state !== 'on') {
     const missing = Array.isArray(st.missing) ? st.missing : [];
     if (state === 'setup' || (state === 'off' && missing.length)) {
-      groups.push(needsGroup(st, state));
-      // Download the models from here instead of a terminal.
-      groups.push(sections.modelsSection(helpers(), st, { ...ctx, toast: ctx.toast, saved: ctx.saved }));
-      // A remote recogniser or server needs no local models: choose it here, before anything is downloaded.
+      parts.push(needsSection(st, state));
+      // Download the models from here instead of a terminal; a remote recogniser or speaker
+      // needs no local models: they can be chosen before anything is downloaded.
+      const mg = sections.modelsSection(H, st, { ...ctx, openModels: true });
+      disposers.push(mg.dispose);
+      parts.push(mg);
       if (state === 'setup') {
-        const sctx = { ...ctx, voiceRows: [], listeningRows: [], extensions: null };
-        groups.push(sections.sttSection(helpers(), st, save, sctx), sections.ttsSection(helpers(), st, save, sctx));
+        const sctx = { ...ctx, voiceRows: [], extensions: null, notify };
+        parts.push(sections.sttSection(H, st, save, sctx), sections.ttsSection(H, st, save, sctx));
       }
     }
-    host.replaceChildren(lead, ...groups);
-    host.paneDispose = () => groups.forEach((g) => g.dispose && g.dispose());
-    return;
+  } else if (admin) {
+    const sctx = { ...ctx, voiceRows: ttsVoiceRows(st, save, notify), extensions: null, notify };
+    parts.push(sections.sttSection(H, st, save, sctx), sections.ttsSection(H, st, save, sctx),
+      sections.listeningSection(H, s, set));
+    const voices = sections.voicesSection(H, ctx, disposers);
+    if (voices) parts.push(voices);
+    parts.push(sections.charactersSection(H, st, ctx.bots ? ctx.bots() : [], { ...sctx, setRoster: ctx.setRoster || null,
+      patchBot: ctx.patchBot || null }));
+    const mg = sections.modelsSection(H, st, sctx);
+    disposers.push(mg.dispose);
+    parts.push(mg, repliesSection(st, s, set, save, true), connectionSection(s, set, ctx), deviceSection(s, set), statusSection(st));
+  } else {
+    // A voice user (DisPatch 3.0: a Member; 4.0: a User or Basic): this device's settings and
+    // their own recorded voices; nothing that changes the server (the server would refuse it).
+    if (on) parts.push(sections.listeningSection(H, s, set));
+    const voices = sections.voicesSection(H, ctx, disposers);
+    if (voices) parts.push(voices);
+    if (on) parts.push(repliesSection(st, s, set, save, false), connectionSection(s, set, ctx), deviceSection(s, set));
   }
-  // ---- Voices (server)
-  const voiceRows = [];
+  host.replaceChildren(...parts);
+  host.paneDispose = () => disposers.forEach((fn) => fn && fn());
+}
+
+/** The switch: on/off for everyone; locked with a badge when the server's environment decides. */
+function switchRow(st, ctx) {
+  const forced = st.forced || null;
+  const on = forced === 'on' ? true : forced === 'off' ? false : !!st.switch;
+  const cb = uiToggle('drive-switch-input', t('drive.switch'), on, async (v) => {
+    cb.disabled = true;
+    const ok = ctx.setEnabled ? await ctx.setEnabled(v) : false;
+    if (!ok) { cb.checked = !v; cb.disabled = false; }
+  });
+  const hint = forced === 'on' ? t('drive.switch_forced_on') : forced === 'off' ? t('drive.switch_forced_off') : t('drive.switch_hint');
+  const r = srow('drive-switch', t('drive.switch'), hint, [cb]);
+  if (forced) {
+    cb.disabled = true;
+    const b = badge(t('drive.set_by_env', { name: 'DISPATCH_VOICE' }));
+    b.classList.add('drive-env-badge');
+    (r.querySelector('.ui-setting__label') || r).append(b);
+  }
+  return r;
+}
+
+/** While voice is off or not ready: what it needs, with the commands. */
+function needsSection(st, state) {
+  const missing = Array.isArray(st.missing) ? st.missing : [];
+  const r = srow('drive-setup', state === 'off' ? t('drive.needs_title_off') : t('drive.setup_title'),
+    state === 'off' ? t('drive.needs_hint_off') : t('drive.setup_hint'), []);
+  r.classList.add('drive-row-block');
+  const text = r.querySelector('.ui-setting__text') || r;
+  const note = missingNote(missing);
+  if (note) text.append(note);
+  const steps = setupSteps(missing);
+  if (steps.length) {
+    text.append(stepsBlock(steps), el('p', { class: 'ui-setting__desc drive-setup-fix', text: t('drive.setup_restart') }));
+  } else if (missing.length) {
+    text.append(el('p', { class: 'ui-setting__desc drive-setup-fix', text: t('drive.setup_docs') }));
+  }
+  return K().section({ id: 'drive-group-needs', anchor: 'setup', title: t('drive.group_needs') }, K().card(r));
+}
+
+/** Default voice (with ▶) and speaking speed: the two voice rows of the main card. */
+function defaultVoiceRows(st, ctx, save, notify) {
+  if (!voiceOptions(st).length) return [srow('drive-no-voice', t('drive.voice_none'), t('drive.voice_none_hint'), [])];
   const builtins = Array.isArray(st.builtin_voices) ? st.builtin_voices : [];
   const stock = st.stock_voice || null;
   const own = (st.profiles || []).filter((p) => p.id !== stock);
-  if (voiceOptions(st).length) {
-    const opts = () => voiceOptions(st, { current: st.default_voice || '', placeholder: true });
-    const sel = selectInput(t('drive.default_voice'), opts(), st.default_voice || '', async (v) => {
-      if (!v) return;
-      if (await save({ default_voice: v })) {
-        fillSelect(sel, opts(), st.default_voice || v);
-        paintSpeed();
-      } else fillSelect(sel, opts(), st.default_voice || '');
-    });
-    const r = row(t('drive.default_voice'), t('drive.default_voice_hint'), [sel, previewButton(() => sel.value, notify)], { id: 'drive-default-voice' });
-    // ONE hint line, written from the roster when it is known: who uses the
-    // default, or that nobody does right now.
-    const hintEl = r.querySelector('.dev-row-hint');
-    const bots = (ctx.bots ? ctx.bots() : []).filter((b) => b && b.visible !== false);
-    if (bots.length && bots.every((b) => typeof b.voice === 'string')) {
-      const uses = bots.filter((b) => !b.voice).map((b) => b.name);
-      // DisPatch 4.0 (`host_profiles`): household characters are edited here or in Settings →
-      // Characters, an Admin's own bots in My bots. Older hosts: this page's Voices per character.
-      const v4 = st.host_profiles === true ? '_profiles' : '';
-      hintEl.textContent = uses.length ? t(`drive.voice_users${v4}`, { names: listFormat(uses) }) : t(`drive.voice_users_none${v4}`);
-    }
-    const note = !own.length ? (builtins.length ? 'drive.voice_builtin_only' : (stock ? 'drive.voice_stock_only' : null)) : null;
-    if (note) addHint(r, t(note));
-    voiceRows.push(r);
-
-    // Speaking speed: built-in voices only (a cloned or the stock voice
-    // speaks at its own pace), so no row at all without them.
-    const speed = el('input', {
-      type: 'range', class: 'drive-range', min: String(SPEED_MIN), max: String(SPEED_MAX), step: '0.05',
-      'aria-label': t('drive.speed'),
-    });
-    const out = el('output', { class: 'drive-range-value' });
-    const showSpeed = () => {
-      const v = clampSpeed(speed.value);
-      out.textContent = Math.abs(v - 1) < 0.001 ? t('drive.speed_normal') : t('drive.speed_value', { x: v.toFixed(2) });
-    };
-    speed.value = String(clampSpeed(st.speed != null ? st.speed : 1));
-    showSpeed();
-    speed.addEventListener('input', showSpeed);
-    speed.addEventListener('change', () => save({ speed: clampSpeed(speed.value) }));
-    const speedRow = row(t('drive.speed'), t('drive.speed_hint'), [speed, out], { id: 'drive-speed' });
-    function paintSpeed() {
-      const cloned = parseVoice(sel.value).kind === 'profile';
-      speedRow.querySelector('.dev-row-hint').textContent = cloned ? t('drive.speed_hint_cloned') : t('drive.speed_hint');
-    }
-    paintSpeed();
-    if (builtins.length) voiceRows.push(speedRow);
-  } else {
-    voiceRows.push(row(t('drive.voice_none'), t('drive.voice_none_hint'), [], { id: 'drive-no-voice' }));
-  }
-
-  // Role-play text + the narrator voice (shown only for the narrator mode).
-  let rpMode = RP_MODES.includes(st.rp_speech) ? st.rp_speech : 'all';
-  const narratorSel = selectInput(t('drive.narrator_voice'), narratorOptions(st, st.narrator_voice || ''), st.narrator_voice || '', async (v) => {
-    if (!(await save({ narrator_voice: v }))) fillSelect(narratorSel, narratorOptions(st, st.narrator_voice || ''), st.narrator_voice || '');
+  const opts = () => voiceOptions(st, { current: st.default_voice || '', placeholder: true });
+  const sel = uiSelect('drive-default-voice-select', t('drive.default_voice'), opts(), st.default_voice || '', async (v) => {
+    if (!v) return;
+    if (await save({ default_voice: v }, { row: r })) { fillSelect(sel, opts(), st.default_voice || v); paintSpeed(); }
+    else fillSelect(sel, opts(), st.default_voice || '');
   });
-  const narratorRow = row(t('drive.narrator_voice'), t('drive.narrator_voice_hint'),
-    [narratorSel, previewButton(() => narratorSel.value || stock || '', notify)], { id: 'drive-narrator' });
-  const rpSel = selectInput(t('drive.rp_speech'), rpOptions(), rpMode, async (v) => {
-    if (await save({ rp_speech: v })) { rpMode = v; narratorRow.hidden = rpMode !== 'dialogue_narrator'; }
+  const r = srow('drive-default-voice', t('drive.default_voice'), t('drive.default_voice_hint'), [sel, previewButton(() => sel.value, notify)]);
+  // ONE hint line, written from the roster when it is known: who uses the default, or that nobody does.
+  const hintEl = r.querySelector('.ui-setting__desc');
+  const bots = (ctx.bots ? ctx.bots() : []).filter((b) => b && b.visible !== false);
+  if (hintEl && bots.length && bots.every((b) => typeof b.voice === 'string')) {
+    const uses = [...new Set(bots.filter((b) => !b.voice).map((b) => b.name))];   // a household copy shares its name
+    // A host with the character Details slot: a character's voice is set on the character.
+    const where = ctx.characterSlot ? '_characters' : st.host_profiles === true ? '_profiles' : '';
+    hintEl.textContent = uses.length ? t(`drive.voice_users${where}`, { names: listFormat(uses) }) : t(`drive.voice_users_none${where}`);
+  }
+  const note = !own.length ? (builtins.length ? 'drive.voice_builtin_only' : (stock ? 'drive.voice_stock_only' : null)) : null;
+  if (note) sections.rowNote(r, el('p', { class: 'ui-setting__desc drive-note', text: t(note) }));
+
+  // Speaking speed: built-in voices only (a cloned or the stock voice speaks at its own pace).
+  const speed = el('input', {
+    type: 'range', class: 'drive-range', min: String(SPEED_MIN), max: String(SPEED_MAX), step: '0.05',
+    'aria-label': t('drive.speed'), id: 'drive-speed-input',
+  });
+  const out = el('output', { class: 'drive-range-value', for: 'drive-speed-input' });
+  const showSpeed = () => {
+    const v = clampSpeed(speed.value);
+    out.textContent = Math.abs(v - 1) < 0.001 ? t('drive.speed_normal') : t('drive.speed_value', { x: v.toFixed(2) });
+  };
+  speed.value = String(clampSpeed(st.speed != null ? st.speed : 1));
+  showSpeed();
+  speed.addEventListener('input', showSpeed);
+  speed.addEventListener('change', () => save({ speed: clampSpeed(speed.value) }, { row: speedRow }));
+  const speedRow = srow('drive-speed', t('drive.speed'), t('drive.speed_hint'), [speed, out]);
+  function paintSpeed() {
+    const cloned = parseVoice(sel.value).kind === 'profile';
+    const d = speedRow.querySelector('.ui-setting__desc');
+    if (d) d.textContent = cloned ? t('drive.speed_hint_cloned') : t('drive.speed_hint');
+  }
+  paintSpeed();
+  sections.labelBadge(speedRow, sections.envBadge(st, 'speed'));
+  if (sections.envOf(st, 'speed')) speed.disabled = true;
+  // No built-in voice installed: nothing the speed applies to.
+  if (!builtins.length) setGrey(speedRow, t('drive.badge_builtin_only'));
+  return [r, speedRow];
+}
+
+/** Role-play text and the narrator voice (Text to speech). */
+function ttsVoiceRows(st, save, notify) {
+  const stock = st.stock_voice || null;
+  let rpMode = RP_MODES.includes(st.rp_speech) ? st.rp_speech : 'all';
+  const narratorSel = uiSelect('drive-narrator-select', t('drive.narrator_voice'), narratorOptions(st, st.narrator_voice || ''), st.narrator_voice || '', async (v) => {
+    if (!(await save({ narrator_voice: v }, { row: narratorRow }))) fillSelect(narratorSel, narratorOptions(st, st.narrator_voice || ''), st.narrator_voice || '');
+  });
+  const narratorRow = srow('drive-narrator', t('drive.narrator_voice'), t('drive.narrator_voice_hint'),
+    [narratorSel, previewButton(() => narratorSel.value || stock || '', notify)]);
+  const rpSel = uiSelect('drive-rp-select', t('drive.rp_speech'), rpOptions(), rpMode, async (v) => {
+    if (await save({ rp_speech: v }, { row: rpRow })) { rpMode = v; narratorRow.hidden = rpMode !== 'dialogue_narrator'; }
     else rpSel.value = rpMode;
   });
+  const rpRow = srow('drive-rp', t('drive.rp_speech'), t('drive.rp_speech_hint'), [rpSel]);
   narratorRow.hidden = rpMode !== 'dialogue_narrator';
-  rpSel.classList.add('drive-select-wide');   // its longest choice is a sentence
-  voiceRows.push(row(t('drive.rp_speech'), t('drive.rp_speech_hint'), [rpSel], { id: 'drive-rp' }), narratorRow);
-
-  if (ctx.cloning) {
-    const open = el('button', { type: 'button', class: 'btn-secondary', id: 'dev-voices-open' }, [
-      railIcon(MIC_ICON), document.createTextNode(` ${t('drive.manage_voices_open')}`),
-    ]);
-    open.addEventListener('click', () => ctx.openCloning && ctx.openCloning());
-    const r = row(t('drive.manage_voices'), t('drive.manage_voices_hint'), [open], { id: 'drive-manage-voices' });
-    r.classList.add('dev-row-action');
-    voiceRows.push(r);
-  }
-  // ---- The four sections, in the order of the brief: 1 speech to text, 2 text to speech,
-  // 3 input and devices (with a mic test), 4 voices per character. The server-wide voice rows
-  // built above live in section 2; the device's listening rows in section 3.
-  const listeningRows = deviceListeningRows(s, set);
-  const H = helpers();
-  const sctx = { ...ctx, saved: ctx.saved, toast: ctx.toast, voiceRows, listeningRows, extensions: null };
-  const sttG = sections.sttSection(H, st, save, sctx);
-  const ttsG = sections.ttsSection(H, st, save, sctx);
-  const inG = sections.inputSection(H, st, s, set, sctx);
-  const charG = sections.charactersSection(H, st, ctx.bots ? ctx.bots() : [], {
-    ...sctx, setRoster: ctx.setRoster || null,
-  });
-  const modelsG = sections.modelsSection(H, st, sctx);
-  groups.push(sttG, ttsG, inG, charG, modelsG);
-  paneDisposers.push(...[sttG, ttsG, inG, charG, modelsG].map((g) => g && g.dispose).filter(Boolean));
-
-  groups.push(...deviceGroups(s, set, ctx));
-
-  // ---- Status (collapsed): everything an owner reads rather than changes.
-  const statusRows = [row(t('vtools.lab_engine'), engineLine(st), [], { id: 'drive-engine' })];
-  const levels = Array.isArray(st.thinking_levels) && st.thinking_levels.length ? st.thinking_levels : THINKING_LEVELS;
-  const thinkSel = selectInput(t('drive.thinking'), levels.map((v) => ({ value: v, label: t(`drive.thinking_${v}`) })),
-    THINKING_LEVELS.includes(st.voice_turn_thinking) ? st.voice_turn_thinking : 'off', (v) => save({ voice_turn_thinking: v }));
-  const thinkRow = row(t('drive.thinking'), t('drive.thinking_hint'), [thinkSel], { id: 'drive-thinking' });
-  addHint(thinkRow, t('drive.group_server_hint'));
-  statusRows.push(thinkRow);
-  statusRows.push(row(t('vtools.show_timings'), t('vtools.show_timings_hint'),
-    [switchInput(s.showTimings, t('vtools.show_timings'), (v) => set({ showTimings: v }))], { id: 'drive-show-timings' }));
-  if (typeof st.expressive_tags === 'boolean') {
-    const tagRow = row(t('vtools.expressive_tags'), t('vtools.expressive_tags_hint'),
-      [switchInput(st.expressive_tags, t('vtools.expressive_tags'), (v) => save({ expressive_tags: v }))], { id: 'drive-expressive' });
-    addHint(tagRow, t('drive.group_server_hint'));
-    statusRows.push(tagRow);
-  }
-  const lines = sessionLines(st);
-  if (lines.length) {
-    const r = row(t('drive.status_sessions'), lines[0], [], { id: 'drive-sessions' });
-    for (const l of lines.slice(1)) addHint(r, l);
-    statusRows.push(r);
-  }
-  groups.push(foldGroup('drive.group_status', statusRows, { id: 'drive-group-status' }));
-
-  host.replaceChildren(lead, ...groups);
-  host.paneDispose = () => paneDisposers.forEach((fn) => fn());
+  return [rpRow, narratorRow];
 }
 
-/** This device's listening rows (localStorage only): patience, barge-in, sensitivity, mic, speaker. */
-function deviceListeningRows(s, set) {
-  const rows = [
-    row(t('drive.patience'), t('drive.patience_hint'),
-      [segmented(t('drive.patience'), patienceOptions(), s.patience, (v) => set({ patience: v }))], { block: true, id: 'drive-patience' }),
-    row(t('drive.barge_in'), t('drive.barge_in_hint'),
-      [switchInput(s.bargeIn, t('drive.barge_in'), (v) => set({ bargeIn: v }))], { id: 'drive-barge-in' }),
-    sensitivityRow(s, set),
-    micRow(s, set),
-  ];
+function settingsMicRow(s, set) {
+  const sel = uiSelect('drive-mic-select', t('drive.mic'), [{ value: '', label: t('drive.device_default') }], s.micId, (v) => { set({ micId: v }); flash(r); });
+  deviceOptions('audioinput').then((o) => fillSelect(sel, o, o.some((x) => x.value === s.micId) ? s.micId : ''));
+  const r = srow('drive-mic', t('drive.mic'), t('drive.mic_hint'), [sel]);
+  // Without mediaDevices (a plain http address) the browser lists no microphone.
+  if (!sections.micAvailable()) setGrey(r, t('drive.badge_needs_https'));
+  return r;
+}
+
+function settingsSpeakerRow(s, set) {
+  const sel = uiSelect('drive-speaker-select', t('drive.speaker'), [{ value: '', label: t('drive.device_default') }], s.sinkId, (v) => { set({ sinkId: v }); flash(r); });
+  const r = srow('drive-speaker', t('drive.speaker'), t('drive.speaker_hint'), [sel]);
+  // Only a desktop browser with setSinkId lets a page choose where audio plays; a phone routes it itself.
   if (canPickSpeaker() && !isMobile()) {
-    const spk = selectInput(t('drive.speaker'), [{ value: '', label: t('drive.device_default') }], s.sinkId, (v) => set({ sinkId: v }));
-    deviceOptions('audiooutput').then((o) => fillSelect(spk, o, o.some((x) => x.value === s.sinkId) ? s.sinkId : ''));
-    rows.push(row(t('drive.speaker'), t('drive.speaker_hint'), [spk], { id: 'drive-speaker' }));
-  }
-  return rows;
+    deviceOptions('audiooutput').then((o) => fillSelect(sel, o, o.some((x) => x.value === s.sinkId) ? s.sinkId : ''));
+  } else setGrey(r, t('drive.badge_no_speaker_pick'));
+  return r;
 }
 
-/** The groups that are this device's alone (replies, connection, this device): every voice user's. */
-function deviceGroups(s, set, ctx) {
-  const groups = [];
-  // ---- Replies (device)
-  groups.push(group('drive.group_replies', [
-    row(t('drive.reply_length'), t('drive.reply_length_hint'),
-      [segmented(t('drive.reply_length'), replyOptions(), s.replyStyle, (v) => set({ replyStyle: v }))], { block: true, id: 'drive-reply-length' }),
-    row(t('drive.follow_up'), t('drive.follow_up_hint'),
-      [segmented(t('drive.follow_up'), followUpOptions(), followUpValue(s.followUp),
-        (v) => set({ followUp: v === 'on' ? true : v === 'off' ? false : null }))], { block: true, id: 'drive-follow-up' }),
-    row(t('drive.reactions'), t('drive.reactions_hint'),
-      [segmented(t('drive.reactions'), reactionOptions(), s.reactions, (v) => set({ reactions: v }))], { block: true, id: 'drive-reactions' }),
-    row(t('drive.tones'), t('drive.sounds_hint'),
-      [switchInput(s.sounds, t('drive.tones'), (v) => set({ sounds: v }))], { id: 'drive-tones' }),
-  ], { id: 'drive-group-replies' }));
-
-  // ---- Connection (device)
-  groups.push(connectionGroup(s, set, ctx));
-
-  // ---- This device
-  groups.push(group('drive.group_device', [
-    row(t('drive.screen_on'), t('drive.screen_on_hint'),
-      [switchInput(s.screenOn, t('drive.screen_on'), (v) => set({ screenOn: v }))], { id: 'drive-screen-on' }),
-    row(t('drive.captions'), t('drive.captions_hint'),
-      [switchInput(s.captions, t('drive.captions'), (v) => set({ captions: v }))], { id: 'drive-captions' }),
-    row(t('drive.hangup_quiet'), t('drive.hangup_quiet_hint'),
-      [segmented(t('drive.hangup_quiet'), hangupOptions(), s.hangupQuietMin, (v) => set({ hangupQuietMin: Number(v) }))],
-      { block: true, id: 'drive-hangup-quiet' }),
-  ], { id: 'drive-group-device' }));
-  return groups;
+/** A select row for one device setting (saved in this browser at once). */
+function deviceSelect(id, label, hint, options, value, onPick) {
+  const sel = uiSelect(`${id}-select`, label, options.map((o) => ({ value: String(o.value), label: o.label })), String(value),
+    (v) => { onPick(v); flash(r); });
+  const r = srow(id, label, hint, [sel]);
+  return r;
 }
 
-/**
- * Settings → Voice for a voice user who does not administer it (DisPatch 3.0: a Member; 4.0: a User or Basic;
- * `ctx.admin === false`). Whether voice is on, then this device's settings - nothing that
- * changes the server (the switch, voices, role-play, the rig, models, characters): those are
- * `manage_plugins`/`manage_characters` and the server would refuse them anyway.
- */
-function mountMemberSettings(host, st, state, s, set, ctx) {
-  const lead = el('p', { class: 'muted modal-hint drive-settings-hint', text: t('drive.member_hint') });
-  const on = state === 'on';
-  const r = row(t('drive.switch'), on ? t('drive.member_on') : t('drive.member_off'), [], { id: 'drive-member-status' });
-  addHint(r, t('drive.english_only'), 'drive-english-only');
-  // DisPatch 4.0: a profile picks its own bots' voices in My bots.
-  if (st && st.host_profiles === true) addHint(r, t('drive.my_bots_voice'), 'drive-my-bots-voice');
-  const groups = [group('drive.group_switch', [r], { id: 'drive-group-switch', hint: t('drive.group_server_hint') })];
-  const paneDisposers = [];
-  // "My voices": the profile's own clones (and the household's), when it may clone (DisPatch 4.0).
-  if (typeof ctx.myVoices === 'function') {
-    const mine = el('div', { class: 'vtool-voices drive-my-voices', id: 'drive-my-voices' });
-    groups.push(group('voices.my_title', [mine], { id: 'drive-group-my-voices' }));
-    const off = ctx.myVoices(mine);
-    if (typeof off === 'function') paneDisposers.push(off);
-  }
-  if (on) {
-    const H = helpers();
-    const inG = sections.inputSection(H, st, s, set, { ...ctx, listeningRows: deviceListeningRows(s, set) });
-    groups.push(inG);
-    if (inG && inG.dispose) paneDisposers.push(inG.dispose);
-    groups.push(...deviceGroups(s, set, ctx));
-  }
-  host.replaceChildren(lead, ...groups);
-  host.paneDispose = () => paneDisposers.forEach((fn) => fn());
+function deviceToggle(id, label, hint, checked, onPick) {
+  const cb = uiToggle(`${id}-input`, label, checked, (v) => { onPick(v); flash(r); });
+  const r = srow(id, label, hint, [cb]);
+  return r;
 }
 
-/** The row/switch/select helpers the section builders (voice-sections.js) are handed: one look, no import cycle. */
-function helpers() {
+/** Replies: this device's reply settings, plus (Admin) the two server ones moved out of Status. */
+function repliesSection(st, s, set, save, admin) {
+  const rows = [
+    deviceSelect('drive-reply-length', t('drive.reply_length'), t('drive.reply_length_hint'), replyOptions(), s.replyStyle,
+      (v) => set({ replyStyle: v })),
+    deviceSelect('drive-follow-up', t('drive.follow_up'), t('drive.follow_up_hint'), followUpOptions(), followUpValue(s.followUp),
+      (v) => set({ followUp: v === 'on' ? true : v === 'off' ? false : null })),
+    deviceSelect('drive-reactions', t('drive.reactions'), t('drive.reactions_hint'), reactionOptions(), s.reactions,
+      (v) => set({ reactions: v })),
+    deviceToggle('drive-tones', t('drive.tones'), t('drive.sounds_hint'), s.sounds, (v) => set({ sounds: v })),
+  ];
+  if (admin) {
+    const levels = Array.isArray(st.thinking_levels) && st.thinking_levels.length ? st.thinking_levels : THINKING_LEVELS;
+    const cur = THINKING_LEVELS.includes(st.voice_turn_thinking) ? st.voice_turn_thinking : 'off';
+    const think = uiSelect('drive-thinking-select', t('drive.thinking'), levels.map((v) => ({ value: v, label: t(`drive.thinking_${v}`) })), cur,
+      async (v) => { if (!(await save({ voice_turn_thinking: v }, { row: thinkRow }))) think.value = cur; });
+    const thinkRow = srow('drive-thinking', t('drive.thinking'), sentences([t('drive.thinking_hint'), t('drive.group_server_hint')]), [think]);
+    rows.push(thinkRow);
+    if (typeof st.expressive_tags === 'boolean') {
+      const cb = uiToggle('drive-expressive-input', t('vtools.expressive_tags'), st.expressive_tags, async (v) => {
+        if (!(await save({ expressive_tags: v }, { row: tagRow }))) cb.checked = !v;
+      });
+      const tagRow = srow('drive-expressive', t('vtools.expressive_tags'),
+        sentences([t('vtools.expressive_tags_hint'), t('drive.group_server_hint')]), [cb]);
+      sections.labelBadge(tagRow, sections.envBadge(st, 'expressive_tags'));
+      if (sections.envOf(st, 'expressive_tags')) cb.disabled = true;
+      rows.push(tagRow);
+    }
+    rows.push(deviceToggle('drive-show-timings', t('vtools.show_timings'), t('vtools.show_timings_hint'), s.showTimings,
+      (v) => set({ showTimings: v })));
+  }
+  return K().more({ kind: 'sub', id: 'drive-group-replies', anchor: 'replies', title: t('drive.group_replies'),
+    hint: t('drive.group_replies_hint') }, K().card(...rows));
+}
+
+/** This device: the screen, captions, hanging up when quiet. */
+function deviceSection(s, set) {
+  return K().more({ kind: 'sub', id: 'drive-group-device', anchor: 'device', title: t('drive.group_this_device'),
+    hint: t('drive.group_device_hint') }, K().card(
+    deviceToggle('drive-screen-on', t('drive.screen_on'), t('drive.screen_on_hint'), s.screenOn, (v) => set({ screenOn: v })),
+    deviceToggle('drive-captions', t('drive.captions'), t('drive.captions_hint'), s.captions, (v) => set({ captions: v })),
+    deviceSelect('drive-hangup-quiet', t('drive.hangup_quiet'), t('drive.hangup_quiet_hint'), hangupOptions(), s.hangupQuietMin,
+      (v) => set({ hangupQuietMin: Number(v) })),
+  ));
+}
+
+/** Status: read-only lines an owner reads rather than changes. */
+function statusSection(st) {
+  const rows = [srow('drive-engine', t('vtools.lab_engine'), engineLine(st), [])];
+  const lines = sessionLines(st);
+  if (lines.length) rows.push(srow('drive-sessions', t('drive.status_sessions'), sentences(lines), []));
+  return K().more({ kind: 'sub', id: 'drive-group-status', anchor: 'status', title: t('drive.group_status_ro'),
+    hint: t('drive.group_status_hint') }, K().card(...rows));
+}
+
+/** The row/select helpers the section builders (voice-sections.js) are handed: one look, no import cycle. */
+function helpers(notify) {
   return {
-    el, t, row, group, switchInput, selectInput, segmented, fillSelect, previewButton, addHint,
-    voiceOptions, rpOptions, narratorOptions, voiceJson, patchVoiceSettings, saveErrorText, rigRow, rigStatusLine,
+    k: K(), el, t, srow, badge, greyOut, setGrey, uiSelect, uiToggle, sayRow, flash, fillSelect, previewButton,
+    voiceOptions, rpOptions, narratorOptions, voiceJson, patchVoiceSettings, saveErrorText, rigRow, rigStatusLine, notify,
   };
 }
 
@@ -1312,71 +1439,58 @@ export function focusCharacter(root, botId) {
 }
 
 /** Connection: when the link is slow, and the phone voice (§5.4, §7.1). */
-function connectionGroup(s, set, ctx) {
-  const body = el('div', { class: 'dev-group-body' });
-  const box = el('section', { class: 'dev-group drive-group', id: 'drive-group-connection' }, [
-    el('h3', { class: 'dev-group-title', text: t('drive.group_connection') }), body,
-  ]);
+function connectionSection(s, set, ctx) {
+  const card = K().card();
   const android = ctx.android != null ? !!ctx.android : isAndroid();
   let voices = Array.isArray(ctx.voices) ? ctx.voices : [];
   let cur = s;
   const paint = () => {
-    const slow = segmented(t('drive.slow_link'), slowLinkOptions(), cur.slowLink, (v) => {
+    const sel = uiSelect('drive-slow-select', t('drive.slow_link'), slowLinkOptions(), cur.slowLink, (v) => {
       cur = set({ slowLink: v });
       paint();
-      const seg = body.querySelector('#drive-slow .drive-seg-btn[aria-checked="true"]');
-      if (seg) seg.focus();
+      const again = card.querySelector('#drive-slow-select');
+      if (again) again.focus();
+      flash(card.querySelector('#drive-slow'));
     });
-    const slowRow = row(t('drive.slow_link'), t('drive.slow_link_hint'), [slow], { block: true, id: 'drive-slow' });
-    if (cur.slowLink === 'always_phone') addHint(slowRow, t('drive.slow_always_hint'));
-    body.replaceChildren(...[slowRow, phoneVoiceRow(cur, set, voices, android)].filter(Boolean));
+    const slowRow = srow('drive-slow', t('drive.slow_link'), t('drive.slow_link_hint'), [sel]);
+    if (cur.slowLink === 'always_phone') sections.rowNote(slowRow, el('p', { class: 'ui-setting__desc drive-note', text: t('drive.slow_always_hint') }));
+    card.replaceChildren(...[slowRow, phoneVoiceRow(cur, set, voices, android)].filter(Boolean));
   };
   paint();
   if (!Array.isArray(ctx.voices)) {
     phoneVoices().then((v) => { if (v.length) { voices = v; paint(); } });
   }
-  return box;
+  return K().more({ kind: 'sub', id: 'drive-group-connection', anchor: 'connection', title: t('drive.group_connection'),
+    hint: t('drive.group_connection_hint') }, card);
 }
 
 function phoneVoiceRow(s, set, voices, android) {
   const lang = language();
   const mode = phoneVoiceRowMode(s.slowLink, { android, voices, lang });
   if (mode === 'hidden') return null;
-  if (mode === 'none') return row(t('drive.phone_voice'), t('drive.phone_voice_none'), [], { id: 'drive-phone-voice' });
+  if (mode === 'none') return srow('drive-phone-voice', t('drive.phone_voice'), t('drive.phone_voice_none'), []);
   const sample = el('button', {
     type: 'button', class: 'icon-btn drive-preview', title: t('drive.preview'), 'aria-label': t('drive.preview'),
   }, [railIcon(PLAY_ICON)]);
   if (mode === 'android') {
     sample.addEventListener('click', () => speakSample(pickVoice(voices, lang, s.phoneVoice, { android: true })));
-    return row(t('drive.phone_voice'), t('drive.phone_voice_android_hint'), [sample], { id: 'drive-phone-voice' });
+    return srow('drive-phone-voice', t('drive.phone_voice'), t('drive.phone_voice_android_hint'), [sample]);
   }
   const choices = phoneVoiceChoices(voices, lang, { android: false });
   const chosen = pickVoice(voices, lang, s.phoneVoice, { android: false });
   // "Alex — English (United States)": the region label has its own parentheses.
   const opts = choices.map((v) => ({ value: v.voiceURI, label: `${v.name} — ${langLabel(v.lang)}` }));
-  const sel = selectInput(t('drive.phone_voice'), opts, chosen ? chosen.voiceURI : '', (v) => set({ phoneVoice: v }));
+  const sel = uiSelect('drive-phone-voice-select', t('drive.phone_voice'), opts, chosen ? chosen.voiceURI : '', (v) => set({ phoneVoice: v }));
   sample.addEventListener('click', () => speakSample(choices.find((v) => v.voiceURI === sel.value) || chosen));
-  return row(t('drive.phone_voice'), t('drive.phone_voice_hint'), [sel, sample], { id: 'drive-phone-voice' });
+  return srow('drive-phone-voice', t('drive.phone_voice'), t('drive.phone_voice_hint'), [sel, sample]);
 }
 
-// --------------------------------------------------- Bots tab popover ---
+// --------------------------------------------------- a character's voice ---
 
 /**
- * The Voice pill on a Bots-tab card, opening a small popover (SPEC §7.4):
- * Voice, Role-play text (Server default + 4), "Reactions while I talk" (the
- * per-bot backchannel opt-in) and "Asks a follow-up" (the per-bot default).
- *
- * Voice and role-play text are DisPatch bot fields: they go through
- * `onChange(patch)` and wait for the Bots tab's Save, like the card's other
- * pills. The two switches are the add-on's own per-bot settings
- * (voice.yaml `bots.<id>`, never new DisPatch fields) and save at once; the
- * popover's footnote says which is which.
- */
-/**
- * The Voice pill on a Bots-tab card (1.6.0): it shows the character's voice and is a LINK to
- * Settings → Voice → Voices per character, where the voice, role-play speech, locked-device voice
- * and the two flags are edited and saved at once. (Through 1.5.0 it opened a popover whose voice
- * choices waited for the Bots tab's Save.) `openCharacter(botId)` opens that page.
+ * The Voice pill on a Bots-tab card of a DisPatch without the character Details slot (1.6.0): it
+ * shows the character's voice and is a LINK to Settings → Voice → Voices per character.
+ * `openCharacter(botId)` opens that page.
  */
 export function botVoicePill(bot, status, onChange, { openCharacter = null } = {}) {
   const st = status || {};
@@ -1395,4 +1509,45 @@ export function botVoicePill(bot, status, onChange, { openCharacter = null } = {
   });
   wrap.append(pill);
   return wrap;
+}
+
+/**
+ * The "Voice" row of a character's Details (a DisPatch that calls `bots.rowExtra(fn)` with
+ * `{surface: 'character-details'}`): ONE standard row, the voice select with ▶ as its control,
+ * role-play speech and the two per-bot flags under "More". Voice and role-play speech are the
+ * character's own fields: they go through the host's `onChange(patch)` (the host saves the
+ * character). The flags are the add-on's (voice.yaml `bots.<id>`) and save through its own
+ * settings route, which is the voice Admin's (`canFlags`); anyone else sees them locked.
+ *
+ * opts: { voiceOn, canFlags, saved(), notify(msg) }
+ */
+export function characterDetailsRow(bot, status, onChange, { voiceOn = true, canFlags = true, saved = null, notify = null } = {}) {
+  const st = status || {};
+  const id = `drive-detail-${bot.id}`;
+  let voice = typeof bot.voice === 'string' ? bot.voice : '';
+  let rp = typeof bot.voice_rp === 'string' ? bot.voice_rp : '';
+  const H = helpers(notify || (() => {}));
+  const send = async (patch, sel, prev, r) => {
+    try {
+      await onChange(patch);
+      sayRow(r, ''); flash(r);
+      return true;
+    } catch (e) { sel.value = prev; sayRow(r, saveErrorText(e)); return false; }
+  };
+  const voiceSel = uiSelect(`${id}-voice`, t('drive.voice'), voiceOptions(st, { withDefault: true, current: voice }), voice, async (v) => {
+    if (await send({ voice: v }, voiceSel, voice, r)) voice = v;
+  });
+  const play = previewButton(() => voiceSel.value || st.default_voice || '', notify);
+  const rpSel = uiSelect(`${id}-rp`, t('drive.rp_speech'), rpOptions({ withServerDefault: true }), rp, async (v) => {
+    if (await send({ voice_rp: v }, rpSel, rp, rpRow)) rp = v;
+  });
+  const rpRow = srow(`${id}-rp-row`, t('drive.rp_speech'), t('drive.rp_speech_hint'), [rpSel]);
+  const flags = sections.botFlagRows(H, st, bot, { saved }, id);
+  if (!canFlags) for (const f of flags) setGrey(f, t('drive.badge_admin_only'));
+  const more = K().more({ kind: 'more', id: `${id}-more`, title: t('drive.detail_more') }, K().card(rpRow, ...flags));
+  const r = srow(id, t('drive.voice'), t('drive.detail_hint'), [voiceSel, play]);
+  r.classList.add('drive-detail-row');
+  r.append(more);
+  if (!voiceOn) setGrey(r, t('drive.badge_voice_off'));
+  return r;
 }

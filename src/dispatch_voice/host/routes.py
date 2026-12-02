@@ -641,6 +641,38 @@ def build_router() -> APIRouter:
                                         "remove it by hand if no other install uses it.")
         return out
 
+    @r.put("/keys/{kind}")
+    async def put_speech_key(kind: str, body: dict = Body(...)):
+        """Save the API key of the OpenAI-compatible speech server for ``kind`` (stt | tts), like
+        the rig token: write-only, never returned or logged. 409 when the environment decides it."""
+        from . import providers as _p
+        if kind not in _p.SPEECH_KEYS:
+            raise HTTPException(404, "Unknown key")
+        if set(body) != {"key"} or not isinstance(body.get("key"), str):
+            raise HTTPException(422, "Send {\"key\": \"...\"}")
+        env = _p.SPEECH_KEYS[kind][1]
+        try:
+            await asyncio.to_thread(_p.write_speech_key, kind, body["key"])
+        except PermissionError:
+            raise HTTPException(409, f"{env} is set in the server's environment, which wins. "
+                                     "Remove it there to manage the key here.") from None
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from None
+        except OSError:
+            log.error("voice: could not save the %s server key (is the folder writable?)", kind)
+            raise HTTPException(500, "Could not save the key (is the folder writable?)") from None
+        return (await asyncio.to_thread(_p.speech_key_status))[kind]
+
+    @r.delete("/keys/{kind}")
+    async def delete_speech_key(kind: str):
+        from . import providers as _p
+        if kind not in _p.SPEECH_KEYS:
+            raise HTTPException(404, "Unknown key")
+        if _p.speech_key(kind)[1] == "env":
+            raise HTTPException(409, f"{_p.SPEECH_KEYS[kind][1]} is set in the server's environment; remove it there.")
+        await asyncio.to_thread(_p.clear_speech_key, kind)
+        return (await asyncio.to_thread(_p.speech_key_status))[kind]
+
     @r.get("/providers")
     async def get_providers():
         """The speech providers (STT, TTS, turn-taking): health, capabilities, the settings each
@@ -921,6 +953,8 @@ async def status_payload(settings: VoiceSettings, request=None) -> dict:
     st["settings_env"] = {k: v["env"] for k, v in settings.sources.items()
                           if v.get("source") == "env" and v.get("env") and not k.startswith(("device.", "bots."))}
     st["tts_engines"] = _engine_names()
+    # Whether each speech-server key is set and where from (never the value).
+    st["keys"] = await asyncio.to_thread(_p.speech_key_status)
     # The non-secret values the Settings pane edits in place (never a key or a token).
     st["config"] = {"rig_url": settings.rig.url, "stt_url": settings.stt_url, "stt_model": settings.stt_model,
                     "hq_url": settings.hq_url, "hq_model": settings.hq_model,
@@ -931,8 +965,8 @@ async def status_payload(settings: VoiceSettings, request=None) -> dict:
 
 
 #: Status keys only the Admin's settings pane reads (addresses, the provider catalog, install
-#: commands, which settings the environment decides).
-_ADMIN_ONLY_STATUS = ("config", "settings_env", "providers", "models", "system")
+#: commands, which settings the environment decides, whether a server key is set).
+_ADMIN_ONLY_STATUS = ("config", "settings_env", "providers", "models", "system", "keys")
 
 
 def _redact_for_voice_user(st: dict) -> None:

@@ -60,6 +60,14 @@ export async function mount(shell, opts = {}) {
 /** The wiring, separate from mount() so tests can drive it with a fake shell. */
 /** Where the keyboard focus is inside `root`: the nearest id plus the index of the
  *  focused control under it (rebuilt pages keep their ids). */
+/** Is the host's version string ("4.3.0") at least major.minor? false when unknown. */
+export function versionAtLeast(v, major, minor = 0) {
+  const m = /^(\d+)\.(\d+)/.exec(String(v || ''));
+  if (!m) return false;
+  const a = Number(m[1]);
+  return a > major || (a === major && Number(m[2]) >= minor);
+}
+
 function focusPath(root) {
   const a = root && root.ownerDocument && root.ownerDocument.activeElement;
   if (!a || a === root || !root.contains(a)) return null;
@@ -97,6 +105,13 @@ export function createVoiceApp(shell, { shellMod, drive: D, settings: DS, tools:
   let stopped = false;
   let statusSeq = 0;
   let pendingCharacter = null;  // a Bots-tab pill asked for this character's voice rows
+  let sawCharacterSlot = false; // the host called rowExtra with {surface: 'character-details'}
+
+  // A DisPatch with the Settings standard (`shell.ui`, 4.3) shows a character's voice in the
+  // character's own Details; an older one gets the Bots-tab pill and Voices per character here.
+  const characterSlot = () => sawCharacterSlot || DS.hostHasUi(shell);
+  // PATCH /api/characters/{id} (DisPatch 4.2): one character's voice without rewriting the order.
+  const characterRoute = () => characterSlot() || versionAtLeast(shell.version, 4, 2);
 
   // ---- the microphone button in the chat header ---------------------------
   const button = el('button', {
@@ -134,8 +149,9 @@ export function createVoiceApp(shell, { shellMod, drive: D, settings: DS, tools:
     openDriveSettings: lockedMount ? null : () => openSettings(),
     canSetBotVoice: () => characterEditor(),
     setBotVoice: lockedMount ? null : async (botId, v) => {
-      const bots = await DS.setBotVoice(botId, v);
+      const bots = await DS.setBotVoice(botId, v, { characterRoute: characterRoute() });
       if (bots.length) roster = bots;
+      else patchBot(botId, { voice: v || '' });
       return bots;
     },
     history: shell.history,
@@ -154,6 +170,16 @@ export function createVoiceApp(shell, { shellMod, drive: D, settings: DS, tools:
 
   function openSettings() {
     if (shell.settings && shell.settings.open) shell.settings.open('voice');
+  }
+
+  function openCharacters() {
+    if (shell.settings && shell.settings.open) shell.settings.open('characters');
+  }
+
+  /** Our copy of one character after the host saved it (the per-character route answers no roster). */
+  function patchBot(botId, fields) {
+    const b = roster.find((x) => x && x.id === botId);
+    if (b) Object.assign(b, fields);
   }
 
   // The Bots tab's Voice pill is a link to Settings → Voice → Voices per character.
@@ -193,6 +219,10 @@ export function createVoiceApp(shell, { shellMod, drive: D, settings: DS, tools:
       admin: voiceAdmin(),
       bots: () => roster,
       setRoster: (bots) => { if (Array.isArray(bots) && bots.length) roster = bots; },
+      patchBot,
+      characterSlot: characterSlot(),
+      characterRoute: characterRoute(),
+      openCharacters: () => openCharacters(),
       setEnabled,
       cloning: cloningReady(),
       myVoices: myVoicesReady() ? mountMyVoices : null,
@@ -278,6 +308,7 @@ export function createVoiceApp(shell, { shellMod, drive: D, settings: DS, tools:
     voiceOn = !!(st && st.enabled) && (lockedMount || !(shell.isLocked && shell.isLocked()));
     renderPane();
     paintPills();
+    paintDetails();
     if (was && !voiceOn) drive.close({ quiet: true });
     drive.refresh();
     // Voice can run here: warm the worklet modules in the background (once).
@@ -315,9 +346,42 @@ export function createVoiceApp(shell, { shellMod, drive: D, settings: DS, tools:
       paintPill(h);
     }
   }
+  // ---- a character's Details: one "Voice" row (DisPatch 4.3, `ctx.surface`) --
+  const detailRows = new Set();  // { node, bot, onChange }
+  function detailRow(h) {
+    return DS.characterDetailsRow(h.bot, status, h.onChange, {
+      voiceOn, canFlags: voiceAdmin(), notify: (m) => toast(m, true),
+      saved: () => { refreshStatus(); },
+    });
+  }
+  function paintDetails() {
+    for (const h of detailRows) {
+      if (!h.node.isConnected) { detailRows.delete(h); continue; }
+      if (h.node.contains(document.activeElement)) continue;   // never pull a control from under the user
+      const next = detailRow(h);
+      h.node.replaceWith(next);
+      h.node = next;
+    }
+  }
   if (!lockedMount && shell.bots && shell.bots.rowExtra) {
-    const dispose = shell.bots.rowExtra((bot, onChange) => {
+    const dispose = shell.bots.rowExtra((bot, onChange, ctx) => {
       if (!bot) return null;
+      if (ctx && ctx.surface === 'character-details') {
+        for (const h of detailRows) if (!h.node.isConnected) detailRows.delete(h);
+        const h = { bot, onChange: async (patch) => {
+          await onChange(patch);
+          patchBot(bot.id, patch);
+          Object.assign(h.bot, patch);
+        }, node: null };
+        h.node = detailRow(h);
+        detailRows.add(h);
+        if (!sawCharacterSlot) {
+          // First sight of the slot: Voices per character becomes a link to Characters.
+          sawCharacterSlot = true;
+          setTimeout(() => renderPane(), 0);
+        }
+        return h.node;
+      }
       // Rows from an earlier render are gone: forget them.
       for (const h of pillHosts) if (!h.host.isConnected) pillHosts.delete(h);
       const h = { host: el('span', { class: 'bm-voice-host' }), bot, onChange, edits: {} };

@@ -116,13 +116,19 @@ test('speech to text: the engine select and the server fields follow the provide
         providers: { ...PROVIDERS, selected: { ...PROVIDERS.selected, stt: 'openai' } },
         config: { rig_url: '', stt_url: 'http://127.0.0.1:8000', stt_model: 'whisper-1', hq_url: '', hq_model: '', extensions: [] },
       }));
-      assert.equal(remote.querySelector('#drive-stt-engine'), null, 'no local engine for a remote server');
+      // A speech server recognises by itself: the local engine row stays, locked, with the reason.
+      const engRow = remote.querySelector('#drive-stt-engine-row');
+      assert.equal(remote.querySelector('#drive-stt-engine').disabled, true, 'no local engine for a remote server');
+      assert.match(engRow.querySelector('.ui-setting__label .ui-badge').textContent, /Not used with a speech server/);
       const url = remote.querySelector('#drive-stt-url-input');
       assert.equal(url.value, 'http://127.0.0.1:8000');
       url.value = 'http://127.0.0.1:9000';
-      remote.querySelector('#drive-stt-url-save').click();
+      const form = remote.querySelector('#drive-stt-server');
+      assert.equal(form.querySelectorAll('.btn-primary').length, 1, 'one Save for the whole form');
+      remote.querySelector('#drive-stt-server-save').click();
       await settle();
       assert.deepEqual(fetch.calls[1].body, { stt_url: 'http://127.0.0.1:9000' });
+      assert.match(remote.querySelector('#drive-stt-server-result').textContent, /Saved/);
     } finally { bindShell(prev); }
   }, { fetch });
 });
@@ -155,19 +161,21 @@ test('the rig: address saves through the schema, the token is write-only, a refu
     const prev = bindShell(shell);
     const toasts = [];
     try {
-      const st = STATUS({ rig: { configured: true, enabled: false, url_set: true, token: null },
+      const st = STATUS({ rig: { configured: true, enabled: true, url_set: true, token: null },
+        providers: { ...PROVIDERS, selected: { stt: 'rig', tts: 'rig', vad: 'cpu' } },
         health: [{ id: 'rig', state: 'unconfigured', reason: 'The rig token is not set.', fix: 'Paste the token.', code: 'rig_token_missing' }] });
       const host = mount(st, { toast: (m, e) => toasts.push([m, e]) });
-      assert.equal(host.querySelector('#drive-rig-details').open, true, 'an address was set: the rig block is open');
+      assert.ok(host.querySelector('#drive-group-stt #drive-rig-block'), 'the rig set-up sits in Speech to text');
       assert.match(host.querySelector('#drive-rig-url').textContent, /The rig token is not set\./);
       assert.match(host.querySelector('#drive-rig-url').textContent, /Fix: Paste the token\./);
       const url = host.querySelector('#drive-rig-url-input');
       url.value = 'ws://169.254.169.254/x';  // scrub-ok: metadata fixture
-      host.querySelector('#drive-rig-url-save').click();
+      host.querySelector('#drive-rig-save').click();
       await settle();
-      assert.ok(toasts.some(([m, e]) => e && /metadata/.test(m)), 'the server\'s reason reaches the toast');
+      assert.match(host.querySelector('#drive-rig-result').textContent, /metadata/, 'the server\'s reason is shown by the form');
+      assert.equal(host.querySelector('#drive-rig-result').dataset.state, 'bad');
       url.value = 'wss://rig.example.test/v1/realtime';
-      host.querySelector('#drive-rig-url-save').click();
+      host.querySelector('#drive-rig-save').click();
       await settle();
       assert.deepEqual(fetch.calls.filter((c) => c.method === 'PATCH').pop().body, { rig: { url: 'wss://rig.example.test/v1/realtime' } });
       // the token
@@ -175,7 +183,7 @@ test('the rig: address saves through the schema, the token is write-only, a refu
       assert.equal(tok.type, 'password');
       assert.match(host.querySelector('#drive-rig-token-state').textContent, /No token yet/);
       tok.value = 'tok-abcdefghij-123';
-      host.querySelector('#drive-rig-token-save').click();
+      host.querySelector('#drive-rig-save').click();
       await settle();
       const put = fetch.calls.find((c) => c.method === 'PUT');
       assert.deepEqual(put.body, { token: 'tok-abcdefghij-123' });  // scrub-ok: test fixture
@@ -206,14 +214,14 @@ test('set by environment: the badge names the variable and the control is disabl
       const urlRow = host.querySelector('#drive-rig-url');
       assert.match(urlRow.querySelector('.drive-env-badge').textContent, /Set by environment \(DISPATCH_VOICE_RIG_URL\)/);
       assert.equal(urlRow.querySelector('input').disabled, true);
-      assert.equal(urlRow.querySelector('button').disabled, true);
       assert.equal(host.querySelector('#drive-stt-engine').disabled, true);
       assert.match(host.querySelector('#drive-rig-token-state').textContent, /environment provides the token/);
       assert.equal(host.querySelector('#drive-rig-token-input').disabled, true);
       assert.equal(host.querySelector('#drive-stt-provider').disabled, false, 'a setting the environment does not decide stays editable');
       const tts = mount(STATUS({ settings_env: { tts_engine: 'DISPATCH_VOICE_TTS' } }));
       assert.equal(tts.querySelector('#drive-tts-engine').disabled, true);
-      assert.match(tts.querySelector('#drive-tts-engine-row .drive-env-badge').textContent, /DISPATCH_VOICE_TTS/);
+      // Scoped twice: the first page is still in the document with the same ids.
+      assert.match(tts.querySelector('#drive-tts-engine-row').querySelector('.drive-env-badge').textContent, /DISPATCH_VOICE_TTS/);
       assert.equal(fetch.calls.length, 0, 'nothing is saved by rendering a locked page');
     } finally { bindShell(prev); }
   }, { fetch });
@@ -248,7 +256,8 @@ test('text to speech: engine, the remote server fields, and provider plugins tha
         providers: { ...PROVIDERS, selected: { ...PROVIDERS.selected, tts: 'openai' } },
         config: { rig_url: '', stt_url: '', stt_model: '', hq_url: 'http://127.0.0.1:8001', hq_model: 'tts-1', extensions: [] },
       }));
-      assert.equal(remote.querySelector('#drive-tts-engine'), null);
+      // This computer's engine speaks whenever the server fails (FallbackTTS): it stays editable.
+      assert.equal(remote.querySelector('#drive-tts-engine').disabled, false);
       assert.equal(remote.querySelector('#drive-tts-url-input').value, 'http://127.0.0.1:8001');
       change(remote.querySelector('#drive-tts-provider'), 'cpu');
       await settle();
@@ -296,15 +305,15 @@ test('input and devices: one input-mode choice writes the two device switches', 
     try {
       localStorage.setItem('dispatch-drive', JSON.stringify({ v: 3 }));
       const host = mount(STATUS());
-      const seg = (v) => host.querySelector(`#drive-input-mode .drive-seg-btn[data-value="${v}"]`);
-      assert.equal(seg('hands_free').getAttribute('aria-checked'), 'true');
-      seg('push_to_talk').click();
+      const sel = host.querySelector('#drive-input-mode select.ui-select');
+      assert.equal(sel.value, 'hands_free');
+      change(sel, 'push_to_talk');
       let s = JSON.parse(localStorage.getItem('dispatch-drive'));
       assert.equal(s.autoListen, false); assert.equal(s.typedInput, false);
-      seg('type').click();
+      change(sel, 'type');
       s = JSON.parse(localStorage.getItem('dispatch-drive'));
       assert.equal(s.typedInput, true);
-      seg('hands_free').click();
+      change(sel, 'hands_free');
       s = JSON.parse(localStorage.getItem('dispatch-drive'));
       assert.deepEqual([s.autoListen, s.typedInput], [true, false]);
     } finally { bindShell(prev); }
@@ -426,5 +435,122 @@ test('while voice is off or not ready the page still offers the model download',
       assert.ok(host.querySelector('#drive-group-stt') && host.querySelector('#drive-group-tts'), 'a remote provider can be chosen before any download');
       assert.equal(host.querySelector('#drive-group-input'), null, 'the device sections wait until voice runs');
     } finally { if (host && host.paneDispose) host.paneDispose(); bindShell(prev); }
+  });
+});
+
+// ------------------------------------------- greyed rows keep their place --
+
+/** The reason badge on a greyed row, or null. */
+const reason = (row) => { const b = row && row.querySelector('.ui-setting__label .drive-reason'); return b ? b.textContent : null; };
+
+test('greyed with the reason: each state the code confirms, from one status', dom, async () => {
+  await withDom(async () => {
+    const { shell } = fakeShell();
+    const prev = bindShell(shell);
+    try {
+      localStorage.setItem('dispatch-drive', JSON.stringify({ v: 3, bargeIn: false }));
+      // No built-in voice, the rig not chosen, no mediaDevices and no setSinkId (jsdom), barge-in off.
+      const host = mount(STATUS({ builtin_voices: [], rig: { configured: true, enabled: false, url_set: true, token: 'file' } }));
+      const grey = (id) => { const r = host.querySelector(`#${id}`); return { r, why: reason(r), ctl: r.querySelector('.ui-setting__control :is(input, select, button)') }; };
+      const cases = {
+        'drive-speed': /Only for built-in voices/,
+        'drive-mic': /Needs the https link/,
+        'drive-mic-test-row': /Needs the https link/,
+        'drive-speaker': /picks the speaker itself/,
+        'drive-interrupt-sensitivity': /Needs Interrupt by talking on/,
+        'drive-rig-url': /Choose the rig as provider first/,
+        'drive-rig-token': /Choose the rig as provider first/,
+        'drive-rig': /Choose the rig as provider first|Not set up/,
+      };
+      for (const [id, re] of Object.entries(cases)) {
+        const g = grey(id);
+        assert.ok(g.r && !g.r.hidden, `${id} stays visible`);
+        assert.match(g.why || '', re, id);
+        assert.equal(g.ctl.disabled, true, `${id}: its control is disabled`);
+      }
+      assert.equal(host.querySelector('#drive-rig-save').disabled, true);
+      // Rows the code does not confirm as inert stay live.
+      for (const id of ['drive-default-voice', 'drive-tts-engine-row', 'drive-patience', 'drive-input-mode']) {
+        assert.equal(reason(host.querySelector(`#${id}`)), null, `${id} is not greyed`);
+      }
+      // Turning barge-in on lifts the sensitivity's grey at once.
+      const bi = host.querySelector('#drive-barge-in-input');
+      bi.checked = true; bi.dispatchEvent(new Event('change'));
+      assert.equal(reason(host.querySelector('#drive-interrupt-sensitivity')), null);
+      assert.equal(host.querySelector('#drive-interrupt-select').disabled, false);
+    } finally { bindShell(prev); }
+  }, { fetch: fakeFetch(ok) });
+});
+
+test('greyed rows lift when the browser can: a microphone list and a speaker picker', dom, async () => {
+  class AC { close() { return Promise.resolve(); } }
+  AC.prototype.setSinkId = () => {};
+  await withDom(async () => {
+    const { shell } = fakeShell();
+    const prev = bindShell(shell);
+    try {
+      Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { enumerateDevices: async () => [] } });
+      const host = mount(STATUS({ providers: { ...PROVIDERS, selected: { stt: 'rig', tts: 'rig', vad: 'cpu' } },
+        rig: { configured: true, enabled: true, url_set: true, token: 'file' } }));
+      for (const id of ['drive-mic', 'drive-mic-test-row', 'drive-speaker', 'drive-speed', 'drive-rig-url', 'drive-rig-token', 'drive-rig']) {
+        assert.equal(reason(host.querySelector(`#${id}`)), null, id);
+      }
+      await settle(5);                     // the device lists fill in
+    } finally { bindShell(prev); delete navigator.mediaDevices; }
+  }, { fetch: fakeFetch(ok), AudioContext: AC });
+});
+
+test('models in place: an "Installed" pill instead of Download', dom, async () => {
+  await withDom(async () => {
+    const { shell } = fakeShell();
+    const prev = bindShell(shell);
+    try {
+      const host = mount(STATUS());
+      assert.equal(host.querySelector('#drive-models-installed').hidden, false);
+      assert.ok(host.querySelector('#drive-models-installed').classList.contains('ui-badge'));
+      assert.equal(host.querySelector('#drive-models-download').hidden, true);
+    } finally { bindShell(prev); }
+  });
+});
+
+// ------------------------------------------------- the builders it draws with --
+
+test('ui-kit: the shell\'s builders when complete, the local copies otherwise, with the standard classes', dom, async () => {
+  await withDom(async () => {
+    const { shell } = fakeShell();
+    const prev = bindShell(shell);
+    try {
+      const { kit, hasShellUi, fallbackKit, BUILDERS } = await import('../../src/dispatch_voice/static/ui-kit.js');
+      assert.equal(hasShellUi(shell), false);
+      assert.equal(kit(shell), fallbackKit);
+      const full = Object.fromEntries(BUILDERS.map((b) => [b, fallbackKit[b]]));
+      const ui = { ...full };
+      assert.equal(kit({ ui }), ui, 'a complete shell.ui is used as is');
+      const partial = { ...full }; delete partial.band;
+      assert.equal(kit({ ui: partial }), fallbackKit, 'a partial one is not');
+      const k = fallbackKit;
+      const cls = (n) => n.className;
+      assert.equal(cls(k.section({ title: 'T' })), 'dev-group');
+      assert.ok(k.section({ title: 'T' }).querySelector('h3.dev-group-title'));
+      assert.equal(cls(k.card()), 'ui-settings');
+      const r = k.row({ label: 'L', hint: 'H', control: k.toggle({ id: 'x', label: 'L' }) });
+      assert.equal(cls(r), 'ui-setting');
+      assert.equal(r.dataset.kind, 'toggle');
+      assert.equal(r.querySelector('input').getAttribute('role'), 'switch');
+      assert.equal(r.querySelector('input').getAttribute('aria-describedby'), 'x-desc');
+      assert.equal(cls(k.check({ label: 'L' })), 'ui-check');
+      assert.equal(cls(k.choices({ name: 'n', options: [{ value: 'a', label: 'A' }] })), 'set-choices');
+      assert.equal(cls(k.more({ kind: 'sub', title: 'T' })), 'settings-sub');
+      assert.equal(cls(k.more({ kind: 'more', title: 'T' })), 'set-more');
+      assert.equal(cls(k.pill('ok', 'x')), 'ui-badge ui-badge--success');
+      assert.equal(cls(k.pill(null, 'x')), 'ui-badge');
+      assert.equal(cls(k.button({ text: 'B', kind: 'primary' })), 'btn-primary');
+      assert.equal(cls(k.button({ text: 'B', kind: 'danger' })), 'btn-secondary danger');
+      assert.equal(cls(k.button({ text: 'B' })), 'btn-secondary');
+      assert.equal(cls(k.actions()), 'set-actions');
+      assert.equal(cls(k.band({ text: 'x' })), 'set-band');
+      const res = k.result(); res.say('ok', true);
+      assert.equal(res.dataset.state, 'ok');
+    } finally { bindShell(prev); }
   });
 });

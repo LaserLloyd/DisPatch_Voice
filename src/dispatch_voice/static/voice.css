@@ -363,7 +363,6 @@ body.drive-open { overflow: hidden; }
 }
 
 .dev-row > .drive-select { order: 3; flex: 0 1 auto; max-width: 48%; min-width: 150px; }
-@media (min-width: 769px) { .dev-row > .drive-select.drive-select-wide { max-width: 62%; } }
 .dev-row > .drive-preview { order: 3; flex: none; width: 40px; height: 40px; }
 .drive-preview .rail-icon { width: 16px; height: 16px; }
 .drive-preview[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-text); }
@@ -430,21 +429,9 @@ body.drive-open { overflow: hidden; }
 
 /* ------------------------------------------------------- Settings → Voice */
 .drive-settings[hidden] { display: none; }
-.drive-settings-hint { padding-inline: 20px; }
-/* The pane's lead line sits where the Device pane's does (app.css: 14px on a phone). */
-@media (max-width: 768px) { .drive-settings-hint { padding-inline: 14px; } }
 /* Settings opened from the voice chat screen sits OVER it (experience L8);
    toasts (1100, app.css) stay above both. */
 body.drive-open .modal-backdrop { z-index: 1050; }
-/* The collapsed Status group: a <details> whose summary is the group title. */
-.drive-fold > .drive-fold-title { cursor: pointer; list-style: none; user-select: none; }
-.drive-fold > .drive-fold-title::-webkit-details-marker { display: none; }
-.drive-fold > .drive-fold-title::before { content: "▸\00a0"; }
-.drive-fold[open] > .drive-fold-title::before { content: "▾\00a0"; }
-[dir="rtl"] .drive-fold:not([open]) > .drive-fold-title::before { content: "◂\00a0"; }
-.drive-fold > .drive-fold-title:hover { color: var(--text-primary); }
-.drive-fold > .drive-fold-title:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring); outline-offset: 2px; border-radius: var(--radius-xs, 4px); }
-.drive-fold[open] > .drive-fold-title { margin-bottom: 6px; }
 /* Voice off or not ready: the status row under the switch (what turning it
    on needs, and the commands). Also the voice tools' "not installed" card. */
 .drive-setup-fix { display: block; margin: 8px 0 0; }
@@ -492,14 +479,50 @@ body.drive-open .modal-backdrop { z-index: 1050; }
 .bm-voice-word { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bm-voice-pill:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring); outline-offset: 2px; }
 
-/* ------------------------------------------- Settings → Voice, 1.6.0 sections */
-/* "Set by environment (NAME)": the server's environment decides, so the control is disabled. */
-.drive-env-badge {
-  display: inline-block; margin-block-start: 4px; padding: 1px 8px; border-radius: 999px;
-  font-size: 11px; line-height: 1.6; background: var(--accent-subtle); color: var(--accent-text);
-  border: 1px solid color-mix(in oklab, var(--accent-text) 35%, transparent); overflow-wrap: anywhere;
+/* ------------------------------------------- Settings → Voice, 1.7.0 (UI-STANDARD) */
+/* The pane draws with DisPatch's Settings builders; DisPatch styles them. The pane root is
+   #ext-pane-voice, not .settings-pane, so the rules DisPatch writes for a pane's DIRECT
+   children (the intro's margins, the 12px gutter from 899px down) are restated here. */
+#ext-pane-voice > p.set-intro {
+  margin: var(--space-4, 16px) var(--space-4, 16px) 0; padding: 0;
+  color: var(--text-secondary); font-size: var(--fs-sm, 13.5px); line-height: var(--lh-base, 1.5);
 }
-.drive-env-locked input:disabled, .drive-env-locked select:disabled, .drive-env-locked button:disabled { cursor: not-allowed; opacity: .65; }
+@media (max-width: 899px) {
+  #ext-pane-voice > :is(p.set-intro, .set-band, .dev-group, details.settings-sub) { margin-inline: var(--space-3, 12px); }
+}
+/* A greyed row: the reason is the badge on its label; the control says it is off. */
+.drive-greyed :is(input, select, button):disabled, .drive-env-locked :is(input, select, button):disabled { cursor: not-allowed; }
+.drive-greyed :is(input[type="range"], meter):disabled, .drive-greyed .drive-range:disabled { opacity: .5; }
+/* A select with its play button stays on one line at every width. */
+#ext-pane-voice .ui-setting__control:has(> .drive-preview) { flex-wrap: nowrap; }
+#ext-pane-voice .ui-setting__control:has(> .drive-preview) > select { flex: 1 1 auto; width: auto; min-width: 0; }
+#ext-pane-voice .ui-setting__control > .drive-preview { flex: none; }
+/* A form card's action line (one Save, the danger action last) and its result. */
+.drive-form-actions { flex-wrap: wrap; gap: var(--space-2, 8px) var(--space-3, 12px); }
+.drive-form-actions > .set-actions { flex: 1 1 auto; }
+.drive-form-actions button:disabled { opacity: .5; cursor: not-allowed; }
+.drive-form > .ui-settings + .ui-settings { margin-top: var(--space-2, 8px); }
+/* The Voice row in a character's Details: the "More" drop-down takes the row's full width. */
+.drive-detail-row { flex-wrap: wrap; }
+.drive-detail-row > details.set-more { flex: 1 1 100%; }
+.drive-char-list > details.set-more + details.set-more { margin-top: var(--space-2, 8px); }
+
+/* Fallbacks for a DisPatch without the Settings standard (4.2 and older): the same classes,
+   at zero specificity (:where), so DisPatch's own rules win wherever it has them. */
+:where(details.set-more) > summary { cursor: pointer; padding-block: 8px; color: var(--text-secondary); font-size: 13.5px; font-weight: 600; }
+:where(details.set-more)[open] > summary { margin-bottom: 6px; }
+:where(#ext-pane-voice .set-band) {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 16px 16px 0; padding: 12px 16px;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--bg-secondary); font-size: 13.5px;
+}
+:where(#ext-pane-voice .set-band-text) { flex: 1 1 14rem; min-width: 0; }
+:where(#ext-pane-voice .set-card-title) { margin: 14px 0 6px; font-size: 13.5px; font-weight: 600; }
+:where(#ext-pane-voice .set-actions) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+:where(#ext-pane-voice .set-actions) > .danger { margin-inline-start: auto; }
+:where(#ext-pane-voice .set-result) { font-size: 12.5px; color: var(--text-secondary); }
+:where(#ext-pane-voice .set-result[data-state="ok"]) { color: var(--success-text); }
+:where(#ext-pane-voice .set-result[data-state="bad"]) { color: var(--danger-text); }
+:where(#ext-pane-voice .set-choices, #ext-pane-voice .set-checks, .voices-consent .set-choices) { display: flex; flex-direction: column; gap: 6px; }
 /* Free-text fields (addresses, model names, the write-only token) with their Save button. */
 .drive-text {
   flex: 1 1 14em; min-width: 0; max-width: 100%; min-height: 36px; padding: 0 10px; box-sizing: border-box;
@@ -508,13 +531,10 @@ body.drive-open .modal-backdrop { z-index: 1050; }
 }
 .drive-text:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring); outline-offset: 1px; border-color: var(--accent); }
 .dev-row-action > .drive-text { order: 3; }
-.drive-save { min-height: 36px; }
 .drive-health { margin: 6px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--text-secondary); }
 .drive-health-down, .drive-health-unconfigured { color: var(--danger-text, var(--text-primary)); }
 .drive-health-degraded { color: var(--warning-text, var(--text-primary)); }
 .drive-health strong { font-weight: 600; }
-.drive-rig-details { margin: 6px 0 0; }
-.drive-rig-details > summary { cursor: pointer; padding: 10px 12px; font-size: 13.5px; font-weight: 600; color: var(--accent-text); }
 .drive-rig-shared { margin: 6px 12px; }
 .drive-plugins { display: block; margin-block-start: 6px; }
 .drive-plugins .dev-row { border: 0; padding-inline: 0; }
@@ -523,11 +543,6 @@ body.drive-open .modal-backdrop { z-index: 1050; }
 .drive-progress, .drive-meter { display: block; width: 100%; max-width: 22em; height: 8px; margin-block-start: 6px; }
 .drive-progress[hidden] { display: none; }
 .drive-meter { flex: 0 0 8em; width: 8em; margin: 0; }
-/* Voices per character: one card per character, the same rows the old popover had. */
-.drive-char { border: 1px solid var(--border-strong); border-radius: var(--radius-md); margin-block: 6px; background: var(--bg-secondary); }
-.drive-char > summary { cursor: pointer; padding: 10px 12px; font-size: 14px; font-weight: 600; }
-.drive-char > summary:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring); outline-offset: 2px; }
-.drive-char-body { border: 0; border-top: 1px solid var(--border-strong); border-radius: 0; }
 
 /* ----------------------------------------------------- Voices sub-pane */
 .voices-pane { padding-bottom: 18px; }
@@ -574,8 +589,6 @@ body.drive-open .modal-backdrop { z-index: 1050; }
 .voices-name:focus { outline: none; border-color: var(--accent); }
 .voices-consent { border: 0; padding: 0; margin: 14px 0 0; min-width: 0; }
 .voices-consent > legend { padding: 0; margin-bottom: 4px; font-size: 14px; font-weight: 600; color: var(--text-primary); }
-.voices-consent-opt { display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; font-size: 13.5px; line-height: 1.4; color: var(--text-primary); cursor: pointer; }
-.voices-consent-opt > input { margin-top: 2px; accent-color: var(--accent); }
 .voices-status { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
 .voices-status.err { color: var(--danger-text); }
 .dev-group-body > .voices-status-row:has(> .voices-status:empty) { display: none; }
