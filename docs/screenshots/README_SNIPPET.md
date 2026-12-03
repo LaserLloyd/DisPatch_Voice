@@ -5,4 +5,4 @@
   </tr>
 </table>
 
-<sub>Captured in DisPatch Chat 4.3 with this add-on (1.7.0) and the stock characters; the voice status and the loopback server address are sample data.</sub>
+<sub>Captured in DisPatch Chat 4.4 with this add-on (1.7.0) and the stock characters; the voice status and the loopback server address are sample data.</sub>

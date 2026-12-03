@@ -44,7 +44,7 @@ discovers through an entry point; nothing in DisPatch names it.
    or a bare-metal install into DisPatch's venv:
 
    ```sh
-   uv pip install --python .venv/bin/python "dispatch-voice @ git+https://github.com/LaserLloyd/DisPatch_Voice@v1.6.2"
+   uv pip install --python .venv/bin/python "dispatch-voice @ git+https://github.com/LaserLloyd/DisPatch_Voice@v1.7.0"
    ```
 
    (use the newest release tag from the Releases page. A later `uv sync` removes a pip-installed
@@ -86,7 +86,7 @@ role-play text, narrator, the server form, provider plugins), Listening, Voices 
 Voices per character, Models, Replies (reply length, follow-up, reactions, tones and, for an
 Admin, thinking, expressive tags and show timings), Connection, This device and a read-only
 Status. Rows that do not apply stay visible, disabled, with the reason as a badge on the
-label. On a DisPatch 4.3 or later the add-on uses the core's Settings builders (`shell.ui`) and
+label. On a DisPatch 4.4 or later the add-on uses the core's Settings builders (`shell.ui`) and
 puts each character's voice in the character's Details (`bots.rowExtra` with
 `{surface: 'character-details'}`; role-play speech and the per-bot flags under *More*);
 *Voices per character* then links to Settings → Characters. On an older core the add-on's own

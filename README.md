@@ -8,7 +8,7 @@
   </tr>
 </table>
 
-<sub>Captured in DisPatch Chat 4.3 with this add-on (1.7.0) and the stock characters; the voice status and the loopback server address are sample data.</sub>
+<sub>Captured in DisPatch Chat 4.4 with this add-on (1.7.0) and the stock characters; the voice status and the loopback server address are sample data.</sub>
 
 **DisPatch Voice**: voice chat for [DisPatch Chat](https://github.com/LaserLloyd/DisPatch_Chat), as an add-on. You talk to a DisPatch bot hands-free; it listens, answers in its own voice and can be interrupted. Everything runs on the CPU of the machine DisPatch runs on; by default nothing is sent anywhere. What you switch on does send data: the **GPU rig** receives your microphone audio and the reply text, an **OpenAI-compatible server** (speech to text, or the HQ voice) receives the audio or the reply text, and the optional **MiniMax** engine receives the reply text. Each is off until you set it up, each address is checked against a network policy (below), and nothing else leaves the machine.
 
@@ -174,7 +174,7 @@ uv pip install --python .venv/bin/python ../../DisPatch_Voice
 `doctor --backend .` prints the handshake, the missing models and the system programs (run from `backend/`, `--backend .` points it at DisPatch's own environment). If DisPatch runs as a systemd
 service, restart it instead of starting it by hand (`systemctl --user restart dispatch`). A later `uv sync`
 removes a pip-installed add-on, so repeat the `uv pip install` line after one. To follow releases instead of a
-checkout, install `"dispatch-voice @ https://github.com/LaserLloyd/DisPatch_Voice/archive/refs/tags/v1.6.2.tar.gz"` (each release has its own exact tag; the add-on no longer asks you to follow a moving one).
+checkout, install `"dispatch-voice @ https://github.com/LaserLloyd/DisPatch_Voice/archive/refs/tags/v1.7.0.tar.gz"` (each release has its own exact tag; the add-on no longer asks you to follow a moving one).
 
 | Pros | Cons |
 | --- | --- |
@@ -198,7 +198,7 @@ uv run --with-editable ~/DisPatch_Voice-release python -c "import dispatch_voice
 
 Run the `import` line online after every release. `--offline` (added by the launcher), `--ws-max-size 262144`
 and `--ws-ping-timeout 60` are load-bearing; [docs/voice-chat/host.md](docs/voice-chat/host.md#running-dispatch-with-the-add-on)
-says why. Use a release tag such as `v1.6.2` in place of `origin/main`; later releases:
+says why. Use a release tag such as `v1.7.0` in place of `origin/main`; later releases:
 `git -C ~/DisPatch_Voice-release checkout --detach <tag>`.
 
 | Pros | Cons |
@@ -258,9 +258,9 @@ How the two get installed (every route installs both; no step to remember):
   with `Set-Content -Encoding utf8` (PowerShell 5.1 `>` writes UTF-16, which uv cannot read):
 
   ```sh
-  echo "forge-voice-core[speechforge] @ https://github.com/LaserLloyd/DisPatch_Voice/archive/refs/tags/v1.6.2.tar.gz#subdirectory=packages/forge-voice-core" > override.txt
+  echo "forge-voice-core[speechforge] @ https://github.com/LaserLloyd/DisPatch_Voice/archive/refs/tags/v1.7.0.tar.gz#subdirectory=packages/forge-voice-core" > override.txt
   uv pip install --python .venv/bin/python --no-sources --override override.txt \
-      "dispatch-voice @ https://github.com/LaserLloyd/DisPatch_Voice/archive/refs/tags/v1.6.2.tar.gz"
+      "dispatch-voice @ https://github.com/LaserLloyd/DisPatch_Voice/archive/refs/tags/v1.7.0.tar.gz"
   ```
 
 * **DisPatch's Dockerfile with `VOICE=1`** (stage "Optional: voice chat" in the DisPatch_Chat `Dockerfile`) does exactly
@@ -358,7 +358,7 @@ Voice chat understands and speaks English only for now. On DisPatch 4.0 and late
 | One Settings → Voice page (providers, model download, rig address and token), provider plugins | 1.6.0 | 2.2.0 |
 | Per-profile cloned voices (`owner`, My voices, purge with the profile) | 1.6.0 | 4.0 |
 | Settings → Voice worded for 4.0 (Characters, My bots; no locked-voice picker) | 1.6.0 | 4.0 |
-| Settings → Voice on the Settings standard; a character's voice in its Details; speech-server keys from the page | 1.7.0 | 2.2.0 (the character's own row: 4.3) |
+| Settings → Voice on the Settings standard; a character's voice in its Details; speech-server keys from the page | 1.7.0 | 2.2.0 (the character's own row: 4.4) |
 
 On an older DisPatch the newer buttons are simply not available or the socket is refused, as the [changelog](CHANGELOG.md) notes per release.
 

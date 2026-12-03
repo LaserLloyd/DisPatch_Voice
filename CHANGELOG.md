@@ -4,10 +4,12 @@ All notable changes to DisPatch Voice.
 
 ## [Unreleased]
 
+## [1.7.0] — 2026-12-03
+
 ### Changed
 - **Settings → Voice follows DisPatch's Settings standard.** One status band on top says whether voice chat is ready and what to do next. The everyday settings (switch, how you talk, default voice, speed, microphone, speaker, microphone test) sit in one *Voice chat* card; the rest are drop-downs with a one-line hint: Speech to text, Text to speech, Listening, Voices you recorded, Voices per character, Models, Replies, Connection, This device and a read-only Status (thinking, show timings and expressive tags moved to Replies). Switches are switches, choices are selects, each server form has one Save. A User keeps the same layout with this device's settings only.
 - **Greyed with the reason.** A row that does not apply right now stays visible, disabled, with the reason on its label: interrupt sensitivity while *Interrupt by talking* is off, the recognition engine with a speech server, speaking speed without built-in voices, the microphone and its test without an https link, the speaker where the browser cannot choose one (no `setSinkId`; the window width no longer decides it), the rig's address, token and switch until the rig is the chosen provider. The models row reads *Installed* once they are in place.
-- **A character's voice on the character.** On a DisPatch that offers it (4.3), the voice, role-play speech and the two per-bot flags are one *Voice* row in Settings → Characters → Details, and *Voices per character* links there. A voice change sends only that character (`PATCH /api/characters/{id}`, DisPatch 4.2 and later) instead of rewriting the whole bot order. An older DisPatch keeps the Bots-tab pill and the per-character drop-downs.
+- **A character's voice on the character.** On a DisPatch that offers it (4.4), the voice, role-play speech and the two per-bot flags are one *Voice* row in Settings → Characters → Details, and *Voices per character* links there. A voice change sends only that character (`PATCH /api/characters/{id}`, DisPatch 4.2 and later) instead of rewriting the whole bot order. An older DisPatch keeps the Bots-tab pill and the per-character drop-downs.
 - The page draws with DisPatch's Settings builders (`shell.ui`) when the host has them, and with the add-on's own copies (same markup) otherwise. Styles the standard now provides were removed from `voice.css`.
 
 ### Added
