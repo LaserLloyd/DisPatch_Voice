@@ -1,5 +1,5 @@
 """The settings schema (host/settings_schema.py): the one table every validator, the
-precedence rule, the schema endpoint and the README's environment table are generated from."""
+precedence rule, the schema endpoint and the settings document's environment table are generated from."""
 from __future__ import annotations
 
 import re
@@ -43,7 +43,7 @@ def test_secrets_never_carry_a_value_in_the_schema_or_in_resolve():
 
 
 def test_every_environment_variable_the_code_reads_is_in_the_schema():
-    """A new os.environ read without a schema entry is a drift: the README table, the UI badge and
+    """A new os.environ read without a schema entry is a drift: the settings table, the UI badge and
     the precedence rule would all miss it."""
     known = {n for s in S.SETTINGS for n in s.env}
     # not settings: process plumbing, other products' variables, test switches, deprecated seams
@@ -269,11 +269,11 @@ def test_runtime_defaults_match_the_table():
 
 
 # --------------------------------------------------------------------------- #
-# README table (generated; this fails when someone edits it by hand)
+# Settings table (generated; this fails when someone edits it by hand)
 # --------------------------------------------------------------------------- #
 
 def test_readme_environment_table_is_the_generated_one():
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "docs" / "voice-chat" / "settings.md").read_text(encoding="utf-8")
     m = re.search(r"<!-- env-table:start -->\n(.*?)<!-- env-table:end -->", readme, re.S)
-    assert m, "README.md needs the <!-- env-table:start/end --> markers"
-    assert m.group(1) == S.env_table(), "README environment table is stale: run `python -m dispatch_voice.host.settings_schema --write-readme`"
+    assert m, "docs/voice-chat/settings.md needs the <!-- env-table:start/end --> markers"
+    assert m.group(1) == S.env_table(), "The environment table in docs/voice-chat/settings.md is stale: run `python -m dispatch_voice.host.settings_schema --write-readme`"

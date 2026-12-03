@@ -15,8 +15,8 @@ rest is GENERATED from it:
   the file beats the default** (this inverts 1.5.0, where voice.yaml beat env);
 * :func:`schema_json` - ``GET /api/voice/settings/schema`` (the Settings pane
   renders from it);
-* :func:`env_table` - the README's environment table (a drift test keeps the
-  README honest).
+* :func:`env_table` - the settings page's environment table (docs/voice-chat/settings.md) (a drift test keeps the
+  that table honest).
 
 Ids are dotted paths in the shape of the file and the API: ``speed``,
 ``rt.power_hold``, ``rig.url``. A concept has ONE entry; the older spellings are
@@ -355,7 +355,7 @@ def _readme_block() -> str:
 
 def main(argv: list[str] | None = None) -> int:
     """``python -m dispatch_voice.host.settings_schema [--write-readme | --print]``: print the
-    environment table, or rewrite the README between its markers."""
+    environment table, or rewrite docs/voice-chat/settings.md between its markers."""
     import argparse
     import re
     from pathlib import Path
@@ -365,15 +365,15 @@ def main(argv: list[str] | None = None) -> int:
     if not a.write_readme:
         print(env_table(), end="")
         return 0
-    readme = Path(__file__).resolve().parents[3] / "README.md"
+    readme = Path(__file__).resolve().parents[3] / "docs" / "voice-chat" / "settings.md"
     text = readme.read_text(encoding="utf-8")
     new, n = re.subn(r"<!-- env-table:start -->\n.*?<!-- env-table:end -->", lambda m: _readme_block(), text,
                      flags=re.S)
     if not n:
-        print("README.md has no <!-- env-table:start --> / <!-- env-table:end --> markers")
+        print("docs/voice-chat/settings.md has no <!-- env-table:start --> / <!-- env-table:end --> markers")
         return 1
     readme.write_text(new, encoding="utf-8", newline="")
-    print("README.md environment table updated")
+    print("docs/voice-chat/settings.md environment table updated")
     return 0
 
 
