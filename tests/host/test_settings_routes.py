@@ -4,6 +4,7 @@ the provider catalog and the in-app model download."""
 from __future__ import annotations
 
 import logging
+import os
 import threading
 
 import pytest
@@ -653,6 +654,7 @@ def test_concurrent_saves_of_both_keys_keep_both(keys_file, monkeypatch):
     assert P.speech_key("stt", SRV_A)[0] == KEY and P.speech_key("tts", SRV_A)[0] == KEY
 
 
+@pytest.mark.skipif(os.name == "nt", reason="file permission bits are a POSIX concept; Windows has no group/other mode to repair")
 def test_a_keys_file_others_can_read_is_repaired_once_and_loses_nothing(voice_app, keys_file, caplog):
     """Review m5: never the other direction's key wiped, never a warning per status poll."""
     from dispatch_voice.host import providers as P
