@@ -78,11 +78,11 @@ Other ways in (native DisPatch with uv, Windows, macOS, a release checkout): [do
 
 As of December 2026.
 
-DisPatch Voice is an add-on, so it has few direct rivals. Open WebUI has a built-in voice call mode in which an administrator picks the speech-to-text and text-to-speech engines, local or hosted ([its documentation](https://docs.openwebui.com/features/chat-conversations/chat-features/voice-mode/)). DisPatch Voice does the same job for DisPatch Chat, with the speech engines either on your own machine, on your own GPU speech server, or on an OpenAI-compatible server.
+DisPatch Voice is an add-on, so it has few direct rivals. Open WebUI has a built-in voice call mode in which an administrator picks the speech-to-text and text-to-speech engines, local or hosted ([its documentation](https://docs.openwebui.com/features/chat-conversations/chat-features/voice-mode/)). DisPatch Voice does the same job for DisPatch Chat, with the speech engines either on your own machine, on your own GPU speech server, or on an OpenAI-compatible server. LibreChat has speech-to-text and text-to-speech settings, with browser, OpenAI, Azure OpenAI, ElevenLabs and LocalAI among its engines, and a conversation mode that chains transcription and playback for hands-free back-and-forth ([its documentation](https://www.librechat.ai/docs/configuration/stt_tts)).
 
 ChatGPT Voice lets you speak with ChatGPT and hear a spoken response on the web and in its phone and desktop apps ([its FAQ](https://help.openai.com/en/articles/8400625-voice-mode-faq)). It is the better pick when ChatGPT is the chat app you use.
 
-When something else fits better: Open WebUI's voice call is the better pick if you already use Open WebUI as your chat app: it comes with it, and it needs no add-on. Your phone's own dictation is enough when you only want to speak your messages and read the replies; it does not speak the bot's answers back to you. Choose DisPatch Voice when you use DisPatch Chat and want a full spoken conversation with its bots.
+When something else fits better: Open WebUI's voice call is the better pick if you already use Open WebUI as your chat app: it comes with it, and it needs no add-on. The same goes for LibreChat's conversation mode if LibreChat is your chat app. Your phone's own dictation is enough when you only want to speak your messages and read the replies; it does not speak the bot's answers back to you. Choose DisPatch Voice when you use DisPatch Chat and want a full spoken conversation with its bots.
 
 ## License and contact
 
