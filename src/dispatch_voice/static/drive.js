@@ -930,7 +930,6 @@ export function openDrive(thread, ctx) {
     if (settings.sounds) { try { playEarcon(ac, kind); } catch { /* closed context */ } }
   }
   let localWord = null;           // the word setListening() announced itself (L10)
-  let mutedEot = false;           // the last `eot` was the listener's own mute (`reason: "mute"`)
   let lastSaid = { text: '', at: 0 };
   function announce(text) {
     status.textContent = '';
@@ -1453,7 +1452,6 @@ export function openDrive(thread, ctx) {
       case 'eot':
         gotIt = false;
         replyStarted = false;
-        mutedEot = m.reason === 'mute';
         eotTone.eot();
         paint();
         break;
@@ -1503,14 +1501,11 @@ export function openDrive(thread, ctx) {
     const rowId = m.message_id === undefined ? undefined : (m.message_id || null);
     if (!settings.captions) { if (m.text && rowId !== null) openUndo(rowId); return; }
     if (!m.text) {
-      // A mute that cut nothing intelligible (room noise) is not an error to report.
-      if (mutedEot) { mutedEot = false; return; }
       you.textContent = t('drive.you_empty');
       you.classList.add('drive-empty');
       earcon('err');
       return;
     }
-    mutedEot = false;
     you.classList.remove('drive-empty');
     you.textContent = t('drive.you_said', { text: m.text });
     if (!m.merged) { them.replaceChildren(); sentences.clear(); nowKey = null; followPausedUntil = 0; }
@@ -1564,17 +1559,13 @@ export function openDrive(thread, ctx) {
   /**
    * Mute = the microphone only (experience M7): a reply that is playing
    * finishes; the screen says "Muted — still speaking". Sends ONLY `pause`.
-   * `cut`: the listener muted on purpose (the Mute button, Space, the tap). The
-   * sentence they were in the middle of ends there and is their turn
-   * (`pause {end_turn: true}`); without it (the page hidden, the Type button,
-   * Settings) a half-heard sentence is dropped, as before.
    */
-  function setListening(on, { cut = false } = {}) {
+  function setListening(on) {
     listening = on;
     if (node) node.port.postMessage({ enabled: on });
     audio.micPaused(!on);
     if (!on) {
-      send(cut ? { type: 'pause', end_turn: true } : { type: 'pause' });
+      send({ type: 'pause' });
       paint();
     } else {
       // Back to talking: a text box opened by the Type button goes away; with
@@ -1606,7 +1597,7 @@ export function openDrive(thread, ctx) {
     const act = tapAction(shown.state, { playing: replyOn(), resumable: resumable() });
     if (act === 'interrupt') { interrupt(); return; }
     if (act === 'continue') { stoppedAt = 0; send({ type: 'replay_last' }); paint(); return; }
-    if (act === 'pause') { setListening(false, { cut: true }); return; }
+    if (act === 'pause') { setListening(false); return; }
     if (act === 'resume') { setListening(true); return; }
     // cancel → the server barges in (gen + 1) and abandons the turn.
     if (act === 'cancel') {
@@ -1914,7 +1905,7 @@ export function openDrive(thread, ctx) {
       if (outputMenu || state === 'stopped') return;   // the picture's tap is Try again here
       e.preventDefault();
       if (e.repeat) return;                            // a held key is one toggle
-      quiet.heard(); setListening(!listening, { cut: true });
+      quiet.heard(); setListening(!listening);
       return;
     }
     const k = String(e.key || '').toLowerCase();
@@ -1982,7 +1973,7 @@ export function openDrive(thread, ctx) {
   }
 
   ring.addEventListener('click', tap);
-  pauseBtn.addEventListener('click', () => { quiet.heard(); if (state === 'stopped') retry(); else setListening(!listening, { cut: true }); });
+  pauseBtn.addEventListener('click', () => { quiet.heard(); if (state === 'stopped') retry(); else setListening(!listening); });
   typeBtn.addEventListener('click', toggleCompose);
   outputBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleOutputMenu(); });
   endBtn.addEventListener('click', () => close());

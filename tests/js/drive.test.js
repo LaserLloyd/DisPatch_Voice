@@ -444,61 +444,6 @@ function sayWithAudio(ws, { seq = 1, gen = 0, text = 'Hello.', role = 'character
   }
 }
 
-// ---- 1.7.1: a deliberate mute ends the sentence as the listener's turn ---------
-test('overlay: the Mute button, Space and the tap send `pause {end_turn: true}`; Type and Settings send a bare `pause`', dom, async () => {
-  const world = fakeAudioWorld();
-  await withDom(async () => {
-    let opened = 0;
-    const o = await openOverlay(world, { openSettings: () => { opened += 1; } });
-    const last = () => o.ws.sent.at(-1);
-    try {
-      // The Mute button.
-      o.overlay.querySelector('.drive-pause').click();
-      assert.deepEqual(last(), { type: 'pause', end_turn: true });
-      o.overlay.querySelector('.drive-pause').click();
-      assert.equal(last().type, 'start');
-      // Space, from anywhere on the screen.
-      o.overlay.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true }));
-      assert.deepEqual(last(), { type: 'pause', end_turn: true });
-      o.overlay.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true }));
-      assert.equal(last().type, 'start');
-      // The Type button mutes to type instead: a half-said sentence is not sent for it.
-      o.overlay.querySelector('.drive-type').click();
-      assert.deepEqual(last(), { type: 'pause' });
-      o.overlay.querySelector('.drive-pause').click();
-      assert.equal(last().type, 'start');
-      // All settings…
-      o.overlay.querySelector('.drive-gear').click();
-      await settle(20);
-      document.querySelector('#drive-sheet-all').click();
-      assert.equal(opened, 1);
-      assert.deepEqual(last(), { type: 'pause' });
-    } finally { o.d.close({ quiet: true }); o.restore(); }
-  }, world.globals);
-});
-
-test('overlay: a mute that cut nothing intelligible is not reported as an error', dom, async () => {
-  const world = fakeAudioWorld();
-  await withDom(async () => {
-    const o = await openOverlay(world);
-    try {
-      const you = o.overlay.querySelector('.drive-you');
-      o.overlay.querySelector('.drive-pause').click();
-      o.ws.msg({ type: 'eot', reason: 'mute', upto: 0 });
-      const tones = world.oscillators.length;
-      o.ws.msg({ type: 'transcript', text: '', message_id: null });
-      assert.equal(world.oscillators.length, tones, 'no error tone');
-      assert.ok(!you.classList.contains('drive-empty'));
-      // An ordinary end of turn with no words still says so.
-      o.ws.msg({ type: 'eot', reason: 'silence', upto: 0 });
-      const before = world.oscillators.length;
-      o.ws.msg({ type: 'transcript', text: '', message_id: null });
-      assert.ok(world.oscillators.length > before, 'the error tone');
-      assert.equal(you.textContent, EN.drive.you_empty);
-    } finally { o.d.close({ quiet: true }); o.restore(); }
-  }, world.globals);
-});
-
 test('overlay: Pause sends ONLY `pause`; a playing reply finishes under "Paused — still speaking"; the tap interrupts (M7)', dom, async () => {
   const world = fakeAudioWorld();
   await withDom(async () => {

@@ -4,9 +4,6 @@ All notable changes to DisPatch Voice.
 
 ## [Unreleased]
 
-### Fixed
-- **Mute no longer loses what you just said.** Mute is the microphone only, but a sentence that was still open when you pressed it was thrown away, so in a noisy room (other voices keep your sentence open) you spoke, muted, and no answer came. Now, when you mute with the Mute button, Space or a tap, your sentence ends where you muted and is sent as your turn; the answer is spoken while you stay muted. (Hiding the page, the Type button and opening Settings still drop a half-said sentence.) Audio sent just before the mute is still heard. When an answer is already on its way or playing, speech over it is dropped as before and the answer carries on.
-
 ## [1.7.0] — 2026-12-03
 
 ### Changed
