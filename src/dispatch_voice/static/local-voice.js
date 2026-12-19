@@ -162,6 +162,7 @@ export function createLocalVoice({
   synth, rate = 1, voice = null, lang = '', onDone = () => {}, onFail = () => {}, onSpeaking = () => {},
   now = () => Date.now(), setTimer = (f, ms) => setTimeout(f, ms), clearTimer = (h) => clearTimeout(h),
   Utterance = globalThis.SpeechSynthesisUtterance, config = {},
+  volume = () => 1,           // 0 while the speaker is muted: read when each utterance is made
 } = {}) {
   if (!synth || typeof synth.speak !== 'function') throw new TypeError('synth (speechSynthesis) is required');
   if (typeof Utterance !== 'function') throw new TypeError('SpeechSynthesisUtterance is required');
@@ -242,6 +243,7 @@ export function createLocalVoice({
     if (voice) { u.voice = voice; u.lang = normLang(voice.lang) || lang; } else if (lang) u.lang = lang;
     u.rate = rate;
     u.pitch = 1;
+    try { u.volume = Math.max(0, Math.min(1, Number(volume()))); } catch { /* keep the default */ }
     u.onstart = () => {
       if (my !== token || !cur) return;
       if (startTimer !== null) { clearTimer(startTimer); startTimer = null; }

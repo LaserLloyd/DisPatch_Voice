@@ -27,7 +27,7 @@
 // first three opens; `waiting` after 60 s offline, retrying up to 15 min;
 // Hang up when quiet; All settings… opens over this screen without hanging up.
 // Keyboard (1.4.0): Space mutes/unmutes from anywhere on the screen, T the text
-// box, O the Output menu, U Undo, Esc hangs up; a hover/focus tooltip names each
+// box, S the Speaker mute (long press or O: the options menu), U Undo, Esc hangs up; a hover/focus tooltip names each
 // button's key (`data-tip`, voice.css).
 //
 // v3 part 2 (the audio path, drive-audio.js): the player worklet (pause,
@@ -321,7 +321,7 @@ export const EARCONS = {
   err: [440, 330],
 };
 
-export function playEarcon(ctx, kind = 'eot') {
+export function playEarcon(ctx, kind = 'eot', dest = ctx.destination) {
   const tones = EARCONS[kind] || EARCONS.err;
   const t0 = ctx.currentTime + 0.01;
   tones.forEach((f, i) => {
@@ -331,7 +331,7 @@ export function playEarcon(ctx, kind = 'eot') {
     g.gain.setValueAtTime(0.0001, t0 + i * 0.075);
     g.gain.exponentialRampToValueAtTime(0.25, t0 + i * 0.075 + 0.01);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.075 + 0.07);
-    o.connect(g); g.connect(ctx.destination);
+    o.connect(g); g.connect(dest);
     o.start(t0 + i * 0.075); o.stop(t0 + i * 0.075 + 0.08);
   });
 }
@@ -619,6 +619,8 @@ const HANDSET_ICON = [
 const RETRY_ICON = ['M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8', 'M21 3v5h-5'];
 /** Send (the text box). */
 const SEND_ICON = ['M22 2 11 13', 'M22 2 15 22l-4-9-9-4Z'];
+/** Speaker off (the Speaker button while it is muted); same stroke style as MIC_OFF_ICON. */
+const SPEAKER_OFF_ICON = ['M2 2l20 20', 'M11 5 6 9H2v6h4l5 4', 'M15.5 8.5a5 5 0 0 1 1.4 3.5', 'M19 5a9 9 0 0 1 2.4 8'];
 /** Output (where replies play): a speaker, a headset, Bluetooth — by route. */
 const SPEAKER_ICON = ['M11 5 6 9H2v6h4l5 4V5Z', 'M15.5 8.5a5 5 0 0 1 0 7', 'M19 5a9 9 0 0 1 0 14'];
 const HEADSET_ICON = ['M3 14v-3a9 9 0 0 1 18 0v3', 'M21 15v2a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3Z', 'M3 15v2a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3Z'];
@@ -652,6 +654,8 @@ export function outputMenuModel(options, sinkId) {
   if (rows.length && !rows.some((r) => r.current)) rows[0].current = true;   // a remembered device that is gone
   return rows;
 }
+const LONG_PRESS_MS = 500;      // the Speaker button: hold this long for the options
+const LONG_PRESS_SLOP = 10;     // px of finger travel that turns a hold into a drag
 const reducedMotion = () => !!(globalThis.matchMedia && globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 /** A round call-screen button: an icon in a circle with a word under it. */
@@ -719,8 +723,20 @@ export function openDrive(thread, ctx) {
   let duckGain = null;
   try {
     duckGain = ac.createGain();
-    duckGain.connect(ac.destination);
   } catch { duckGain = null; }
+  // The Speaker button's mute: one master gain after the duck, and the tones go through it
+  // too. Reply audio -> duck gain -> master gain -> out. It is the only thing the mute touches.
+  let masterGain = null;
+  try {
+    masterGain = ac.createGain();
+    masterGain.connect(ac.destination);
+    if (duckGain) duckGain.connect(masterGain);
+  } catch {
+    masterGain = null;
+    try { if (duckGain) duckGain.connect(ac.destination); } catch { /* closed context */ }
+  }
+  const soundOut = () => masterGain || ac.destination;   // where a player or a tone plugs in
+  let speakerMuted = false;                               // this voice chat only: never saved
 
   // ---- DOM --------------------------------------------------------------
   const avatar = (ctx.getAvatar && ctx.getAvatar(thread, bot)) || {};
@@ -895,6 +911,7 @@ export function openDrive(thread, ctx) {
     isOpen: () => !!(ws && ws.readyState === 1),
     micPost,
     setDuckGain: (v, ms) => setDuck(v, ms),
+    phoneVolume: () => (speakerMuted ? 0 : 1),
     settings: () => settings,
     lang: () => language(),
     android: isAndroid(),
@@ -941,7 +958,7 @@ export function openDrive(thread, ctx) {
     if (frame.rt && frame.rt.learned_reset) settings = saveDriveSettings(globalThis.localStorage, { learnedReset: false });
   }
   function earcon(kind) {
-    if (settings.sounds) { try { playEarcon(ac, kind); } catch { /* closed context */ } }
+    if (settings.sounds) { try { playEarcon(ac, kind, soundOut()); } catch { /* closed context */ } }
   }
   let localWord = null;           // the word setListening() announced itself (L10)
   let lastSaid = { text: '', at: 0 };
@@ -1039,6 +1056,8 @@ export function openDrive(thread, ctx) {
     }
     // The text box is out and nothing plays: say so, instead of "tap to unmute".
     if (composeOpen && s === 'paused' && !replyOn()) hintText = t('drive.hint_type');
+    // The speaker is muted while a reply plays: the state word says "Speaking", the hint says there is no sound.
+    if (speakerMuted && replyOn()) hintText = t('drive.hint_speaker_off');
     hint.textContent = hintText;
     tip.hidden = !tipOn || TIPLESS.has(s);
     ring.setAttribute('aria-label', hintText ? `${word}. ${hintText}` : word);
@@ -1176,6 +1195,16 @@ export function openDrive(thread, ctx) {
     } catch { /* closed context */ }
   }
 
+  /** Speaker mute: the master gain to 0 (or back to 1) over about 30 ms, so it does not click. */
+  function setSpeakerGain(on) {
+    if (!masterGain) return;
+    try {
+      const g = masterGain.gain;
+      g.cancelScheduledValues(ac.currentTime);
+      g.setTargetAtTime(on ? 1 : 0, ac.currentTime, 0.01);
+    } catch { /* closed context */ }
+  }
+
   // ---- ring level (the one moving thing) --------------------------------
   function setLevel(v) {
     level = Math.max(0, Math.min(1, v));
@@ -1256,11 +1285,11 @@ export function openDrive(thread, ctx) {
       await ac.audioWorklet.addModule(assetUrl('voice-player-worklet.js'));
       if (closed) return;
       const pn = new AudioWorkletNode(ac, 'drive-player', { numberOfInputs: 0, outputChannelCount: [1] });
-      pn.connect(duckGain || ac.destination);
+      pn.connect(duckGain || soundOut());
       audio.setPlayer(pn.port);
     } catch {
       if (closed) return;
-      audio.setPlayer(createBufferPlayerClient(ac, duckGain || ac.destination, audio.playerCallbacks));
+      audio.setPlayer(createBufferPlayerClient(ac, duckGain || soundOut(), audio.playerCallbacks));
     }
   }
   /**
@@ -1788,14 +1817,28 @@ export function openDrive(thread, ctx) {
     return rows.find((r) => r.current) || { route: 'default', label: '' };
   }
   function paintOutput() {
-    outputBtn.hidden = !outputPossible || state === 'stopped';
+    outputBtn.hidden = state === 'stopped';
     if (outputBtn.hidden) return;
     const cur = currentOutput();
     const word = cur.route === 'default' ? t('drive.output') : t(`drive.output_${cur.route}`);
-    setRoad(outputBtn, ROUTE_ICONS[cur.route] || SPEAKER_ICON, word, 'O', { tipLabel: t('drive.output') });
-    outputBtn.setAttribute('aria-label', cur.label ? t('drive.output_aria_now', { name: cur.label }) : t('drive.output_aria'));
+    // Like Mute: the label says what a tap does, so no aria-pressed; `data-muted` lights the circle.
+    if (speakerMuted) setRoad(outputBtn, SPEAKER_OFF_ICON, t('drive.speaker_off'), 'S', { aria: 'S O', tipLabel: t('drive.speaker_unmute') });
+    else setRoad(outputBtn, ROUTE_ICONS[cur.route] || SPEAKER_ICON, word, 'S', { aria: 'S O', tipLabel: t('drive.speaker_mute') });
+    outputBtn.dataset.tip = t('drive.speaker_tip', { label: speakerMuted ? t('drive.speaker_unmute') : t('drive.speaker_mute'), key: 'S' });
+    outputBtn.dataset.muted = speakerMuted ? '1' : '0';
+    outputBtn.removeAttribute('aria-pressed');
+    outputBtn.setAttribute('aria-label', t(speakerMuted ? 'drive.speaker_off_aria' : 'drive.speaker_on_aria'));
     outputBtn.setAttribute('aria-haspopup', 'menu');
     outputBtn.setAttribute('aria-expanded', String(!!outputMenu));
+  }
+  /** Tap, click, S or the menu's first item: the speaker off or on. Device side only, nothing is sent. */
+  function toggleSpeaker() {
+    quiet.heard();
+    speakerMuted = !speakerMuted;
+    setSpeakerGain(!speakerMuted);
+    paintOutput();
+    paint();
+    announce(t(speakerMuted ? 'drive.speaker_off_announce' : 'drive.speaker_on_announce'));
   }
   /** The output devices as of now, and the button's word with them. */
   async function refreshOutputs() {
@@ -1803,10 +1846,16 @@ export function openDrive(thread, ctx) {
     if (!closed) paintOutput();
   }
   async function openOutputMenu() {
-    if (outputMenu || !outputPossible) return;
-    await refreshOutputs();
+    if (outputMenu) return;
+    if (outputPossible) await refreshOutputs();
     if (closed || outputMenu) return;
-    const rows = outputMenuModel(outputRows, settings.sinkId);
+    const rows = outputPossible ? outputMenuModel(outputRows, settings.sinkId) : [];
+    const muteItem = el('button', { type: 'button', role: 'menuitem', class: 'drive-output-item drive-output-mute' }, [
+      railIcon(speakerMuted ? SPEAKER_ICON : SPEAKER_OFF_ICON),
+      el('span', { class: 'drive-output-label', text: t(speakerMuted ? 'drive.speaker_unmute' : 'drive.speaker_mute') }),
+    ]);
+    muteItem.addEventListener('click', () => { toggleSpeaker(); closeOutputMenu(); });
+    const note = outputPossible ? null : el('div', { class: 'drive-output-note', text: t('drive.output_phone_note') });
     const items = rows.map((r) => {
       const b = el('button', { type: 'button', role: 'menuitemradio', class: 'drive-output-item', 'aria-checked': String(r.current), dataset: { value: r.value } }, [
         railIcon(ROUTE_ICONS[r.route] || SPEAKER_ICON),
@@ -1821,10 +1870,10 @@ export function openDrive(thread, ctx) {
       return b;
     });
     outputMenu = el('div', { class: 'drive-output-menu', role: 'menu', 'aria-label': t('drive.output_aria') }, [
-      el('div', { class: 'drive-output-head', text: t('drive.output_aria') }), ...items,
+      el('div', { class: 'drive-output-head', text: t('drive.output_aria') }), muteItem, ...(note ? [note] : []), ...items,
     ]);
     outputMenu.addEventListener('keydown', (e) => {
-      const list = [...outputMenu.querySelectorAll('[role="menuitemradio"]')];
+      const list = [...outputMenu.querySelectorAll('[role^="menuitem"]')];
       const i = list.indexOf(document.activeElement);
       if (e.key === 'ArrowDown') { e.preventDefault(); list[(i + 1) % list.length]?.focus(); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); list[(i - 1 + list.length) % list.length]?.focus(); }
@@ -1832,7 +1881,7 @@ export function openDrive(thread, ctx) {
     });
     bar.append(outputMenu);
     paintOutput();
-    (items.find((b) => b.getAttribute('aria-checked') === 'true') || items[0])?.focus();
+    (items.find((b) => b.getAttribute('aria-checked') === 'true') || muteItem).focus();
   }
   function closeOutputMenu() {
     if (!outputMenu) return;
@@ -1995,6 +2044,7 @@ export function openDrive(thread, ctx) {
       return;
     }
     const k = String(e.key || '').toLowerCase();
+    if (k === 's' && !outputBtn.hidden && !outputMenu) { e.preventDefault(); if (!e.repeat) toggleSpeaker(); return; }
     if (k === 'o' && !outputBtn.hidden) { e.preventDefault(); if (!e.repeat) toggleOutputMenu(); return; }
     if (outputMenu) return;                            // the open menu keeps the other letters
     if (k === 't' && !typeBtn.hidden && state !== 'stopped') { e.preventDefault(); if (!e.repeat) toggleCompose(); }
@@ -2062,7 +2112,27 @@ export function openDrive(thread, ctx) {
   ring.addEventListener('click', tap);
   pauseBtn.addEventListener('click', () => { quiet.heard(); if (state === 'stopped') retry(); else setListening(!listening, { local: true }); });
   typeBtn.addEventListener('click', toggleCompose);
-  outputBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleOutputMenu(); });
+  // The Speaker button: a tap mutes or unmutes; a long press (500 ms), a right click or O opens the menu.
+  // A long press must not also fire the tap on release, and must not select text or open the browser's menu.
+  let pressTimer = null; let pressAt = null; let longFired = false;
+  const cancelPress = () => { if (pressTimer !== null) { globalThis.clearTimeout(pressTimer); pressTimer = null; } pressAt = null; };
+  outputBtn.addEventListener('pointerdown', (e) => {
+    longFired = false;
+    if (e.button) return;                                   // a right or middle button: contextmenu handles it
+    cancelPress();
+    pressAt = { x: e.clientX || 0, y: e.clientY || 0 };
+    pressTimer = globalThis.setTimeout(() => { pressTimer = null; pressAt = null; longFired = true; quiet.heard(); openOutputMenu(); }, LONG_PRESS_MS);
+  });
+  outputBtn.addEventListener('pointermove', (e) => {
+    if (pressAt && Math.hypot((e.clientX || 0) - pressAt.x, (e.clientY || 0) - pressAt.y) > LONG_PRESS_SLOP) cancelPress();
+  });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) outputBtn.addEventListener(ev, cancelPress);
+  outputBtn.addEventListener('contextmenu', (e) => { e.preventDefault(); cancelPress(); quiet.heard(); openOutputMenu(); });
+  outputBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (longFired) { longFired = false; return; }           // the release of a long press is not a tap
+    toggleSpeaker();
+  });
   endBtn.addEventListener('click', () => close());
   compose.addEventListener('submit', (e) => { e.preventDefault(); sendTyped(); });
   composeInput.addEventListener('keydown', (e) => {

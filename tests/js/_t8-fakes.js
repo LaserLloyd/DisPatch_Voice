@@ -120,7 +120,7 @@ export const settle = () => new Promise((r) => setTimeout(r, 0));
 // ---- speechSynthesis fake --------------------------------------------------
 
 export class FakeUtterance {
-  constructor(text) { this.text = text; this.voice = null; this.lang = ''; this.rate = 1; this.pitch = 1; }
+  constructor(text) { this.text = text; this.voice = null; this.lang = ''; this.rate = 1; this.pitch = 1; this.volume = 1; }
 }
 
 /** speechSynthesis with manual control: start()/end()/error() drive the utterance in flight. */

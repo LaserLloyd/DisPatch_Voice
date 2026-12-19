@@ -328,7 +328,7 @@ test('history: the shell\'s history.push when present (C-§E.1), else the browse
 
 /** Fake Web Audio + mic + socket, recording what the overlay does. */
 function fakeAudioWorld() {
-  const world = { sockets: [], oscillators: [], sources: [], micStarted: 0 };
+  const world = { sockets: [], oscillators: [], sources: [], gains: [], micStarted: 0 };
   class FakeParam { constructor() { this.value = 1; } cancelScheduledValues() {} setTargetAtTime(v) { this.value = v; } setValueAtTime() {} exponentialRampToValueAtTime() {} }
   class FakeAC {
     constructor() {
@@ -337,7 +337,7 @@ function fakeAudioWorld() {
     }
     resume() { return Promise.resolve(); }
     close() { this.state = 'closed'; return Promise.resolve(); }
-    createGain() { return { gain: new FakeParam(), connect() {} }; }
+    createGain() { const g = { gain: new FakeParam(), to: null, connect(t) { g.to = t; } }; world.gains.push(g); return g; }
     createAnalyser() { return { fftSize: 512, connect() {}, getFloatTimeDomainData(b) { b.fill(0); } }; }
     createBuffer(ch, len, sr) { const d = new Float32Array(len); return { duration: len / sr, getChannelData: () => d }; }
     createBufferSource() {
@@ -1721,12 +1721,12 @@ test('outputRoute / outputMenuModel: labels become routes; the saved sink is cur
   assert.equal(outputMenuModel(opts, 'gone')[0].current, true);
 });
 
-test('overlay: no Output button where AudioContext has no setSinkId (a phone: the OS routes audio)', dom, async () => {
+test('overlay: the Speaker button is shown where AudioContext has no setSinkId too (a phone: the OS routes audio)', dom, async () => {
   const world = fakeAudioWorld();
   await withDom(async () => {
     const o = await openOverlay(world);
     try {
-      assert.equal(o.overlay.querySelector('.drive-output').hidden, true);
+      assert.equal(o.overlay.querySelector('.drive-output').hidden, false);
     } finally { o.d.close(); o.restore(); }
   }, world.globals);
 });
@@ -1745,7 +1745,7 @@ test('overlay: a remembered output is named on the button from the start, not on
       const btn = o.overlay.querySelector('.drive-output');
       assert.equal(btn.hidden, false);
       assert.equal(btn.textContent, EN.drive.output_bluetooth);
-      assert.equal(btn.getAttribute('aria-label'), EN.drive.output_aria_now.replace('{name}', 'Headphones (Bluetooth)'));
+      assert.equal(btn.getAttribute('aria-label'), EN.drive.speaker_on_aria);
     } finally { o.d.close(); o.restore(); saveDriveSettings(globalThis.localStorage, { sinkId: '' }); }
   }, world.globals);
 });
@@ -1767,9 +1767,9 @@ test('overlay: with setSinkId the Output button lists the outputs; picking one s
       const btn = o.overlay.querySelector('.drive-output');
       assert.equal(btn.hidden, false);
       assert.equal(btn.textContent, EN.drive.output, 'the system default: the plain word');
-      btn.click();
+      openMenu(btn);
       await settle();
-      const items = [...o.overlay.querySelectorAll('.drive-output-item')];
+      const items = [...o.overlay.querySelectorAll('[role="menuitemradio"]')];
       assert.deepEqual(items.map((b) => b.textContent.replace('✓', '').trim()), [EN.drive.device_default, 'Headphones (Bluetooth)', 'Speakers (Realtek)']);
       assert.equal(items[0].getAttribute('aria-checked'), 'true');
       items[1].click();
@@ -1779,7 +1779,7 @@ test('overlay: with setSinkId the Output button lists the outputs; picking one s
       assert.equal(o.overlay.querySelector('.drive-output-menu'), null, 'the menu closed');
       assert.equal(btn.textContent, EN.drive.output_bluetooth);
       // Esc closes an open menu without hanging up.
-      btn.click(); await settle();
+      openMenu(btn); await settle();
       o.overlay.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
       assert.equal(o.overlay.querySelector('.drive-output-menu'), null);
       assert.ok(document.querySelector('.drive-overlay'));
@@ -1787,8 +1787,228 @@ test('overlay: with setSinkId the Output button lists the outputs; picking one s
   }, world.globals);
 });
 
+// ---- the Speaker button: a device-side mute, and its options menu --------------
+// Reply audio -> duck gain -> master gain -> out; tones plug into the master gain too.
+/** What the screen-reader line says once the announcement has landed (it is set after 30 ms). */
+const said = async (o) => { await new Promise((r) => setTimeout(r, 60)); return o.overlay.querySelector('.sr-only[role="status"]').textContent; };
+const masterOf = (world) => world.gains[1];                    // the duck gain is made first, the master second
+const down = (btn, extra = {}) => { const e = new Event('pointerdown', { bubbles: true, cancelable: true }); Object.assign(e, { button: 0, clientX: 5, clientY: 5, ...extra }); btn.dispatchEvent(e); };
+const ptr = (btn, type, extra = {}) => { const e = new Event(type, { bubbles: true, cancelable: true }); Object.assign(e, { clientX: 5, clientY: 5, ...extra }); btn.dispatchEvent(e); };
+
+test('overlay: a click on Speaker mutes only the device: master gain 0, lit, the word, one announcement, nothing sent, the player and `played` untouched; a second click unmutes', dom, async () => {
+  const world = fakeAudioWorld();
+  await withDom(async () => {
+    const o = await openOverlay(world);                         // no setSinkId: the button is there anyway
+    try {
+      const btn = o.overlay.querySelector('.drive-output');
+      assert.equal(btn.hidden, false);
+      assert.equal(masterOf(world).gain.value, 1);
+      assert.equal(btn.dataset.muted, '0');
+      o.ws.msg({ type: 'ready', proto: 3, sid: 'aaaa', sample_rate_in: 16000 });
+      o.ws.msg({ type: 'state', state: 'speaking' });
+      sayWithAudio(o.ws, { seq: 1, text: 'A long answer that keeps going.', ms: 600 });
+      world.render(200);
+      const player = world.players[0];
+      const sent = o.ws.sent.length;
+      const posted = player.port.posted.length;
+      btn.click();
+      assert.equal(masterOf(world).gain.value, 0, 'silent');
+      assert.equal(btn.dataset.muted, '1');
+      assert.equal(btn.textContent, EN.drive.speaker_off);
+      assert.equal(btn.getAttribute('aria-label'), EN.drive.speaker_off_aria);
+      assert.equal(btn.hasAttribute('aria-pressed'), false);
+      assert.match(btn.dataset.tip, /\(S\).*O/);
+      assert.equal(await said(o), EN.drive.speaker_off_announce);
+      assert.equal(o.ws.sent.length, sent, 'nothing is sent to the server');
+      assert.deepEqual(player.port.posted.slice(posted), [], 'the player is not touched');
+      assert.equal(player.core.paused, false);
+      assert.equal(o.word(), EN.drive.state_speaking, 'the state word is as it was');
+      assert.equal(o.overlay.querySelector('.drive-hint').textContent, EN.drive.hint_speaker_off);
+      // The reply plays on, silently, and is reported as played.
+      o.ws.msg({ type: 'audio_end', gen: 0, seq: 1, kind: 'reply' });
+      o.ws.msg({ type: 'say_end', gen: 0, message_id: 'm-1', last_seq: 1 });
+      world.render(1500);
+      await settle();
+      assert.ok(o.ws.frames('playback_done').length >= 1, 'playback_done still goes up');
+      assert.deepEqual([...document.querySelectorAll('.drive-sentence')].map((n) => n.textContent.trim()), ['A long answer that keeps going.'], 'captions keep appearing');
+      btn.click();
+      assert.equal(masterOf(world).gain.value, 1);
+      assert.equal(btn.dataset.muted, '0');
+      assert.equal(btn.textContent, EN.drive.output);
+      assert.equal(await said(o), EN.drive.speaker_on_announce);
+    } finally { o.d.close({ quiet: true }); o.restore(); }
+  }, world.globals);
+});
+
+test('overlay: a tone played while the speaker is muted goes through the muted master gain', dom, async () => {
+  const world = fakeAudioWorld();
+  await withDom(async () => {
+    const o = await openOverlay(world);
+    try {
+      const tones = () => world.gains.slice(2);
+      o.ws.msg({ type: 'ack' });
+      assert.ok(tones().length >= 1);
+      assert.ok(tones().every((g) => g.to === masterOf(world)), 'a tone plugs into the master gain, not the output');
+      o.overlay.querySelector('.drive-output').click();
+      const n = tones().length;
+      o.ws.msg({ type: 'ack' });
+      assert.ok(tones().length > n, 'the tone is still made');
+      assert.ok(tones().slice(n).every((g) => g.to === masterOf(world)));
+      assert.equal(masterOf(world).gain.value, 0);
+    } finally { o.d.close({ quiet: true }); o.restore(); }
+  }, world.globals);
+});
+
+test('overlay: the phone voice gets volume 0 for utterances made while the speaker is muted; the one in progress is not cancelled', dom, async (t) => {
+  const world = fakeAudioWorld();
+  const synth = fakeSynth([{ voiceURI: 'v-en', name: 'English', lang: 'en-US', localService: true, default: true }]);
+  await withDom(async () => {
+    localStorage.setItem('dispatch-drive', JSON.stringify({ v: 3, firstRunOpens: 3 }));
+    t.mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'], now: 5_000_000 });
+    const o = await openOverlay(world);
+    try {
+      o.ws.msg({ type: 'ready', proto: 3, sid: 'aaaa', sample_rate_in: 16000, codec_in: 'pcm16', codec_out: 'pcm16' });
+      o.ws.msg({ type: 'state', state: 'speaking' });
+      o.ws.msg({ type: 'say', gen: 0, seq: 1, text: 'This sentence is late.', kind: 'reply', message_id: 'm1', t: 1 });
+      advance(t, 6500, 250);
+      assert.equal(synth.spoken.length, 1);
+      assert.equal(synth.spoken[0].volume, 1, 'unmuted: full volume');
+      synth.start();
+      advance(t, 300, 250);
+      const cancels = synth.cancels;
+      o.overlay.querySelector('.drive-output').click();
+      advance(t, 300, 100);
+      assert.equal(synth.cancels, cancels, 'the utterance in progress is not cancelled');
+      assert.ok(synth.current);
+      synth.end();
+      advance(t, 300, 100);
+      o.ws.msg({ type: 'say', gen: 0, seq: 2, text: 'And a second one.', kind: 'reply', message_id: 'm1', t: 2 });
+      advance(t, 600, 100);
+      assert.equal(synth.spoken.length, 2);
+      assert.equal(synth.spoken[1].volume, 0, 'a new utterance while muted is silent');
+      synth.start(); synth.end();
+      advance(t, 300, 100);
+      o.overlay.querySelector('.drive-output').click();          // unmuted: the next one is audible again
+      o.ws.msg({ type: 'say', gen: 0, seq: 3, text: 'A third one.', kind: 'reply', message_id: 'm1', t: 3 });
+      advance(t, 600, 100);
+      assert.equal(synth.spoken.at(-1).text, 'A third one.');
+      assert.equal(synth.spoken.at(-1).volume, 1);
+    } finally { t.mock.timers.reset(); o.d.close({ quiet: true }); o.restore(); }
+  }, { ...world.globals, speechSynthesis: synth, SpeechSynthesisUtterance: FakeUtterance, performance: mockPerf() });
+});
+
+test('overlay: a long press opens the options menu and does not toggle; a short press toggles and does not open it; moving or a cancel ends the press', dom, async (t) => {
+  const world = fakeAudioWorld();
+  await withDom(async () => {
+    const o = await openOverlay(world);
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+      const btn = o.overlay.querySelector('.drive-output');
+      const q = (s) => o.overlay.querySelector(s);
+      // Short press: a tap.
+      down(btn); t.mock.timers.tick(200); ptr(btn, 'pointerup'); btn.click();
+      t.mock.timers.tick(1000);
+      assert.equal(masterOf(world).gain.value, 0, 'a short press toggles');
+      assert.equal(q('.drive-output-menu'), null, 'and opens no menu');
+      // Long press: the menu; the release's click is not a tap.
+      down(btn); t.mock.timers.tick(499);
+      assert.equal(q('.drive-output-menu'), null, 'not yet');
+      t.mock.timers.tick(2);
+      await settle();
+      assert.ok(q('.drive-output-menu'), 'the menu opens at 500 ms');
+      ptr(btn, 'pointerup'); btn.click();
+      assert.equal(masterOf(world).gain.value, 0, 'the release did not toggle');
+      q('.drive-output-mute').click();                        // close it again (unmutes)
+      assert.equal(masterOf(world).gain.value, 1);
+      // Moving away or a cancel: no menu.
+      down(btn); ptr(btn, 'pointermove', { clientX: 60 }); t.mock.timers.tick(800);
+      down(btn); ptr(btn, 'pointercancel'); t.mock.timers.tick(800);
+      down(btn, { button: 2 }); t.mock.timers.tick(800);
+      await settle();
+      assert.equal(q('.drive-output-menu'), null);
+      // A press that never got its click (the finger left) does not eat the next tap.
+      down(btn); t.mock.timers.tick(600); await settle(); q('.drive-output-mute').click();
+      assert.equal(masterOf(world).gain.value, 0);
+      down(btn); ptr(btn, 'pointerup'); btn.click();
+      assert.equal(masterOf(world).gain.value, 1, 'the next tap toggles');
+    } finally { t.mock.timers.reset(); o.d.close({ quiet: true }); o.restore(); }
+  }, world.globals);
+});
+
+test('overlay: right click opens the menu (and the browser menu is held back); O opens it, S toggles; the first item toggles, closes it and announces; a phone gets a plain line', dom, async () => {
+  const world = fakeAudioWorld();
+  await withDom(async () => {
+    const o = await openOverlay(world);
+    try {
+      const q = (s) => o.overlay.querySelector(s);
+      const btn = q('.drive-output');
+      const cm = new Event('contextmenu', { bubbles: true, cancelable: true });
+      btn.dispatchEvent(cm);
+      await settle();
+      assert.equal(cm.defaultPrevented, true);
+      assert.ok(q('.drive-output-menu'), 'right click opens the menu');
+      const items = [...q('.drive-output-menu').querySelectorAll('[role^="menuitem"]')];
+      assert.deepEqual(items.map((b) => b.textContent), [EN.drive.speaker_mute], 'a phone: the one item');
+      assert.equal(q('.drive-output-note').textContent, EN.drive.output_phone_note);
+      assert.equal(masterOf(world).gain.value, 1, 'opening it does not toggle');
+      items[0].click();
+      assert.equal(q('.drive-output-menu'), null, 'closed');
+      assert.equal(masterOf(world).gain.value, 0);
+      assert.equal(await said(o), EN.drive.speaker_off_announce);
+      // O opens it; the item now offers Unmute.
+      const ok = key('keydown', 'o'); q('.drive-ring').dispatchEvent(ok);
+      await settle();
+      assert.equal(ok.defaultPrevented, true);
+      assert.equal(q('.drive-output-mute').textContent, EN.drive.speaker_unmute);
+      q('.drive-output-mute').click();
+      assert.equal(masterOf(world).gain.value, 1);
+      // S toggles from anywhere; not with a modifier, not in the text box.
+      const sk = key('keydown', 's'); q('.drive-ring').dispatchEvent(sk);
+      assert.equal(sk.defaultPrevented, true);
+      assert.equal(masterOf(world).gain.value, 0);
+      for (const extra of [{ ctrlKey: true }, { altKey: true }, { metaKey: true }, { isComposing: true }]) q('.drive-ring').dispatchEvent(key('keydown', 'S', extra));
+      assert.equal(masterOf(world).gain.value, 0, 'modifiers do nothing');
+      q('.drive-type').click();
+      const inbox = q('.drive-compose-input');
+      const typed = key('keydown', 's'); inbox.dispatchEvent(typed);
+      assert.equal(typed.defaultPrevented, false, 's is a letter in the box');
+      assert.equal(masterOf(world).gain.value, 0);
+      assert.equal(o.ws.frames('stop_playback').length, 0);
+    } finally { o.d.close({ quiet: true }); o.restore(); }
+  }, world.globals);
+});
+
+test('overlay: with an output choice the menu lists Mute speaker first, then the devices; a new voice chat starts unmuted', dom, async () => {
+  const world = fakeAudioWorld();
+  world.globals.AudioContext.prototype.setSinkId = async () => {};
+  await withDom(async () => {
+    const o = await openOverlay(world, { devices: [{ kind: 'audiooutput', deviceId: 'default', label: 'Default' }, { kind: 'audiooutput', deviceId: 'sp1', label: 'Speakers (Realtek)' }] });
+    try {
+      const btn = o.overlay.querySelector('.drive-output');
+      openMenu(btn); await settle();
+      const items = [...o.overlay.querySelectorAll('[role^="menuitem"]')];
+      assert.equal(items[0].textContent, EN.drive.speaker_mute);
+      assert.equal(items.length, 3);
+      assert.equal(o.overlay.querySelector('.drive-output-note'), null, 'no phone line where the browser can pick');
+      items[0].click();
+      assert.equal(masterOf(world).gain.value, 0);
+    } finally { o.d.close({ quiet: true }); o.restore(); }
+    // The mute does not persist: the next voice chat is on.
+    const base = world.gains.length;
+    const o2 = await openOverlay(world);
+    try {
+      assert.equal(world.gains[base + 1].gain.value, 1, 'its own master gain is open');
+      const btn2 = o2.overlay.querySelector('.drive-output');
+      assert.equal(btn2.dataset.muted, '0');
+      assert.equal(btn2.textContent, EN.drive.output);
+    } finally { o2.d.close({ quiet: true }); o2.restore(); }
+  }, world.globals);
+});
+
 // ------------------------- the call screen: shortcuts, tooltips, Mute = mic only ---
 
+/** Right click on the Speaker button: its options menu. */
+const openMenu = (btn) => btn.dispatchEvent(new Event('contextmenu', { bubbles: true, cancelable: true }));
 const key = (type, k, extra = {}) => new KeyboardEvent(type, { key: k, code: k === ' ' ? 'Space' : `Key${String(k).toUpperCase()}`, bubbles: true, cancelable: true, ...extra });
 /** Press and release `k` on `target`: the two events, so a test can read both default actions. */
 function press(target, k, extra = {}) {
@@ -1872,9 +2092,9 @@ test('overlay: Space is left alone in the text box, on its Send button, with a m
       assert.equal(held.defaultPrevented, true, 'a repeat never activates the button either');
       assert.equal(q('.drive-pause').dataset.muted, '0', 'but it does not flutter the microphone');
       // The Output menu is open: Space picks the row it is on.
-      q('.drive-output').click();
+      openMenu(q('.drive-output'));
       await settle();
-      const row = q('.drive-output-item');
+      const row = q('[role="menuitemradio"]');
       assert.ok(row, 'the menu is open');
       const n2 = o.ws.sent.length;
       assert.equal(press(row, ' ').down.defaultPrevented, false);
@@ -1970,23 +2190,26 @@ test('overlay: T opens and closes the text box (muting first), O the Output menu
   }, world.globals);
 });
 
-test('overlay: T and O do nothing where their buttons are not there (no Output on a phone; nothing when stopped)', dom, async () => {
+test('overlay: T, O and S do nothing when their buttons are not there (nothing when stopped)', dom, async () => {
   const world = fakeAudioWorld();
   await withDom(async () => {
     const o = await openOverlay(world);
     try {
       const q = (s) => o.overlay.querySelector(s);
-      assert.equal(q('.drive-output').hidden, true);
-      const ev = key('keydown', 'o');
-      q('.drive-ring').dispatchEvent(ev);
-      assert.equal(ev.defaultPrevented, false);
-      assert.equal(q('.drive-output-menu'), null);
+      assert.equal(q('.drive-output').hidden, false, 'the Speaker button is on a phone too');
       o.ws.drop(1013, 'busy');
       assert.equal(o.overlay.dataset.state, 'stopped');
       const tk = key('keydown', 't');
       q('.drive-ring').dispatchEvent(tk);
       assert.equal(tk.defaultPrevented, false);
       assert.equal(q('.drive-compose').hidden, true);
+      assert.equal(q('.drive-output').hidden, true);
+      for (const k of ['o', 's']) {
+        const ev = key('keydown', k);
+        q('.drive-ring').dispatchEvent(ev);
+        assert.equal(ev.defaultPrevented, false, k);
+      }
+      assert.equal(q('.drive-output-menu'), null);
     } finally { o.d.close({ quiet: true }); o.restore(); }
   }, world.globals);
 });
@@ -2005,9 +2228,9 @@ test('overlay: every round button and Undo carry a "<label> (<key>)" tooltip and
       assert.equal(EN.drive.key_esc, 'Esc');
       assert.equal(tip('.drive-pause'), 'Mute (Space)');
       assert.equal(tip('.drive-type'), 'Type (T)');
-      assert.equal(tip('.drive-output'), 'Output (O)');
+      assert.equal(tip('.drive-output'), 'Mute speaker (S). Hold or press O for options');
       assert.equal(tip('.drive-end'), 'Hang up (Esc)');
-      assert.deepEqual(['.drive-pause', '.drive-type', '.drive-output', '.drive-end'].map(keys), ['Space', 'T', 'O', 'Escape']);
+      assert.deepEqual(['.drive-pause', '.drive-type', '.drive-output', '.drive-end'].map(keys), ['Space', 'T', 'S O', 'Escape']);
       // Mute and Unmute swap; the tooltip follows the button's word.
       q('.drive-pause').click();
       assert.equal(tip('.drive-pause'), 'Unmute (Space)');
@@ -2015,12 +2238,12 @@ test('overlay: every round button and Undo carry a "<label> (<key>)" tooltip and
       press(q('.drive-ring'), ' ');
       assert.equal(tip('.drive-pause'), 'Mute (Space)');
       // The Output tooltip keeps the plain word although the button names the route.
-      q('.drive-output').click();                      // the menu reads the device list…
+      openMenu(q('.drive-output'));                    // the menu reads the device list…
       await settle();
-      q('.drive-output').click();                      // …and closes again
+      q('.drive-output').dispatchEvent(key('keydown', 'O'));   // …and closes again
       saveDriveSettings(globalThis.localStorage, { sinkId: 'bt1' });
       assert.equal(q('.drive-output').textContent, EN.drive.output_bluetooth);
-      assert.equal(tip('.drive-output'), 'Output (O)');
+      assert.equal(tip('.drive-output'), 'Mute speaker (S). Hold or press O for options');
       saveDriveSettings(globalThis.localStorage, { sinkId: '' });
       // Undo: the word without its countdown.
       assert.equal(q('.drive-undo').hasAttribute('data-tip'), false);

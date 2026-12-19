@@ -182,7 +182,7 @@ export function createBufferPlayerClient(ac, out, { onPlayed, onIdle } = {}) {
  */
 export function createDriveAudio({
   send = () => {}, sendBinary = () => {}, isOpen = () => false,
-  micPost = () => {}, setDuckGain = () => {},
+  micPost = () => {}, setDuckGain = () => {}, phoneVolume = () => 1,
   settings = () => ({}), lang = () => 'en', android = false, bluetooth = false, effectiveType = '',
   synth = globalThis.speechSynthesis || null, Utterance = globalThis.SpeechSynthesisUtterance,
   codecs, latency = () => ({}), stream = '',
@@ -415,7 +415,7 @@ export function createDriveAudio({
     if (localVoice) { localVoice.setVoice(phoneVoice); return; }
     try {
       localVoice = B.createLocalVoice({
-        synth, Utterance, voice: phoneVoice, lang: lang(), now, setTimer, clearTimer,
+        synth, Utterance, voice: phoneVoice, lang: lang(), now, setTimer, clearTimer, volume: phoneVolume,
         onDone: (d) => onPhoneDone(d),
         onFail: () => onPhoneFail(),
         onSpeaking: (on) => onLocalSpeaking(on),

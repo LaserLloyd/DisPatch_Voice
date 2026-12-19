@@ -74,12 +74,24 @@ the state, and the line under that says what a tap on the picture does.
   were two wide bars). The picture shrinks and the captions scroll instead; with
   the phone on its side (a landscape mount) the picture is on one side, the
   captions on the other and the three buttons across the bottom, smaller.
-- **Output** (1.3.0, desktop browsers): where replies play — the system default,
-  a headset, a Bluetooth device or the speakers, by the OS's own names; the
-  button says which is on and a pick applies at once (it is the Speaker setting
-  under Settings › Voice › Advanced). Android and iOS browsers cannot move
-  audio between the earpiece, the speaker and Bluetooth, so the button is not
-  shown on a phone; the OS routes it.
+- **Speaker** (like a conference call): a tap, click or **S** mutes and unmutes
+  the speaker on this device. Muted, nothing from the app is heard — the reply
+  voice, the phone's own voice and the tones — but nothing else changes: the
+  reply keeps its pace, the captions keep appearing, what was played is
+  reported as before and the server is told nothing. Unmuting mid-reply brings
+  the voice back mid-sentence. The button shows a crossed-out speaker and lights
+  up; the hint under the picture says "Speaker off" while a reply plays. It does
+  not persist: every voice chat starts with the speaker on. A phone-voice
+  sentence already being spoken when you mute finishes at its own volume (a
+  browser cannot change it mid-sentence); the next one is silent. A **long
+  press** (about half a second), a **right click** or **O** opens the options:
+  "Mute speaker" / "Unmute speaker" and, where the browser can choose an output
+  (desktop Chrome and Edge, by the OS's own names; the pick applies at once and
+  is the Speaker setting under Settings › Voice › Advanced), the output devices.
+  On a phone the menu has the one item and a line saying replies play on the
+  device's current output (Android and iOS browsers cannot move audio between
+  the earpiece, the speaker and Bluetooth). The button is shown on every device
+  while a voice chat is open.
 - **Type** (1.2.0, for a headset or a quiet room): mutes the microphone and shows
   a text box above the buttons. What you type is sent as your turn — the reply
   is **spoken** as usual, with captions and Undo — Enter sends, Shift+Enter is a
@@ -107,11 +119,11 @@ the state, and the line under that says what a tap on the picture does.
   over a long reply stops it without starting a new turn.
 - Keyboard: **Space** mutes/unmutes the microphone from anywhere on the screen
   (on a focused button too — the button is not pressed; **Enter** still presses
-  it), **T** opens and closes the text box, **O** opens the Output menu (where
-  the button is shown), **U** is Undo and **Esc** hangs up. The letters and
+  it), **T** opens and closes the text box, **S** mutes and unmutes the speaker, **O** opens its
+  options menu, **U** is Undo and **Esc** hangs up. The letters and
   Space are left alone while you type in the text box, over the quick sheet and
   the Output menu, and with Ctrl, Alt or Cmd held. Hover a button (or Tab to it)
-  and a small tooltip shows its key, e.g. "Mute (Space)", "Type (T)", "Hang up
+  and a small tooltip shows its key, e.g. "Mute (Space)", "Type (T)", "Mute speaker (S)", "Hang up
   (Esc)"; touch screens have no hover, so they show none. Tab stays inside the
   voice chat screen and focus returns to the microphone button afterwards.
 - **Mute is the microphone only.** A reply that is playing — from the server or

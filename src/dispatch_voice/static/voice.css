@@ -210,7 +210,7 @@ body.drive-open { overflow: hidden; }
 .drive-road-icon .rail-icon { width: 26px; height: 26px; }
 .drive-road:hover .drive-road-icon { background: var(--bg-hover); }
 .drive-road:active .drive-road-icon { transform: scale(.94); }
-.drive-pause[data-muted="1"] .drive-road-icon { background: var(--text-primary); color: var(--bg-primary); border-color: transparent; }
+.drive-pause[data-muted="1"] .drive-road-icon, .drive-output[data-muted="1"] .drive-road-icon { background: var(--text-primary); color: var(--bg-primary); border-color: transparent; }
 .drive-type[aria-pressed="true"] .drive-road-icon {
   background: var(--accent-subtle); color: var(--accent-text);
   border-color: color-mix(in oklab, var(--accent-text) 45%, transparent);
@@ -246,6 +246,9 @@ body.drive-open { overflow: hidden; }
 /* Output (1.3.0): a route picker over the buttons, desktop browsers only
    (AudioContext.setSinkId); phones route audio themselves. */
 .drive-bar { position: relative; }
+/* Speaker button: a long press must not select text or open the browser's own menu. */
+.drive-output { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+.drive-output-note { padding: 4px 10px 8px; font-size: 13px; color: var(--text-muted); }
 .drive-output-menu {
   position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%);
   min-width: 240px; max-width: min(360px, calc(100vw - 32px)); z-index: 2;
@@ -304,7 +307,7 @@ body.drive-open { overflow: hidden; }
 @media (forced-colors: active) {
   .drive-seg-btn[aria-checked="true"] { outline: 2px solid CanvasText; outline-offset: -2px; }
   .drive-road-icon { forced-color-adjust: none; background: Canvas; color: CanvasText; border-color: CanvasText; }
-  .drive-pause[data-muted="1"] .drive-road-icon, .drive-type[aria-pressed="true"] .drive-road-icon,
+  .drive-pause[data-muted="1"] .drive-road-icon, .drive-output[data-muted="1"] .drive-road-icon, .drive-type[aria-pressed="true"] .drive-road-icon,
   .drive-end .drive-road-icon { background: Highlight; color: HighlightText; border-color: Highlight; }
   .drive-overlay [data-tip]::after { forced-color-adjust: none; background: Canvas; color: CanvasText; border-color: CanvasText; box-shadow: none; }
 }
