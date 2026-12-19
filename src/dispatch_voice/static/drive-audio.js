@@ -343,7 +343,8 @@ export function createDriveAudio({
   let localSpeaking = false;
   let phoneMutedUntil = 0;     // the mic stays zeroed this long after the phone voice stops
   /** True while the phone voice speaks and for PHONE_VOICE_MUTE_TAIL_MS after (half-duplex). */
-  const micHalfDuplex = () => localSpeaking || now() < phoneMutedUntil;
+  // With the speaker muted (phone volume 0) the phone voice makes no sound, so there is no echo to keep out.
+  const micHalfDuplex = () => (localSpeaking || now() < phoneMutedUntil) && !(Number(phoneVolume()) <= 0);
 
   const duck = B.createOptimisticDuck ? B.createOptimisticDuck({
     apply: (on, info = {}) => {
@@ -1292,6 +1293,15 @@ export function createDriveAudio({
     get localSpeaking() { return localSpeaking; },
     /** The phone voice speaks (or just stopped): the mic is being zeroed. */
     get micHalfDuplex() { return micHalfDuplex(); },
+    /**
+     * The speaker was muted or unmuted: the sentence the phone voice is speaking now restarts at the
+     * new volume (an utterance's volume cannot change mid-way). Same path as `resume {rewind}`: the
+     * old utterance's events go stale, the sentence record stays, so `say_end` / `playback_done`
+     * are reported once, from the restarted utterance. Nothing is sent.
+     */
+    phoneVolumeChanged() {
+      if (localVoice && localVoice.current() && !phoneResetPending) localVoice.respeak();
+    },
     get phoneOk() { return phoneOk(); },
     get ring() { return ring; },
     /** For tests: the sentence records in arrival order. */

@@ -62,6 +62,7 @@ function world({ settings = {}, voices = VOICES, synth = fakeSynth(VOICES), effe
     isOpen: () => open,
     micPost: (m) => mic.push(m),
     setDuckGain: (v) => gains.push(v),
+    phoneVolume: () => w.volume,
     settings: () => s,
     lang: () => 'en', android: false, effectiveType,
     synth, Utterance: FakeUtterance, codecs,
@@ -83,6 +84,7 @@ function world({ settings = {}, voices = VOICES, synth = fakeSynth(VOICES), effe
   if (voices) a.setVoices(voices);
   const out = new Float32Array(128);
   const w = {
+    volume: 1,                       // the phone voice's volume (0 = the Speaker button's mute)
     a, clock, sent, bins, mic, gains, ui, core, port, synth, settings: s, codecLog,
     open() { open = true; return a.opened(); },
     close() { open = false; a.closed(); },
@@ -1137,6 +1139,33 @@ test('F1: the zeroing also covers the offline ring (replayed later) and a v2 ser
   v2.micFrame(320, 500);
   assert.equal(v2.bins.at(-1).byteLength, 640, 'same length');
   assert.ok([...new Uint8Array(v2.bins.at(-1))].every((b) => b === 0), 'v2: zeroed while the phone speaks');
+});
+
+test('F1: with the speaker muted (phone volume 0) the phone voice makes no echo, so the mic is not zeroed; unmuted it is zeroed as before; the mid-sentence restart is one sentence, reported once', () => {
+  const w = world({ settings: { slowLink: 'always_phone' } });
+  w.open(); w.readyV3();
+  w.volume = 0;
+  w.a.frame({ type: 'say', gen: 0, seq: 1, text: 'Phone only.', kind: 'reply', message_id: 'm1', t: 1 });
+  w.clock.advance(100);
+  w.synth.start();
+  assert.equal(w.a.localSpeaking, true);
+  w.micFrame(0, 500);
+  assert.ok(upBytes(w.bins.at(-1)).some((b) => b !== 0), 'muted: the mic frame goes up unzeroed');
+  // Unmuted mid-sentence: the sentence restarts audible, and the mic is zeroed again from that moment.
+  w.volume = 1;
+  const cancels = w.synth.cancels;
+  w.a.phoneVolumeChanged();
+  assert.equal(w.synth.cancels, cancels + 1, 'the sentence is restarted');
+  w.micFrame(320, 500);
+  assert.ok(upBytes(w.bins.at(-1)).every((b) => b === 0), 'unmuted: zeroed as before');
+  w.clock.advance(100);
+  assert.equal(w.synth.spoken.at(-1).volume, 1, 'the restart is audible');
+  assert.equal(w.synth.spoken.length, 2);
+  w.synth.start();
+  w.a.frame({ type: 'say_end', gen: 0, message_id: 'm1', last_seq: 1 });
+  w.synth.end();
+  w.tick(1000);
+  assert.equal(w.frames('playback_done').length, 1, 'reported once');
 });
 
 test('F1: {speech:true} during half-duplex never reaches the UI ("hearing you" for the echo); levels still flow; after the tail it does', () => {

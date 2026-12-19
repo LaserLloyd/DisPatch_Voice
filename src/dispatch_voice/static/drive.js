@@ -1056,8 +1056,6 @@ export function openDrive(thread, ctx) {
     }
     // The text box is out and nothing plays: say so, instead of "tap to unmute".
     if (composeOpen && s === 'paused' && !replyOn()) hintText = t('drive.hint_type');
-    // The speaker is muted while a reply plays: the state word says "Speaking", the hint says there is no sound.
-    if (speakerMuted && replyOn()) hintText = t('drive.hint_speaker_off');
     hint.textContent = hintText;
     tip.hidden = !tipOn || TIPLESS.has(s);
     ring.setAttribute('aria-label', hintText ? `${word}. ${hintText}` : word);
@@ -1827,18 +1825,20 @@ export function openDrive(thread, ctx) {
     outputBtn.dataset.tip = t('drive.speaker_tip', { label: speakerMuted ? t('drive.speaker_unmute') : t('drive.speaker_mute'), key: 'S' });
     outputBtn.dataset.muted = speakerMuted ? '1' : '0';
     outputBtn.removeAttribute('aria-pressed');
-    outputBtn.setAttribute('aria-label', t(speakerMuted ? 'drive.speaker_off_aria' : 'drive.speaker_on_aria'));
-    outputBtn.setAttribute('aria-haspopup', 'menu');
-    outputBtn.setAttribute('aria-expanded', String(!!outputMenu));
+    // What a tap does and where the options are; where an output can be chosen, also the current device.
+    const name = outputPossible && cur.label ? ` ${t('drive.output_aria_now', { name: cur.label })}` : '';
+    outputBtn.setAttribute('aria-label', t(speakerMuted ? 'drive.speaker_off_aria' : 'drive.speaker_on_aria') + name);
   }
   /** Tap, click, S or the menu's first item: the speaker off or on. Device side only, nothing is sent. */
   function toggleSpeaker() {
     quiet.heard();
     speakerMuted = !speakerMuted;
     setSpeakerGain(!speakerMuted);
+    audio.phoneVolumeChanged();
     paintOutput();
     paint();
-    announce(t(speakerMuted ? 'drive.speaker_off_announce' : 'drive.speaker_on_announce'));
+    // "Replies are shown as text" only where captions are on.
+    announce(t(!speakerMuted ? 'drive.speaker_on_announce' : settings.captions ? 'drive.speaker_off_announce' : 'drive.speaker_off'));
   }
   /** The output devices as of now, and the button's word with them. */
   async function refreshOutputs() {
@@ -2126,11 +2126,14 @@ export function openDrive(thread, ctx) {
   outputBtn.addEventListener('pointermove', (e) => {
     if (pressAt && Math.hypot((e.clientX || 0) - pressAt.x, (e.clientY || 0) - pressAt.y) > LONG_PRESS_SLOP) cancelPress();
   });
-  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) outputBtn.addEventListener(ev, cancelPress);
+  for (const ev of ['pointerup', 'pointerleave']) outputBtn.addEventListener(ev, cancelPress);
+  // Android: a long press ends in contextmenu + pointercancel and no click, so the flag goes here too.
+  outputBtn.addEventListener('pointercancel', () => { cancelPress(); longFired = false; });
   outputBtn.addEventListener('contextmenu', (e) => { e.preventDefault(); cancelPress(); quiet.heard(); openOutputMenu(); });
   outputBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (longFired) { longFired = false; return; }           // the release of a long press is not a tap
+    if (longFired && e.detail !== 0) { longFired = false; return; }   // the release of a long press is not a tap (a key's click, detail 0, is)
+    longFired = false;
     toggleSpeaker();
   });
   endBtn.addEventListener('click', () => close());

@@ -1745,7 +1745,7 @@ test('overlay: a remembered output is named on the button from the start, not on
       const btn = o.overlay.querySelector('.drive-output');
       assert.equal(btn.hidden, false);
       assert.equal(btn.textContent, EN.drive.output_bluetooth);
-      assert.equal(btn.getAttribute('aria-label'), EN.drive.speaker_on_aria);
+      assert.equal(btn.getAttribute('aria-label'), `${EN.drive.speaker_on_aria} ${EN.drive.output_aria_now.replace('{name}', 'Headphones (Bluetooth)')}`, 'the label names the current output');
     } finally { o.d.close(); o.restore(); saveDriveSettings(globalThis.localStorage, { sinkId: '' }); }
   }, world.globals);
 });
@@ -1823,7 +1823,9 @@ test('overlay: a click on Speaker mutes only the device: master gain 0, lit, the
       assert.deepEqual(player.port.posted.slice(posted), [], 'the player is not touched');
       assert.equal(player.core.paused, false);
       assert.equal(o.word(), EN.drive.state_speaking, 'the state word is as it was');
-      assert.equal(o.overlay.querySelector('.drive-hint').textContent, EN.drive.hint_speaker_off);
+      assert.notEqual(o.overlay.querySelector('.drive-hint').textContent, EN.drive.speaker_off, 'the hint line is not replaced');
+      assert.equal(btn.hasAttribute('aria-haspopup'), false);
+      assert.equal(btn.hasAttribute('aria-expanded'), false);
       // The reply plays on, silently, and is reported as played.
       o.ws.msg({ type: 'audio_end', gen: 0, seq: 1, kind: 'reply' });
       o.ws.msg({ type: 'say_end', gen: 0, message_id: 'm-1', last_seq: 1 });
@@ -1837,6 +1839,20 @@ test('overlay: a click on Speaker mutes only the device: master gain 0, lit, the
       assert.equal(btn.textContent, EN.drive.output);
       assert.equal(await said(o), EN.drive.speaker_on_announce);
     } finally { o.d.close({ quiet: true }); o.restore(); }
+  }, world.globals);
+});
+
+test('overlay: the mute announcement claims captions only when they are on', dom, async () => {
+  const world = fakeAudioWorld();
+  await withDom(async () => {
+    saveDriveSettings(globalThis.localStorage, { captions: false });
+    const o = await openOverlay(world);
+    try {
+      o.overlay.querySelector('.drive-output').click();
+      assert.equal(await said(o), EN.drive.speaker_off);
+      o.overlay.querySelector('.drive-output').click();
+      assert.equal(await said(o), EN.drive.speaker_on_announce);
+    } finally { o.d.close({ quiet: true }); o.restore(); saveDriveSettings(globalThis.localStorage, { captions: true }); }
   }, world.globals);
 });
 
@@ -1859,7 +1875,7 @@ test('overlay: a tone played while the speaker is muted goes through the muted m
   }, world.globals);
 });
 
-test('overlay: the phone voice gets volume 0 for utterances made while the speaker is muted; the one in progress is not cancelled', dom, async (t) => {
+test('overlay: muting the speaker restarts the phone-voice sentence in progress silent and unmuting restarts it audible; the sentence is reported once', dom, async (t) => {
   const world = fakeAudioWorld();
   const synth = fakeSynth([{ voiceURI: 'v-en', name: 'English', lang: 'en-US', localService: true, default: true }]);
   await withDom(async () => {
@@ -1875,24 +1891,37 @@ test('overlay: the phone voice gets volume 0 for utterances made while the speak
       assert.equal(synth.spoken[0].volume, 1, 'unmuted: full volume');
       synth.start();
       advance(t, 300, 250);
+      // Muted mid-sentence: the sentence restarts silent (same path as resume {rewind}).
       const cancels = synth.cancels;
-      o.overlay.querySelector('.drive-output').click();
+      const btn = o.overlay.querySelector('.drive-output');
+      btn.click();
       advance(t, 300, 100);
-      assert.equal(synth.cancels, cancels, 'the utterance in progress is not cancelled');
-      assert.ok(synth.current);
+      assert.equal(synth.cancels, cancels + 1, 'the sentence in progress is restarted');
+      assert.equal(synth.spoken.length, 2);
+      assert.equal(synth.spoken[1].text, 'This sentence is late.');
+      assert.equal(synth.spoken[1].volume, 0, 'silent from the restart');
+      synth.start();
+      advance(t, 300, 100);
+      // Unmuted mid-sentence: restarts audible.
+      btn.click();
+      advance(t, 300, 100);
+      assert.equal(synth.spoken.length, 3);
+      assert.equal(synth.spoken[2].volume, 1, 'audible from the restart');
+      synth.start();
+      advance(t, 300, 100);
+      // The sentence's accounting is reported once, however many restarts it had.
+      o.ws.msg({ type: 'say_end', gen: 0, message_id: 'm1', last_seq: 1 });
       synth.end();
-      advance(t, 300, 100);
+      advance(t, 1000, 100);
+      assert.equal(o.ws.frames('playback_done').length, 1, 'playback_done once');
+      const heardMs = o.ws.frames('heard').filter((f) => f.seq === 1).map((f) => f.played_ms);
+      assert.deepEqual(heardMs, [...heardMs].sort((x, y) => x - y), 'the periodic `heard` reports never go backwards');
+      // A muted next sentence is silent from its start.
+      btn.click();
       o.ws.msg({ type: 'say', gen: 0, seq: 2, text: 'And a second one.', kind: 'reply', message_id: 'm1', t: 2 });
       advance(t, 600, 100);
-      assert.equal(synth.spoken.length, 2);
-      assert.equal(synth.spoken[1].volume, 0, 'a new utterance while muted is silent');
-      synth.start(); synth.end();
-      advance(t, 300, 100);
-      o.overlay.querySelector('.drive-output').click();          // unmuted: the next one is audible again
-      o.ws.msg({ type: 'say', gen: 0, seq: 3, text: 'A third one.', kind: 'reply', message_id: 'm1', t: 3 });
-      advance(t, 600, 100);
-      assert.equal(synth.spoken.at(-1).text, 'A third one.');
-      assert.equal(synth.spoken.at(-1).volume, 1);
+      assert.equal(synth.spoken.at(-1).text, 'And a second one.');
+      assert.equal(synth.spoken.at(-1).volume, 0);
     } finally { t.mock.timers.reset(); o.d.close({ quiet: true }); o.restore(); }
   }, { ...world.globals, speechSynthesis: synth, SpeechSynthesisUtterance: FakeUtterance, performance: mockPerf() });
 });
@@ -1916,7 +1945,7 @@ test('overlay: a long press opens the options menu and does not toggle; a short 
       t.mock.timers.tick(2);
       await settle();
       assert.ok(q('.drive-output-menu'), 'the menu opens at 500 ms');
-      ptr(btn, 'pointerup'); btn.click();
+      ptr(btn, 'pointerup'); ptrClick(btn);
       assert.equal(masterOf(world).gain.value, 0, 'the release did not toggle');
       q('.drive-output-mute').click();                        // close it again (unmutes)
       assert.equal(masterOf(world).gain.value, 1);
@@ -1931,6 +1960,12 @@ test('overlay: a long press opens the options menu and does not toggle; a short 
       assert.equal(masterOf(world).gain.value, 0);
       down(btn); ptr(btn, 'pointerup'); btn.click();
       assert.equal(masterOf(world).gain.value, 1, 'the next tap toggles');
+      // Android: a long press ends in contextmenu + pointercancel and no click; a keyboard click (detail 0) still toggles.
+      down(btn); t.mock.timers.tick(600); await settle(); ptr(btn, 'pointercancel');
+      q('.drive-output-mute').click();                        // close the menu (unmutes)
+      const g0 = masterOf(world).gain.value;
+      btn.dispatchEvent(Object.assign(new Event('click', { bubbles: true, cancelable: true }), { detail: 0 }));
+      assert.equal(masterOf(world).gain.value, g0 === 1 ? 0 : 1, 'a keyboard activation after the cancelled long press toggles');
     } finally { t.mock.timers.reset(); o.d.close({ quiet: true }); o.restore(); }
   }, world.globals);
 });
@@ -2008,6 +2043,8 @@ test('overlay: with an output choice the menu lists Mute speaker first, then the
 // ------------------------- the call screen: shortcuts, tooltips, Mute = mic only ---
 
 /** Right click on the Speaker button: its options menu. */
+/** A click from a pointer (detail 1), as opposed to a key's activation (detail 0). */
+const ptrClick = (btn) => btn.dispatchEvent(Object.assign(new Event('click', { bubbles: true, cancelable: true }), { detail: 1 }));
 const openMenu = (btn) => btn.dispatchEvent(new Event('contextmenu', { bubbles: true, cancelable: true }));
 const key = (type, k, extra = {}) => new KeyboardEvent(type, { key: k, code: k === ' ' ? 'Space' : `Key${String(k).toUpperCase()}`, bubbles: true, cancelable: true, ...extra });
 /** Press and release `k` on `target`: the two events, so a test can read both default actions. */
