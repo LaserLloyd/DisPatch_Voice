@@ -811,6 +811,19 @@ export function openDrive(thread, ctx) {
   let offlineTicker = null;
   let closed = false;
   let listening = !settings.typedInput;   // the listener wants the mic on ("Type instead of talking" opens muted)
+  // Muted with the Mute button (1.7.1): silence is sent in place of the microphone. While a
+  // sentence may still be on its way (`micLocalTold` false) the server is told nothing, so it
+  // ends that sentence the ordinary way, on the silence. Once the silence has gone up (the mic
+  // gate closed, or nothing was being said) the server is told with a bare `pause`, as before
+  // 1.7.1: a muted chat must not keep the DisPatch session from locking. Both false for every
+  // other way the mic goes off.
+  let micLocal = false;
+  let micLocalTold = false;
+  let micLocalAt = 0;                 // when the Mute button was pressed
+  let micFrameAt = 0;                 // the last frame the mic worklet posted (the gate is open, or off)
+  let micLocalTimer = null;
+  let micLocalHoldUntil = 0;          // after a reconnect: not before the replayed audio has gone up
+  let micGateOn = false;              // the mic gate as the engine set it (`ready.gate`; off for v2)
   let pausedByHide = false;
   let wakeLock = null;
   let state = 'connecting';
@@ -870,6 +883,7 @@ export function openDrive(thread, ctx) {
     if (ws && ws.readyState === 1) ws.send(buf);
   }
   function micPost(m) {
+    if (m && m.gate && 'on' in m.gate) micGateOn = !!m.gate.on;      // (settleLocalMute)
     if (node) { try { node.port.postMessage(m); } catch { /* gone */ } } else micQueue.push(m);
   }
 
@@ -1196,7 +1210,13 @@ export function openDrive(thread, ctx) {
           return;
         }
         // Frames (with their 16 kHz offsets), gate and speech edges: the engine's.
-        if (listening || !(d instanceof ArrayBuffer || (d && d.buf))) audio.micMessage(d);
+        // (Muted with the Mute button, the frames are silence and still go up: the server
+        // hears the pause that ends the listener's sentence.)
+        const isFrame = d instanceof ArrayBuffer || !!(d && d.buf);
+        if (isFrame) micFrameAt = Date.now();
+        if (listening || micLocal || !isFrame) audio.micMessage(d);
+        // The gate closed on a muted mic: the sentence's silence has gone up.
+        if (d && d.gate === 'closed') settleLocalMute(true);
       };
       node = n;
       // What the engine said before the worklet existed (a `ready` gate, hold, bias).
@@ -1207,7 +1227,7 @@ export function openDrive(thread, ctx) {
     const srcNode = ac.createMediaStreamSource(stream);
     srcNode.connect(node);
     node._src = srcNode;
-    node.port.postMessage({ enabled: listening });
+    node.port.postMessage(micLocal && !micLocalTold ? { enabled: true, muted: true } : { enabled: listening, muted: micLocal });
     // Not connected to the destination: the mic must never play back.
     micLive = true;
     maybeGreet();
@@ -1274,7 +1294,17 @@ export function openDrive(thread, ctx) {
       backoff = 0;
       audio.opened();
       hb.start({ armed: false });   // dead-man timer counts from `ready` (review L2)
-      if (listening) sendStart(); else { sendStart(); send({ type: 'pause' }); }
+      if (listening) sendStart();
+      else if (micLocal) {
+        // Muted with the Mute button, on a new socket: only `start`. What was said before the
+        // drop is replayed from the ring and must not meet a paused server; the server is told
+        // again once that has gone up (settleLocalMute).
+        sendStart();
+        micLocalTold = false;
+        micLocalAt = Date.now();
+        micLocalHoldUntil = micLocalAt + LOCAL_MUTE.reconnectMs;
+        if (micLocalTimer === null) micLocalTimer = setInterval(settleLocalMute, LOCAL_MUTE.tickMs);
+      } else { sendStart(); send({ type: 'pause' }); }
     };
     sock.onmessage = (e) => {
       if (ws !== sock) return;
@@ -1558,16 +1588,72 @@ export function openDrive(thread, ctx) {
   // ---- actions -------------------------------------------------------------
   /**
    * Mute = the microphone only (experience M7): a reply that is playing
-   * finishes; the screen says "Muted — still speaking". Sends ONLY `pause`.
+   * finishes; the screen says "Muted — still speaking".
+   *
+   * `local` (1.7.1; the Mute button, Space, the tap): the microphone is muted on
+   * this device and nothing else happens. The worklet sends silence in place of
+   * the room, and a sentence the listener was in the middle of ends the ordinary
+   * way, on the silence that follows it; only then is the server told (`pause`,
+   * see settleLocalMute). With nothing being said that is at once. (Until 1.7.0
+   * the button sent `pause` straight away, and the server dropped that sentence:
+   * speak, mute against a noisy room, and no answer came.)
+   * Without it (the Type button, Settings, the page hidden, auto-listen off) the
+   * microphone goes off and the server is told at once: sends ONLY `pause`.
    */
-  function setListening(on) {
+  const LOCAL_MUTE = Object.freeze({
+    tickMs: 250,
+    idleMs: 300,        // no mic frame this long: the gate is closed, nothing is on its way
+    flowMs: 3000,       // no gate (a v2 server), frames never stop: this much silence has gone up
+    reconnectMs: 5000,  // a new socket: the audio the ring replays must reach the server first
+    maxMs: 20000,       // a server that never leaves hearing/transcribing does not keep the mic open
+  });
+  function stopLocalMuteTimer() {
+    if (micLocalTimer !== null) { clearInterval(micLocalTimer); micLocalTimer = null; }
+  }
+  /**
+   * Muted with the Mute button: tell the server once the sentence's silence has gone up.
+   * `gateClosed`: the mic gate just closed (it never closes while the server says
+   * hearing or transcribing), so that is now.
+   */
+  function settleLocalMute(gateClosed = false) {
+    if (!micLocal || micLocalTold || closed) { stopLocalMuteTimer(); return; }
+    const now = Date.now();
+    // Not while there is no server to tell (a drop), and after a reconnect not before the
+    // audio the ring replays has gone up: a `pause` ahead of it would drop that sentence.
+    if (!ready || now < micLocalHoldUntil) return;
+    const age = now - micLocalAt;
+    const busy = state === 'hearing' || state === 'transcribing';
+    const quietLine = now - micFrameAt >= LOCAL_MUTE.idleMs;
+    // With the gate on, the gate decides (it closes after the hangover, never while the server
+    // says hearing or transcribing); the fixed wait is only for a line whose frames never stop.
+    const flowed = !micGateOn && age >= LOCAL_MUTE.flowMs;
+    if (!(gateClosed || age >= LOCAL_MUTE.maxMs || (!busy && (quietLine || flowed)))) return;
+    micLocalTold = true;
+    stopLocalMuteTimer();
+    if (node) node.port.postMessage({ enabled: false });
+    audio.micPaused(true);
+    send({ type: 'pause' });
+  }
+  function setListening(on, { local = false } = {}) {
     listening = on;
-    if (node) node.port.postMessage({ enabled: on });
-    audio.micPaused(!on);
-    if (!on) {
+    micLocal = !on && local;
+    micLocalTold = false;
+    micLocalHoldUntil = 0;
+    stopLocalMuteTimer();
+    if (micLocal) {
+      micLocalAt = Date.now();
+      if (node) node.port.postMessage({ muted: true });
+      settleLocalMute();                  // nothing on its way: the server is told at once
+      if (!micLocalTold) micLocalTimer = setInterval(settleLocalMute, LOCAL_MUTE.tickMs);
+      paint();
+    } else if (!on) {
+      if (node) node.port.postMessage({ enabled: false });
+      audio.micPaused(true);
       send({ type: 'pause' });
       paint();
     } else {
+      if (node) node.port.postMessage({ enabled: true, muted: false });
+      audio.micPaused(false);
       // Back to talking: a text box opened by the Type button goes away; with
       // "Type instead of talking" on it stays (both ways of asking are wanted).
       if (composeOpen && !settings.typedInput) closeCompose();
@@ -1597,7 +1683,7 @@ export function openDrive(thread, ctx) {
     const act = tapAction(shown.state, { playing: replyOn(), resumable: resumable() });
     if (act === 'interrupt') { interrupt(); return; }
     if (act === 'continue') { stoppedAt = 0; send({ type: 'replay_last' }); paint(); return; }
-    if (act === 'pause') { setListening(false); return; }
+    if (act === 'pause') { setListening(false, { local: true }); return; }
     if (act === 'resume') { setListening(true); return; }
     // cancel → the server barges in (gen + 1) and abandons the turn.
     if (act === 'cancel') {
@@ -1905,7 +1991,7 @@ export function openDrive(thread, ctx) {
       if (outputMenu || state === 'stopped') return;   // the picture's tap is Try again here
       e.preventDefault();
       if (e.repeat) return;                            // a held key is one toggle
-      quiet.heard(); setListening(!listening);
+      quiet.heard(); setListening(!listening, { local: true });
       return;
     }
     const k = String(e.key || '').toLowerCase();
@@ -1943,6 +2029,7 @@ export function openDrive(thread, ctx) {
     hb.stop();
     eotTone.cancel();
     clearInterval(quietTicker);
+    stopLocalMuteTimer();
     clearInterval(activityTicker);
     clearTimeout(reconnectTimer);
     clearInterval(thinkingTicker); clearInterval(undoTicker); clearInterval(offlineTicker);
@@ -1973,7 +2060,7 @@ export function openDrive(thread, ctx) {
   }
 
   ring.addEventListener('click', tap);
-  pauseBtn.addEventListener('click', () => { quiet.heard(); if (state === 'stopped') retry(); else setListening(!listening); });
+  pauseBtn.addEventListener('click', () => { quiet.heard(); if (state === 'stopped') retry(); else setListening(!listening, { local: true }); });
   typeBtn.addEventListener('click', toggleCompose);
   outputBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleOutputMenu(); });
   endBtn.addEventListener('click', () => close());

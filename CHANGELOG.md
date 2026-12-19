@@ -4,6 +4,9 @@ All notable changes to DisPatch Voice.
 
 ## [Unreleased]
 
+### Fixed
+- **Mute only mutes the microphone.** The Mute button (also Space and the tap on the picture) now works on your device: from the press on, silence is sent in place of the microphone, and nothing else changes. Before, the button told the server straight away, which threw away the sentence you were in the middle of: in a noisy room (other voices keep your sentence open) you spoke, muted, and no answer came. Now what you said before muting ends on the silence that follows, as any sentence does, and the answer is spoken while you stay muted; unmute within a moment and you carry on with the sentence. The server is told the microphone is off only once that silence has gone up (at once if you were not speaking), so a muted chat left alone still lets DisPatch lock. The Type button, Settings and a hidden page switch the microphone off as before.
+
 ## [1.7.0] — 2026-12-03
 
 ### Changed

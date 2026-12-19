@@ -444,6 +444,164 @@ function sayWithAudio(ws, { seq = 1, gen = 0, text = 'Hello.', role = 'character
   }
 }
 
+// ---- 1.7.1: the Mute button mutes the microphone on this device --------------
+// The worklet sends silence in place of the room; the server is told (`pause`) only once the
+// silence that ends the listener's sentence has gone up. With nothing being said that is at
+// once, which every older Mute test in this file covers (one `pause`, the worklet off).
+const micFrame = (world) => world.mic.port.onmessage({ data: { off: 0, buf: new Int16Array(320).buffer } });
+const upFrames = (ws) => ws.sent.filter((f) => f instanceof ArrayBuffer || ArrayBuffer.isView(f)).length;
+const micPosts = (world, from) => world.mic.port.posted.slice(from);
+
+test('overlay: Mute in the middle of a sentence sends silence and no `pause` until the mic gate closes', dom, async () => {
+  const world = fakeAudioWorld();
+  await withDom(async () => {
+    const o = await openOverlay(world);
+    try {
+      o.ws.msg({ type: 'state', state: 'hearing' });
+      micFrame(world);                                           // the gate is open: words are going up
+      const up = upFrames(o.ws);
+      assert.ok(up >= 1);
+      const sent = o.ws.sent.length;
+      const posted = world.mic.port.posted.length;
+      o.overlay.querySelector('.drive-pause').click();           // Mute
+      assert.deepEqual(micPosts(world, posted), [{ muted: true }], 'silence in place of the room; the mic is not switched off');
+      assert.equal(o.overlay.dataset.state, 'paused');
+      assert.equal(o.overlay.querySelector('.drive-pause').dataset.muted, '1');
+      micFrame(world); micFrame(world);                          // the hangover: silence
+      assert.equal(upFrames(o.ws), up + 2, 'the silence the server needs to end the sentence goes up');
+      assert.equal(o.ws.frames('pause').length, 0, 'the sentence is not thrown away');
+      // The server ends the turn the ordinary way; its states do not unmute the screen.
+      o.ws.msg({ type: 'eot', reason: 'silence', upto: 0 });
+      o.ws.msg({ type: 'state', state: 'thinking' });
+      assert.equal(o.overlay.dataset.state, 'paused');
+      // The gate closes: now the server is told, once.
+      world.mic.port.onmessage({ data: { gate: 'closed', off: 960 } });
+      assert.deepEqual(o.ws.sent.slice(sent).filter((f) => f && f.type && !['ping', 'heard'].includes(f.type)).map((f) => f.type), ['pause']);
+      assert.deepEqual(world.mic.port.posted.at(-1), { enabled: false });
+      world.mic.port.onmessage({ data: { gate: 'closed', off: 960 } });
+      assert.equal(o.ws.frames('pause').length, 1);
+      // Unmute: `start`, the microphone back.
+      o.overlay.querySelector('.drive-pause').click();
+      assert.equal(o.ws.sent.at(-1).type, 'start');
+      assert.deepEqual(world.mic.port.posted.at(-1), { enabled: true, muted: false });
+    } finally { o.d.close({ quiet: true }); o.restore(); }
+  }, world.globals);
+});
+
+test('overlay: Unmute before the sentence\'s silence is over: the server never hears of the mute', dom, async () => {
+  const world = fakeAudioWorld();
+  await withDom(async () => {
+    const o = await openOverlay(world);
+    try {
+      o.ws.msg({ type: 'state', state: 'hearing' });
+      micFrame(world);
+      o.overlay.querySelector('.drive-pause').click();           // Mute (a cough)
+      micFrame(world);
+      o.overlay.querySelector('.drive-pause').click();           // Unmute
+      assert.equal(o.ws.frames('pause').length, 0);
+      assert.deepEqual(world.mic.port.posted.at(-1), { enabled: true, muted: false });
+      world.mic.port.onmessage({ data: { gate: 'closed', off: 960 } });      // a later, ordinary gate close
+      assert.equal(o.ws.frames('pause').length, 0, 'an unmuted mic never pauses on a gate close');
+    } finally { o.d.close({ quiet: true }); o.restore(); }
+  }, world.globals);
+});
+
+test('overlay: Mute with frames that never stop (no gate): told after the silence, never while the server is still hearing, at the latest after 20 s', dom, async (t) => {
+  const world = fakeAudioWorld();
+  await withDom(async () => {
+    t.mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'], now: 2_000_000 });
+    const o = await openOverlay(world);
+    // (every 100 ms a frame, so the line is never quiet: the no-gate case)
+    const run = (ms) => { for (let i = 0; i < ms / 100; i++) { micFrame(world); advance(t, 100, 100); } };
+    try {
+      o.ws.msg({ type: 'state', state: 'hearing' });
+      micFrame(world);
+      o.overlay.querySelector('.drive-pause').click();           // Mute
+      run(4000);
+      assert.equal(o.ws.frames('pause').length, 0, 'the server still says hearing: the sentence is not over');
+      o.ws.msg({ type: 'state', state: 'thinking' });
+      run(500);
+      assert.equal(o.ws.frames('pause').length, 1, 'the turn has ended and 3 s of silence went up');
+      assert.deepEqual(world.mic.port.posted.at(-1), { enabled: false });
+      // A server that never leaves hearing does not keep a muted mic line open.
+      o.overlay.querySelector('.drive-pause').click();           // Unmute
+      o.ws.msg({ type: 'state', state: 'hearing' });
+      micFrame(world);
+      o.overlay.querySelector('.drive-pause').click();           // Mute
+      run(19000);
+      assert.equal(o.ws.frames('pause').length, 1);
+      run(1500);
+      assert.equal(o.ws.frames('pause').length, 2);
+    } finally { o.d.close({ quiet: true }); o.restore(); }
+  }, world.globals);
+});
+
+test('overlay: Mute with the gate on waits for the gate, however long the frames keep coming', dom, async (t) => {
+  const world = fakeAudioWorld();
+  await withDom(async () => {
+    t.mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'], now: 2_500_000 });
+    const o = await openOverlay(world);
+    const run = (ms) => { for (let i = 0; i < ms / 100; i++) { micFrame(world); advance(t, 100, 100); } };
+    try {
+      o.ws.msg({ type: 'ready', proto: 3, sid: 'aaaa', sample_rate_in: 16000, gate: { pre_roll_ms: 300, hangover_s: 2.5 } });
+      micFrame(world);                                           // speech the server has not reported yet (a slow link)
+      o.overlay.querySelector('.drive-pause').click();           // Mute
+      run(6000);
+      assert.equal(o.ws.frames('pause').length, 0, 'the gate is still open: no fixed wait with a gate');
+      world.mic.port.onmessage({ data: { gate: 'closed', off: 960 } });
+      assert.equal(o.ws.frames('pause').length, 1);
+    } finally { o.d.close({ quiet: true }); o.restore(); }
+  }, world.globals);
+});
+
+test('overlay: muted, then the link drops and comes back: only `start` on the new socket, `pause` after the replayed audio has had its time', dom, async (t) => {
+  const world = fakeAudioWorld();
+  await withDom(async () => {
+    t.mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'], now: 3_500_000 });
+    const o = await openOverlay(world);
+    const types = (ws) => ws.sent.filter((f) => f && f.type && !['ping', 'heard', 'link', 'cursor'].includes(f.type)).map((f) => f.type);
+    try {
+      o.ws.msg({ type: 'ready', proto: 3, sid: 'aaaa', sample_rate_in: 16000, gate: { pre_roll_ms: 300, hangover_s: 2.5 } });
+      o.overlay.querySelector('.drive-pause').click();           // Mute with nothing on its way: told at once
+      assert.equal(o.ws.frames('pause').length, 1);
+      o.ws.drop(1006);
+      advance(t, 3000);
+      const ws = world.ws();
+      assert.notEqual(ws, o.ws, 'reconnected');
+      ws.open();
+      assert.deepEqual(types(ws), ['start'], 'no `pause` ahead of what the ring replays');
+      ws.msg({ type: 'ready', proto: 3, sid: 'bbbb', sample_rate_in: 16000, gate: { pre_roll_ms: 300, hangover_s: 2.5 } });
+      advance(t, 4000, 250);
+      assert.ok(!types(ws).includes('pause'), 'still inside the replay time');
+      // The replayed sentence is being heard: the server says so, and the mute waits for it.
+      ws.msg({ type: 'state', state: 'hearing' });
+      advance(t, 3000, 250);
+      assert.ok(!types(ws).includes('pause'));
+      ws.msg({ type: 'state', state: 'thinking' });
+      advance(t, 500, 250);
+      assert.equal(types(ws).filter((x) => x === 'pause').length, 1, 'then the server is told, once');
+      assert.equal(o.overlay.querySelector('.drive-pause').dataset.muted, '1');
+    } finally { o.d.close({ quiet: true }); o.restore(); }
+  }, world.globals);
+});
+
+test('overlay: the Type button still switches the mic off at once and tells the server, a sentence or not', dom, async () => {
+  const world = fakeAudioWorld();
+  await withDom(async () => {
+    const o = await openOverlay(world);
+    try {
+      o.ws.msg({ type: 'state', state: 'hearing' });
+      micFrame(world);
+      const up = upFrames(o.ws);
+      o.overlay.querySelector('.drive-type').click();
+      assert.deepEqual(o.ws.sent.at(-1), { type: 'pause' });
+      assert.deepEqual(world.mic.port.posted.at(-1), { enabled: false });
+      micFrame(world);
+      assert.equal(upFrames(o.ws), up, 'nothing goes up with the microphone off');
+    } finally { o.d.close({ quiet: true }); o.restore(); }
+  }, world.globals);
+});
+
 test('overlay: Pause sends ONLY `pause`; a playing reply finishes under "Paused — still speaking"; the tap interrupts (M7)', dom, async () => {
   const world = fakeAudioWorld();
   await withDom(async () => {

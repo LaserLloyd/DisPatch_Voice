@@ -157,6 +157,84 @@ test('gate: never closes while the server says hearing/transcribing (hold)', () 
   assert.equal(port.messages.filter((m) => m.gate === 'closed').length, 1);
 });
 
+// ---- 1.7.1: {muted} — the Mute button. Silence in place of the microphone, nothing else.
+const allZero = (fs) => fs.every((f) => new Int16Array(f.buf).every((v) => v === 0));
+
+test('muted mid-sentence: every frame from the switch on is silence, the speech edge ends, the gate closes after the hangover', () => {
+  const { port, core, speech } = gatedCore({ hangoverS: 1 });
+  feed(core, speech(0.4));
+  assert.equal(core.open, true);
+  const floor = core.floor;
+  port.messages.length = 0;
+  core.onMessage({ muted: true });
+  const mutedAt = core.off;
+  feed(core, speech(0.9));                       // the listener (or the room) is still loud
+  const up = frames(port);
+  assert.ok(up.length >= 40, `${up.length} frames went up`);
+  assert.ok(allZero(up.filter((f) => f.off >= mutedAt)), 'nothing of the room left the worklet');
+  assert.equal(port.messages.filter((m) => m.speech === false).length, 1, 'the speech edge ended');
+  assert.equal(port.messages.filter((m) => m.gate === 'closed').length, 0, 'still inside the hangover');
+  feed(core, speech(0.3));
+  const closed = port.messages.find((m) => m.gate === 'closed');
+  assert.ok(closed, 'the gate closed after the hangover');
+  // The server heard about a hangover of silence after the last words: what its end of turn needs.
+  const silentMs = (closed.off - mutedAt) / 16;
+  assert.ok(silentMs >= 960 && silentMs <= 1080, `${silentMs} ms of silence sent`);
+  assert.equal(core.floor, floor, 'the room was not measured while muted');
+  // Closed and muted: loud input neither opens the gate nor is kept as pre-roll.
+  port.messages.length = 0;
+  feed(core, speech(1));
+  assert.equal(frames(port).length, 0);
+  assert.equal(port.messages.filter((m) => m.gate || m.speech).length, 0);
+  assert.equal(core.preRoll.length, 0);
+});
+
+test('muted: the gate still waits for the server while it says hearing/transcribing (hold), sending silence', () => {
+  const { port, core, speech } = gatedCore({ hangoverS: 0.5 });
+  feed(core, speech(0.3));
+  core.onMessage({ hold: true });
+  core.onMessage({ muted: true });
+  port.messages.length = 0;
+  feed(core, speech(2));
+  assert.equal(port.messages.filter((m) => m.gate === 'closed').length, 0);
+  assert.ok(frames(port).length >= 95 && allZero(frames(port).slice(1)));
+  core.onMessage({ hold: false });
+  feed(core, speech(0.05));
+  assert.equal(port.messages.filter((m) => m.gate === 'closed').length, 1);
+});
+
+test('unmuted: speech opens the gate again, and the pre-roll holds nothing from the muted time', () => {
+  const { port, core, noise, speech } = gatedCore({ hangoverS: 0.5 });
+  feed(core, noise(0.2));
+  core.onMessage({ muted: true });
+  feed(core, speech(1));                         // loud while muted: never sent, never kept
+  core.onMessage({ muted: false });
+  const unmutedAt = core.off;
+  port.messages.length = 0;
+  feed(core, speech(0.4));
+  const open = port.messages.find((m) => m.gate === 'open');
+  assert.ok(open, 'the gate opened on the first words after the unmute');
+  assert.ok(frames(port).every((f) => f.off >= unmutedAt - FRAME), 'no frame from before the unmute');
+});
+
+test('muted with the gate off (a v2 server): every frame is posted, as silence, and the level reads zero', () => {
+  const port = fakePort();
+  const core = new MicCore(port, 16000);
+  core.onMessage({ muted: true });
+  feed(core, sine(8000, 16000, 440, 0.5));       // 0.5 s
+  assert.equal(frames(port).length, 25);
+  assert.ok(allZero(frames(port)));
+  const levels = port.messages.filter((m) => typeof m.level === 'number');
+  assert.ok(levels.length >= 4 && levels.every((m) => m.level === 0));
+});
+
+test('processorOptions.muted starts the worklet muted', () => {
+  const port = fakePort();
+  const core = new MicCore(port, 16000, { muted: true });
+  feed(core, sine(3200, 16000, 440, 0.5));       // 0.2 s
+  assert.ok(frames(port).length >= 9 && allZero(frames(port)));
+});
+
 test('gate off (a v2 server): every frame is posted', () => {
   const port = fakePort();
   const core = new MicCore(port, 16000);

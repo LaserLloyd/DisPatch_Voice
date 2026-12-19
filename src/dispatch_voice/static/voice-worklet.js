@@ -13,6 +13,11 @@
 //                                              frame sent, so the uplink flushes its encoder
 //                   {speech: true|false}       energy edges (the optimistic duck listens)
 //   main → worklet  {enabled}                  false: nothing is posted, the clock keeps running
+//                   {muted}                    (1.7.1) the Mute button: every sample from here on is
+//                                              sent as silence. Nothing else changes: a sentence the
+//                                              listener was in the middle of gets the silence the
+//                                              server's end-of-turn decision needs (the hangover),
+//                                              then the gate closes and nothing more is sent
 //                   {gate: {on, preRollMs, hangoverS}}   on with `ready.gate`; off for v2
 //                   {localSpeaking}            the phone's voice is playing → echoBiasDb applies
 //                   {echoBiasDb}               extra dB the speech threshold needs during local speech
@@ -97,6 +102,7 @@ export class MicCore {
     this.sq = 0;
     this.sqN = 0;
     this.enabled = opts.enabled !== undefined ? !!opts.enabled : true;
+    this.muted = !!opts.muted;
     this.localSpeaking = false;
     this.echoBiasDb = Number(opts.echoBiasDb) || 0;
     this.hold = false;
@@ -142,6 +148,12 @@ export class MicCore {
       const en = !!d.enabled;
       if (en && !this.enabled) { this.preRoll = []; this.open = !this.gateOn; this.loudRun = 0; this.speech = false; }
       this.enabled = en;
+    }
+    if ('muted' in d) {
+      const mu = !!d.muted;
+      // Nothing heard on the other side of the switch is kept: no pre-roll from before it.
+      if (mu !== this.muted) { this.preRoll = []; this.loudRun = 0; }
+      this.muted = mu;
     }
     if ('gate' in d) this.setGate(d.gate);
     if ('localSpeaking' in d) this.localSpeaking = !!d.localSpeaking;
@@ -192,7 +204,7 @@ export class MicCore {
 
   sample(y) {
     const v = y > 1 ? 1 : y < -1 ? -1 : y;
-    if (this.enabled) { this.sq += v * v; this.sqN += 1; }
+    if (this.enabled) { if (!this.muted) this.sq += v * v; this.sqN += 1; }
     this.out[this.len++] = v < 0 ? v * 0x8000 : v * 0x7fff;
     if (this.len === FRAME) {
       this.frame();
@@ -204,10 +216,17 @@ export class MicCore {
   frame() {
     if (!this.enabled) return;          // the clock runs; nothing leaves the worklet
     const out = this.out;
-    let s = 0;
-    for (let i = 0; i < FRAME; i++) { const x = out[i] / 32768; s += x * x; }
-    const db = 10 * Math.log10(s / FRAME + 1e-12);
-    this.energy(db);
+    if (this.muted) {
+      // Muted: the frame is silence (also the part of it captured before the switch), and
+      // the room is not measured: the noise floor keeps the value it had.
+      out.fill(0);
+      this.quiet();
+    } else {
+      let s = 0;
+      for (let i = 0; i < FRAME; i++) { const x = out[i] / 32768; s += x * x; }
+      const db = 10 * Math.log10(s / FRAME + 1e-12);
+      this.energy(db);
+    }
     const off = this.off;
     if (!this.gateOn) {
       this.post(off);
@@ -218,7 +237,7 @@ export class MicCore {
         this.preRoll = [];
         this.port.postMessage({ gate: 'closed', off: (off + FRAME) >>> 0 });
       }
-    } else {
+    } else if (!this.muted) {
       this.preRoll.push({ off, buf: out.buffer.slice(0) });
       const keep = Math.max(0, Math.round(this.preRollMs / FRAME_MS));
       while (this.preRoll.length > keep) this.preRoll.shift();
@@ -240,6 +259,17 @@ export class MicCore {
   post(off) {
     const buf = this.out.buffer.slice(0);
     this.port.postMessage({ off, buf }, [buf]);
+  }
+
+  /** One muted frame for the speech edge and the gate: quiet, and the floor is left alone. */
+  quiet() {
+    this.loudRun = 0;
+    this.quietRun += 1;
+    if (this.sinceLoud !== Infinity) this.sinceLoud += FRAME_MS;
+    if (this.speech && this.quietRun >= GATE.closeFrames) {
+      this.speech = false;
+      this.port.postMessage({ speech: false });
+    }
   }
 
   energy(db) {

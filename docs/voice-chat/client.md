@@ -40,6 +40,16 @@ the state, and the line under that says what a tap on the picture does.
 - **Mute mutes only the microphone.** A reply that is already playing
   finishes; the screen says **"Muted — still speaking"** and a tap on the
   picture interrupts it. **Unmute** (or a tap when nothing plays) listens again.
+  Since 1.7.1 the Mute button (also Space and the tap) works on your device:
+  from the press on, silence is sent in place of the microphone, and nothing
+  else changes. What you said before you muted is still your turn: it ends on
+  the silence that follows, as any sentence does, and the answer is spoken
+  while you stay muted. Unmute within a moment and you simply carry on with the
+  sentence. Only when that silence has gone up (at once, if you were not
+  speaking) is the server told that the microphone is off, so a muted chat left
+  alone still lets DisPatch lock. (Before, the button told the server straight
+  away, and it threw the unfinished sentence away: speak, mute against a noisy
+  room, and no answer came.)
   (This button was called Pause before 1.0.0, with a pause glyph that promised a
   media pause it never did.)
 - **One sound per turn end.** When you stop talking you hear either the
