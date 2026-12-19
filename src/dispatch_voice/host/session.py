@@ -504,6 +504,15 @@ def _norm_words(s: str) -> list[str]:
     return re.findall(r"[a-z0-9']+", s.lower())
 
 
+class _MuteCut:
+    """Mute's place in the uplink audio (1.7.1): queued with the audio by the `pause` control
+    message, so the audio worker meets it after everything the listener said before it."""
+    __slots__ = ("gen",)
+
+    def __init__(self, gen: int) -> None:
+        self.gen = gen
+
+
 def _is_replay(buf: bytes) -> bool:
     """A v3 uplink message from the client's ring (flags bit1 ``replay``, C.2)."""
     return len(buf) >= 3 and wire3.is_v3(buf) and bool(buf[2] & wire3.FLAG_REPLAY)
@@ -775,7 +784,11 @@ class VoiceSession:
         self.reply_style = "normal"       # start.reply_style
         self.follow_up: bool | None = None   # start.follow_up; None = the bot's default
         self.slow_link = "phone"          # start.slow_link (informational, except always_phone)
-        self._audio_q: asyncio.Queue[bytes] = asyncio.Queue()     # byte-bounded: AUDIO_QUEUE_BYTES
+        self._audio_q: asyncio.Queue[bytes | _MuteCut] = asyncio.Queue()   # byte-bounded: AUDIO_QUEUE_BYTES
+        #: Mute pressed with the listener's own turn possibly open: the number of the `_MuteCut`
+        #: still on its way through the audio queue (0: none). See `_mute_cut`.
+        self._mute_pending = 0
+        self._mute_gen = 0
         self._say_q: asyncio.Queue[_Say] = asyncio.Queue()
         self._frames_q: asyncio.Queue[tuple[int, dict]] = asyncio.Queue(maxsize=2000)
         self._frame_seq = 0
@@ -2432,10 +2445,19 @@ class VoiceSession:
     async def _audio_worker(self) -> None:
         while True:
             chunk = await self._audio_q.get()
-            # Coalesce whatever queued up while the last batch ran.
+            if isinstance(chunk, _MuteCut):
+                await self._mute_cut(chunk.gen)
+                continue
+            # Coalesce whatever queued up while the last batch ran (up to a mute: what follows
+            # it is fed only after the cut).
             items = [chunk]
+            cut: _MuteCut | None = None
             while not self._audio_q.empty() and len(items) < 50:
-                items.append(self._audio_q.get_nowait())
+                nxt = self._audio_q.get_nowait()
+                if isinstance(nxt, _MuteCut):
+                    cut = nxt
+                    break
+                items.append(nxt)
             self._audio_q_bytes = max(0, self._audio_q_bytes - sum(len(b) for b in items))
             self._replay_q_bytes = max(0, self._replay_q_bytes - sum(len(b) for b in items if _is_replay(b)))
             batch: list[bytes] = []
@@ -2471,13 +2493,44 @@ class VoiceSession:
                 self._pos = self.tr.offsets.expected
             self._apply_threshold()
             await self._feed_detector(batch)
+            if cut is not None:
+                await self._mute_cut(cut.gen)
+
+    async def _mute_cut(self, gen: int) -> None:
+        """Mute, in its place in the audio: the listener's sentence ends HERE and is their turn.
+
+        Mute is the microphone only. A sentence that was still open when it was pressed used to
+        be discarded with the detector's state, so in a noisy room (other voices keep the
+        sentence open) the listener spoke, muted, and no answer ever came. Now what was said
+        before the mute is ended as a turn through the ordinary path (words decide: noise, an
+        echo or an empty transcript still submit nothing). Nothing is open, or a reply is on
+        its way by now: the detector is cleared as before."""
+        if gen != self._mute_pending:
+            return                          # an older mute, or already cut
+        self._mute_pending = 0
+        if self._closed:
+            return
+        # Judged HERE, after the audio sent before the mute: a turn that ended in that audio
+        # has its reply on the way now, and speech after it is talk over that reply.
+        over_reply = bool(self._talking() or self._awaiting_reply or self._ending)
+        end_turn = getattr(self.detector, "end_turn", None)
+        turn_end = end_turn("mute") if callable(end_turn) and not over_reply else None
+        if turn_end is None:
+            # (As a discarded utterance: a reply that speech in the queued audio held or
+            # ducked is released, and its open mark leaves the cursor.)
+            self.detector.reset()
+            await self._drop_open_utterance()
+            return
+        log.info("voice: muted mid-sentence; the %.1f s said before it is the turn",
+                 len(turn_end.audio) / 16000)
+        await self._detect([turn_end])
 
     async def _feed_detector(self, batch: list[bytes]) -> None:
         """Run the turn detector over contiguous uplink audio and act on its events."""
         if not batch:
             return
-        if not self.listening:
-            return
+        if not self.listening and not self._mute_pending:
+            return                          # (audio sent before a mute is still heard: `_mute_cut`)
         if not self.barge_in_enabled and self._talking():
             # "Interrupt by talking" is off: the mic is deaf while we talk.
             self._deaf = True
@@ -2498,7 +2551,7 @@ class VoiceSession:
         base = (end - len(data) // 2) & wire3.U32
         try:
             for i in range(0, len(data), FEED_MAX_BYTES):
-                if not self.listening or self._closed:
+                if not (self.listening or self._mute_pending) or self._closed:
                     return
                 piece = data[i:i + FEED_MAX_BYTES]
                 at = (base + (i + len(piece)) // 2) & wire3.U32
@@ -4358,8 +4411,11 @@ class VoiceSession:
             self._apply_start(msg)
             if not self.listening:
                 self.listening = True
-                self.detector.reset()
-                self._sstt_drop_open()
+                if not self._mute_pending:
+                    self.detector.reset()
+                    self._sstt_drop_open()
+                # (Unmuted before the audio worker reached the mute: the cut still comes in
+                # its place, and it clears the detector; what is said from here is behind it.)
             self._prepare_voices()
             await self.state(self._idle_state())
             await self._apply_resume_fields(msg)
@@ -4379,10 +4435,23 @@ class VoiceSession:
                 self._last_after = key
                 await self._resume_after(after, ids)
         elif t == "pause":
+            # Mute is the microphone only. `end_turn` (the Mute button, 1.7.1): with no reply
+            # on its way or playing, an open sentence is the listener's own turn and ends
+            # where they muted (`_mute_cut`, in order with the audio still queued). While a
+            # reply is on its way or playing, open speech is talk over it (theirs or the
+            # room's): it is dropped and the reply carries on. A bare `pause` (the page
+            # hidden, the Type button, Settings, an older client) drops a half-heard sentence.
+            own_turn = (msg.get("end_turn") is True and self.listening and not self._closed
+                        and not (self._talking() or self._awaiting_reply or self._ending))
             self.listening = False
             self._hold = False
-            self.detector.reset()
-            self._sstt_drop_open()
+            if own_turn:
+                self._mute_gen += 1
+                self._mute_pending = self._mute_gen
+                self._audio_q.put_nowait(_MuteCut(self._mute_gen))
+            elif not self._mute_pending:
+                self.detector.reset()
+                self._sstt_drop_open()
             await self._undo_duck()
             await self.state("paused")
         elif t == "stop_playback":
