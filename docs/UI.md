@@ -16,6 +16,8 @@ Copied from ThemeForge 2.4.0 into `src/dispatch_voice/static/ui-theme/`. **Never
 | rigs | two ready characters for the stage: a person and a pixel frog | `src/dispatch_voice/static/ui-theme/parts/rigs.md` |
 | animals | eleven more characters for the stage: owl, penguin, tortoise, bee, bat, octopus, lobster, duck, cat, dog, robot | `src/dispatch_voice/static/ui-theme/parts/animals.md` |
 
+This app carries only these files of core: `README.md`.
+
 - Read the one page above that you need, never the scripts and stylesheets themselves.
 - Something else needed? `src/dispatch_voice/static/ui-theme/parts/index.md` lists every part; add its name to `parts` in `forgeui.json`.
 - Colours, sizes and order on the page: only the `var(--...)` names in `core.md`.
