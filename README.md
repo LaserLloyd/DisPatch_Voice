@@ -90,6 +90,12 @@ DisPatch Voice is an add-on, so each alternative here is the voice mode of anoth
 
 When something else fits better: the voice mode of the chat app you already use is the better pick, because it comes with that app and needs no add-on. Your phone's own dictation is enough when you only want to speak your messages and read the replies; it does not speak the bot's answers back to you. Choose DisPatch Voice when you use DisPatch Chat and want a full spoken conversation with its bots, in a voice of your own if you like.
 
+<!-- themeforge:start -->
+## Interface
+
+The look, the controls and some of the scripts come from [ThemeForge](https://github.com/LaserLloyd/ThemeForge) and are committed here, so nothing has to be downloaded. How the interface works and how to change it: [docs/UI.md](docs/UI.md).
+<!-- themeforge:end -->
+
 ## License and contact
 
 MIT No Attribution ([MIT-0](LICENSE)). Releases up to 1.6.0 were MIT. The speech models and libraries it downloads keep their own licences: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Changes: [CHANGELOG.md](CHANGELOG.md). Questions and bugs: open an issue on this repository.

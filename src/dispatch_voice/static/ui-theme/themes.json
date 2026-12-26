@@ -1,0 +1,204 @@
+{
+  "name": "ThemeForge",
+  "version": "2.4.0",
+  "themes": [
+    {
+      "slug": "purple",
+      "name": "Purple",
+      "family": "purple",
+      "ground": "dark",
+      "colorScheme": "dark",
+      "themeColor": "#0e0e1b",
+      "set": "core",
+      "swatch": "#7c3aed",
+      "fonts": [
+        "Inter",
+        "JetBrains Mono"
+      ],
+      "description": "Violet accent and soft lavender text on deep indigo. The base theme: its values are the :root defaults."
+    },
+    {
+      "slug": "midnight-gold",
+      "name": "Midnight Gold",
+      "family": "midnight-gold",
+      "ground": "oled",
+      "colorScheme": "dark",
+      "themeColor": "#000000",
+      "set": "core",
+      "swatch": "#e3bf5a",
+      "fonts": [
+        "Inter",
+        "JetBrains Mono"
+      ],
+      "description": "Warm gold on true black, for OLED screens."
+    },
+    {
+      "slug": "glacier",
+      "name": "Glacier",
+      "family": "glacier",
+      "ground": "oled",
+      "colorScheme": "dark",
+      "themeColor": "#000000",
+      "set": "core",
+      "swatch": "#7fe0f2",
+      "fonts": [
+        "Inter",
+        "JetBrains Mono"
+      ],
+      "description": "Ice-blue text and actions on true black, with deep teal for your own messages. Calm, for OLED screens."
+    },
+    {
+      "slug": "forest",
+      "name": "Forest",
+      "family": "forest",
+      "ground": "oled",
+      "colorScheme": "dark",
+      "themeColor": "#000000",
+      "set": "core",
+      "swatch": "#b5d59b",
+      "fonts": [
+        "Inter",
+        "JetBrains Mono"
+      ],
+      "description": "Pale sage and lichen with bark browns on true black. Earthy, for OLED screens."
+    },
+    {
+      "slug": "paper",
+      "name": "Paper",
+      "family": "paper",
+      "ground": "light",
+      "colorScheme": "light",
+      "themeColor": "#e6d2a8",
+      "set": "core",
+      "swatch": "#2b3a66",
+      "fonts": [
+        "Inter",
+        "JetBrains Mono"
+      ],
+      "description": "Warm parchment light theme with ink-brown text, a serif for prose, blue-black ink for actions and red for rubrics."
+    },
+    {
+      "slug": "daylight",
+      "name": "Daylight",
+      "family": "daylight",
+      "ground": "light",
+      "colorScheme": "light",
+      "themeColor": "#ffffff",
+      "set": "core",
+      "swatch": "#2c56c9",
+      "fonts": [
+        "Inter",
+        "JetBrains Mono"
+      ],
+      "description": "Clean white light theme with a blue accent."
+    },
+    {
+      "slug": "slate",
+      "name": "Slate",
+      "family": "slate",
+      "ground": "dark",
+      "colorScheme": "dark",
+      "themeColor": "#0f1318",
+      "set": "core",
+      "swatch": "#2f6db3",
+      "fonts": [
+        "Inter",
+        "JetBrains Mono"
+      ],
+      "description": "The neutral professional default: cool grey-blue ground, steel-blue accent, muted status colours and dense-but-calm geometry."
+    },
+    {
+      "slug": "high-contrast",
+      "name": "High Contrast",
+      "family": "high-contrast",
+      "ground": "dark",
+      "colorScheme": "dark",
+      "themeColor": "#000000",
+      "set": "core",
+      "swatch": "#ffd400",
+      "fonts": [
+        "Inter",
+        "JetBrains Mono"
+      ],
+      "contrastProfile": "high",
+      "description": "White on black with yellow actions: 7:1 text everywhere, solid colours only, strong edges."
+    },
+    {
+      "slug": "high-contrast-light",
+      "name": "High Contrast Light",
+      "family": "high-contrast",
+      "ground": "light",
+      "colorScheme": "light",
+      "themeColor": "#ffffff",
+      "set": "core",
+      "swatch": "#1a47c8",
+      "fonts": [
+        "Inter",
+        "JetBrains Mono"
+      ],
+      "contrastProfile": "high",
+      "description": "Black on white with blue actions: 7:1 text everywhere, solid colours only, black edges. The light partner of High Contrast."
+    },
+    {
+      "slug": "electric-yellow",
+      "name": "Electric Yellow",
+      "family": "electric-yellow",
+      "ground": "dark",
+      "colorScheme": "dark",
+      "themeColor": "#0a0a0b",
+      "set": "opt-in",
+      "swatch": "#e8ff00",
+      "fonts": [
+        "Archivo",
+        "JetBrains Mono"
+      ],
+      "description": "Acid yellow on graphite with tight radii and crisp strokes. Loud on purpose."
+    },
+    {
+      "slug": "laserlloyd",
+      "name": "LaserLloyd",
+      "family": "laserlloyd",
+      "ground": "dark",
+      "colorScheme": "dark",
+      "themeColor": "#080a0d",
+      "set": "opt-in",
+      "swatch": "#2ea8ff",
+      "fonts": [
+        "Inter",
+        "Space Grotesk"
+      ],
+      "description": "Laser blue on near-black graphite, from the author's site. Pairs with LaserLloyd Light."
+    },
+    {
+      "slug": "laserlloyd-light",
+      "name": "LaserLloyd Light",
+      "family": "laserlloyd",
+      "ground": "light",
+      "colorScheme": "light",
+      "themeColor": "#f2f5f9",
+      "set": "opt-in",
+      "swatch": "#0b78d0",
+      "fonts": [
+        "Inter",
+        "Space Grotesk"
+      ],
+      "description": "The light partner of LaserLloyd: laser blue on cool off-white."
+    },
+    {
+      "slug": "night-red",
+      "name": "Night Red",
+      "family": "night-red",
+      "ground": "oled",
+      "colorScheme": "dark",
+      "themeColor": "#000000",
+      "set": "opt-in",
+      "swatch": "#ff0000",
+      "fonts": [
+        "Inter",
+        "JetBrains Mono"
+      ],
+      "contrastProfile": "night",
+      "description": "Low-blue-light night theme: ember text on true black with red structure and zero blue in any colour."
+    }
+  ]
+}
