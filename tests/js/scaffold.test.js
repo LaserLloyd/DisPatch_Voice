@@ -43,11 +43,16 @@ test('static/: every module parses as an ES module', () => {
   }
 });
 
+// The vendored ThemeForge copy (forgeui.json's `dest`) is taken whole, so the kit's own
+// pages and notes travel with it; /ext/ never serves them.
+const kitNote = (rel) => /^ui-theme[\\/](?:.*\.(?:md|svg|py|ts|txt)|(?:.*[\\/])?VERSION)$/.test(rel);
+
 test('static/: only asset types /ext/ serves (no html/svg/xml; the Voices page is in standalone/)', () => {
   const bad = walk(STATIC)
     .filter((p) => !p.includes(`${'__pycache__'}`))
     .filter((p) => !SERVED.has(extname(p).slice(1).toLowerCase()))
-    .map((p) => relative(STATIC, p));
+    .map((p) => relative(STATIC, p))
+    .filter((p) => !kitNote(p));
   assert.deepEqual(bad, []);
 });
 
