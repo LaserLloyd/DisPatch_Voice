@@ -11,7 +11,7 @@ import { join } from 'node:path';
 
 import { HAS_DOM, STATIC, settle } from './_shell-fake.js';
 import { domSkip } from './_require-dom.js';
-import { animalFor, createCharacter, loadStage, ANIMAL_PICTURES, CORE_NEEDS } from '../../src/dispatch_voice/static/drive-stage.js';
+import { animalFor, createCharacter, loadStage, ANIMAL_PICTURES, CORE_NEEDS, FLUSH_MS } from '../../src/dispatch_voice/static/drive-stage.js';
 
 const require = createRequire(import.meta.url);
 const dom = { skip: domSkip(HAS_DOM ? false : 'jsdom is not installed (npm install)') };
@@ -369,6 +369,34 @@ test('stop(): the player\'s last moments on the node do not leave the character 
   p.win.close();
 });
 
+test('stop(): only an older shell stage (no `problem`) is told a second time', dom, async () => {
+  for (const [older, want] of [[true, 2], [false, 1]]) {
+    const p = page();
+    const shell = install(p.win);
+    let stops = 0;
+    shell.stage = Object.assign(() => ({
+      ready: Promise.resolve(true), on() {}, state() {}, audio: () => true, stop() { stops += 1; }, destroy() {},
+      ...(older ? {} : { problem: null }),
+    }), { rigs: { frog: {}, owl: {} } });
+    const c = make(p, async () => assert.fail('the shell has the parts'), { voice: {} });
+    assert.equal(await c.ready, true);
+    c.stop();
+    await new Promise((r) => setTimeout(r, FLUSH_MS + 80));
+    assert.equal(stops, want, older ? 'older stage' : '2.4.2 stage');
+    c.destroy();
+    p.win.close();
+  }
+});
+
+test('a character that cannot be drawn: the console line says where and why', dom, async () => {
+  const p = page({ picture: false });
+  install(p.win);
+  const said = await warnings(async () => assert.equal(await make(p, loader(p.win, [])).ready, false));
+  const ours = said.filter((s) => s.startsWith('voice: no character'));
+  assert.match(ours.join(' '), /\(avatar, load\)/);
+  p.win.close();
+});
+
 // ---- the character DisPatch keeps for a bot (`rig`) and its own stage (`loadStage`) ----
 
 const PNG = 'data:image/png;base64,iVBORw0KGgo=';
@@ -466,6 +494,7 @@ const REFUSED = [
   ['not JSON', SAVED, { body: '<html>' }],
   ['a picture that is an address', SAVED, { body: savedPackage({ images: { face: '/static/avatars/b.png' } }) }],
   ['a picture of another type', SAVED, { body: savedPackage({ images: { face: 'data:image/svg+xml;base64,PHN2Zz4=' } }) }],
+  ['a still picture that is an address', SAVED, { body: savedPackage({ still: '/static/avatars/b.png' }) }],
   ['images that are not a table', SAVED, { body: savedPackage({ images: 'face' }) }],
   ['a package stage.check refuses', SAVED, { body: savedPackage({ parts: [] }) }],
   ['an animal nobody has', { kind: 'animal', source: 'pack', name: 'constructor' }, {}],

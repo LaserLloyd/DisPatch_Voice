@@ -17,10 +17,10 @@ export const PARTS_BASE = new URL('./ui-theme/parts/', import.meta.url).href;
 /** HeadAudio (vendored whole), which `lips` reads mouth shapes with. */
 export const HEADAUDIO_BASE = new URL('./headaudio/', import.meta.url).href;
 
-/** After stop(): how long the player's node may still sound (its flush, the meter's window). */
+/** After stop() on an older shell stage: how long the player's node may still sound. */
 export const FLUSH_MS = 250;
 
-/** What `stage` takes from the core (ThemeForge 2.4; DisPatch's older cores lack some). */
+/** What `stage` takes from the core (a 2.3 core or newer has them). */
 export const CORE_NEEDS = Object.freeze(['node', 't', 'part', 'safeUrl']);
 
 /**
@@ -128,10 +128,11 @@ async function savedRig(url, { win, stage }) {
   let raw;
   try { raw = JSON.parse(await res.text()); } catch { throw new Error('it is not JSON'); }
   const images = (raw && raw.images) ?? {};
-  if (typeof images !== 'object' || !Object.values(images).every((v) => typeof v === 'string' && INSIDE.test(v))) {
+  // Looked at here as well as by `dataOnly`: a shell's older stage (2.4.0) ignores that option.
+  if (typeof images !== 'object' || !Object.values(images).concat(raw?.still || []).every((v) => typeof v === 'string' && INSIDE.test(v))) {
     throw new Error('it has a picture that is not inside it');
   }
-  return stage.check(raw).rig;
+  return stage.check(raw, { dataOnly: true }).rig;
 }
 
 /**
@@ -202,6 +203,11 @@ export function createCharacter({
     host.setAttribute('aria-hidden', 'true');
     ring.insertBefore(host, ring.querySelector('.drive-dot'));
     bot = core.stage(host, { avatar, still: picture, ring: false });
+    // A stage from 2.4.2 on says where it failed and a short word for why.
+    const named = (error) => {
+      const p = bot && bot.problem;
+      return p ? new Error(`${(error && error.message) || error} (${p.where}, ${p.word})`) : error;
+    };
     let drawn = false;
     let said = null;
     // (A sound it cannot listen to is not the end of the character: `level` still works.
@@ -209,14 +215,14 @@ export function createCharacter({
     bot.on('error', (e) => {
       if (e && e.where === 'audio') return;
       const error = (e && e.error) || new Error('the stage reported an error');
-      if (drawn) fail(error); else said = error;
+      if (drawn) fail(named(error)); else said = error;
     });
     const ready = bot.ready;
     hearVoice(core);
     call('state', word);
     drawn = await ready;
     if (over) return false;
-    if (!drawn) throw said || new Error('it could not be drawn');
+    if (!drawn) throw named(said || bot.problem?.error || new Error('it could not be drawn'));
     host.dataset.live = '';
     const f = face();
     if (f) f.hidden = true;
@@ -289,9 +295,10 @@ export function createCharacter({
     state(w) { if (w !== word) { word = w; call('state', w); } },
     level(v) { if (!listens) call('level', v); },
     hear(v) { call('hear', v); },
-    // A stage that listens to the node hears the player's last moments after a
-    // stop and starts talking again; it is told once more when they are gone.
-    stop() { call('stop'); if (listens) setTimeout(() => call('stop'), FLUSH_MS); },
+    // A stage from 2.4.2 on (the one that has `problem`) takes no notice of the
+    // player's tail. A shell's older stage starts talking again from it, so it is
+    // told once more when the tail is gone.
+    stop() { call('stop'); if (listens && bot && !('problem' in bot)) setTimeout(() => call('stop'), FLUSH_MS); },
     destroy() { if (!over) drop(); },
   };
 }
