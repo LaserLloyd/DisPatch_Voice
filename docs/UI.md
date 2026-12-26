@@ -2,7 +2,10 @@
 
 ## This app (written by hand)
 
-Not written yet: where the pages, styles and scripts are, what serves them, what only this app has, and how to test it.
+DisPatch serves `src/dispatch_voice/static/` under `/ext/voice/` and only the file types on its
+list; the pages live inside DisPatch's shell and use its theme and its `window.UIComponents`. The add-on
+carries only ThemeForge *parts*, no core (`files` in `forgeui.json`), and the voice chat screen loads
+them itself (`static/drive-stage.js`, see `docs/voice-chat/client.md`). Tests: `tests/README.md`.
 
 <!-- themeforge:start 2.4.0, generated: change ThemeForge, not this -->
 ## Shared parts in this repository

@@ -176,6 +176,22 @@ the Mute button or a steering-wheel play/pause press. The bot saying
 answer by voice, so after the same time with nothing said voice chat hangs up
 without asking.
 
+### The character in the ring
+
+`static/drive-stage.js` draws a talking character (ThemeForge parts `stage`, `rigs`,
+`animals`, copied to `static/ui-theme/`, see `docs/UI.md`) in place of the picture.
+
+- It stands on the shell's `window.UIComponents`, which must have `node`, `t`, `part`
+  and `safeUrl` (ThemeForge 2.4). The add-on ships no core and never replaces the shell's.
+  The part files load once, when a voice chat first opens.
+- It gets the screen's `data-state` word, `auto` while a reply is heard (`speaking` with
+  the phone's own voice or reduced motion, which give it no sound to follow), the player's
+  and microphone's levels, `stop()` on an interruption and `destroy()` on close.
+- No core, an older core, a file that does not load, a script or drawing error: the
+  picture (or letter) and ring stay, with one `voice: no character, …` console line.
+- A bot without a picture keeps its letter. A picture whose bytes are one of the Animal
+  Friends pack's faces gets that animal's rig; every other bot keeps its own face.
+
 ## The quick sheet (gear on the voice chat screen)
 
 What people change mid-conversation, in large rows, applied at once:

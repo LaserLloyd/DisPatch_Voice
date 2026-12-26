@@ -20,7 +20,7 @@ import {
   pushHistory, noteMetrics, getLastMetrics, initDrive, outputRoute, outputMenuModel, TYPED_MAX_CHARS,
   GIVE_UP_MS, WAITING_AFTER_MS, WAITING_RETRY_MS, UNDO_MS, PING_EVERY_MS, PONG_TIMEOUT_MS,
   EOT_TONE_HOLD_MS, GOTIT_MIN_HOLD_MS, FIRST_RUN_OPENS, QUIET_GRACE_MS, PRE_READY_MS,
-  ACTIVITY_EVERY_MS, FOLLOW_PAUSE_MS,
+  ACTIVITY_EVERY_MS, FOLLOW_PAUSE_MS, characterState,
 } from '../../src/dispatch_voice/static/drive.js';
 import { bindShell } from '../../src/dispatch_voice/static/shell.js';
 import { saveDriveSettings } from '../../src/dispatch_voice/static/drive-settings.js';
@@ -2572,5 +2572,94 @@ test('overlay: with "Type instead of talking" on, the box stays out and the mic 
       assert.equal(o.ws.frames('start').length, starts, 'no `start` was sent');
       assert.equal(micEnabled(world), false);
     } finally { o.d.close({ quiet: true }); o.restore(); saveDriveSettings(globalThis.localStorage, { typedInput: false }); }
+  }, world.globals);
+});
+
+// ---- the character in the ring (drive-stage.js) -----------------------------
+
+/** A shell core that already has the parts, recording what the overlay tells its character. */
+function recordingStage(win, calls) {
+  const stage = (host, options) => {
+    calls.push(['stage', options.avatar, options.still, options.ring]);
+    const bot = { ready: Promise.resolve(true), on() {} };
+    for (const m of ['state', 'level', 'hear', 'stop', 'destroy']) bot[m] = (...a) => calls.push([m, ...a]);
+    return bot;
+  };
+  stage.rigs = { frog: {}, owl: {} };
+  win.UIComponents = { node() {}, t() {}, part() {}, safeUrl() {}, stage };
+}
+
+const PICTURE = { getAvatar: () => ({ src: '/static/avatars/nova.png', letter: 'S' }), stageIdentify: async () => null };
+
+test('characterState: the page\'s state word, and \'auto\' while a reply is heard', () => {
+  assert.equal(characterState({ state: 'listening' }), 'listening');
+  assert.equal(characterState({ state: 'speaking' }), 'auto');
+  assert.equal(characterState({ state: 'paused', wordKey: 'drive.paused_speaking' }), 'auto');
+  assert.equal(characterState({ state: 'paused', wordKey: 'drive.state_paused' }), 'paused');
+  assert.equal(characterState({ state: 'speaking' }, { silent: true }), 'speaking');
+  assert.equal(characterState({ state: 'offline' }), 'offline');
+});
+
+test('overlay: the character gets the states, the mic level, the reply level, stop on interrupt and destroy on close', dom, async () => {
+  const world = fakeAudioWorld();
+  await withDom(async (win) => {
+    const calls = [];
+    recordingStage(win, calls);
+    const o = await openOverlay(world, { ctx: PICTURE });
+    const of = (name) => calls.filter((c) => c[0] === name);
+    try {
+      assert.deepEqual(of('stage'), [['stage', '/static/avatars/nova.png', '/static/avatars/nova.png', false]]);
+      const ring = o.overlay.querySelector('.drive-ring');
+      assert.ok(ring.querySelector('.drive-stage[data-live]'));
+      assert.equal(ring.querySelector('.drive-face').hidden, true);
+
+      o.ws.msg({ type: 'state', state: 'listening' });
+      assert.equal(of('state').at(-1)[1], 'listening');
+      world.mic.port.onmessage({ data: { level: 0.1 } });
+      assert.ok(Math.abs(of('hear').at(-1)[1] - 0.6) < 1e-6);
+      o.ws.msg({ type: 'state', state: 'thinking' });
+      assert.equal(of('state').at(-1)[1], 'thinking');
+      o.ws.msg({ type: 'state', state: 'speaking' });
+      assert.equal(of('state').at(-1)[1], 'auto');
+      o.ws.msg({ type: 'ready', proto: 3, sid: 'aaaa', sample_rate_in: 16000 });
+      o.ws.msg({ type: 'state', state: 'speaking' });
+      sayWithAudio(o.ws, { ms: 600 });
+      await settle();
+      world.render(500);
+      assert.ok(of('level').length > 0 && of('level').at(-1)[1] > 0, 'the player\'s level reaches the character');
+      assert.equal(of('stop').length, 0);
+      ring.click();
+      assert.equal(of('stop').length, 1, 'the tap interrupts, and the character stops talking');
+      assert.equal(o.ws.frames('stop_playback').length, 1);
+      assert.equal(of('destroy').length, 0);
+    } finally {
+      o.d.close();
+      o.restore();
+    }
+    assert.equal(of('destroy').length, 1);
+  }, world.globals);
+});
+
+test('overlay: without a ThemeForge core the picture and the ring are as they were, and the tap still works', dom, async () => {
+  const world = fakeAudioWorld();
+  await withDom(async () => {
+    const said = [];
+    const { warn } = console;
+    console.warn = (...a) => said.push(a.join(' '));
+    let o;
+    try {
+      o = await openOverlay(world, { ctx: PICTURE });
+      const ring = o.overlay.querySelector('.drive-ring');
+      assert.equal(ring.querySelector('.drive-stage'), null);
+      assert.equal(ring.querySelector('img.drive-face').hidden, false);
+      o.ws.msg({ type: 'state', state: 'listening' });
+      ring.click();
+      assert.equal(o.overlay.dataset.state, 'paused');
+      assert.equal(said.filter((s) => s.startsWith('voice: no character')).length, 1);
+    } finally {
+      console.warn = warn;
+      o?.d.close();
+      o?.restore();
+    }
   }, world.globals);
 });

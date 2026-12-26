@@ -55,6 +55,8 @@ const {
 } = await import(`./drive-settings.js${Q}`);
 const { assetUrl, isBluetoothOutput } = await import(`./bridge.js${Q}`);
 const { createDriveAudio, createBufferPlayerClient } = await import(`./drive-audio.js${Q}`);
+// The character in the ring is an extra: without its module the picture stays.
+const { createCharacter } = await import(`./drive-stage.js${Q}`).catch(() => ({ createCharacter: null }));
 
 export { PATIENCE_PRESETS };
 
@@ -274,6 +276,19 @@ export function displayState(state, { listening = true, playing = false, ducked 
   // the reply resumes.
   if (ducked && (state === 'speaking' || playing)) return { state: 'hearing', wordKey: null };
   return { state, wordKey: null };
+}
+
+/**
+ * The word the ring's character is given for what `displayState` shows. It is
+ * the page's own state word, except while a reply is heard: then 'auto', so the
+ * mouth follows the sound (muted microphone included, "Muted — still
+ * speaking"). `silent`: there is no sound to follow (the phone's own voice) or
+ * motion is reduced, so the word is said outright.
+ */
+export function characterState({ state, wordKey }, { silent = false } = {}) {
+  const speaking = state === 'speaking' || wordKey === 'drive.paused_speaking';
+  if (!speaking) return state;
+  return silent ? 'speaking' : 'auto';
 }
 
 /** States in which the first-run tip is hidden (it comes back with listening). */
@@ -762,10 +777,16 @@ export function openDrive(thread, ctx) {
     : el('span', { class: 'drive-face drive-letter', 'aria-hidden': 'true', text: letter });
   if (face.tagName === 'IMG') {
     face.addEventListener('error', () => {
-      face.replaceWith(el('span', { class: 'drive-face drive-letter', 'aria-hidden': 'true', text: letter }));
+      const stand = el('span', { class: 'drive-face drive-letter', 'aria-hidden': 'true', text: letter });
+      stand.hidden = face.hidden;
+      face.replaceWith(stand);
     }, { once: true });
   }
   const ring = el('button', { type: 'button', class: 'drive-ring' }, [face, el('span', { class: 'drive-dot', 'aria-hidden': 'true' })]);
+  // The talking character (drive-stage.js), drawn over the picture once it can be.
+  const character = createCharacter
+    ? createCharacter({ ring, picture: avatar.src, load: ctx.stageLoad, identify: ctx.stageIdentify })
+    : null;
   const stateWord = el('div', { class: 'drive-state', 'aria-hidden': 'true' });
   const hint = el('div', { class: 'drive-hint', 'aria-hidden': 'true' });
   const tip = el('div', { class: 'drive-tip', hidden: '' });
@@ -925,7 +946,12 @@ export function openDrive(thread, ctx) {
       onNow: (key) => markNow(key),
       onPlaying: () => { if (!closed) paintIfChanged(); },
       onActivity: () => quiet.activity(),
-      onLevel: (v) => { if (replyOn() && !reducedMotion()) setLevel(Math.min(1, v * 4)); },
+      onLevel: (v) => {
+        if (!replyOn() || reducedMotion()) return;
+        const loud = Math.min(1, v * 4);
+        setLevel(loud);
+        if (character) character.level(loud);
+      },
       onDuck: (on) => { ducked = !!on; if (!closed) paint(); },
       // A stopped or locked chat has no link to report: a late monitor event must not
       // bring "Low signal" back onto that screen (audit M3).
@@ -1033,6 +1059,7 @@ export function openDrive(thread, ctx) {
     const shown = displayState(state, { listening, playing: replyOn(), ducked });
     const s = shown.state;
     root.dataset.state = s;
+    if (character) character.state(characterState(shown, { silent: reducedMotion() || !!audio.localSpeaking }));
     let word;
     if (shown.wordKey) word = t(shown.wordKey);
     else if (gotIt && (s === 'hearing' || s === 'transcribing' || s === 'listening')) word = t('drive.state_gotit_goon');
@@ -1233,7 +1260,11 @@ export function openDrive(thread, ctx) {
       n.port.onmessage = (e) => {
         const d = e.data;
         if (d && typeof d.level === 'number') {
-          if ((state === 'hearing' || state === 'listening') && !reducedMotion()) setLevel(Math.min(1, d.level * 6));
+          if ((state === 'hearing' || state === 'listening') && !reducedMotion()) {
+            const loud = Math.min(1, d.level * 6);
+            setLevel(loud);
+            if (character) character.hear(loud);
+          }
           return;
         }
         // Frames (with their 16 kHz offsets), gate and speech edges: the engine's.
@@ -1699,6 +1730,7 @@ export function openDrive(thread, ctx) {
   function interrupt() {
     stoppedAt = Date.now();
     const h = audio.stopHere();
+    if (character) character.stop();
     send(h ? { type: 'stop_playback', heard: h } : { type: 'stop_playback' });
     paint();
     setTimeout(() => { if (!closed) paint(); }, RESUME_AFTER_STOP_MS + 50);
@@ -1715,6 +1747,7 @@ export function openDrive(thread, ctx) {
     // cancel → the server barges in (gen + 1) and abandons the turn.
     if (act === 'cancel') {
       const h = audio.stopHere();
+      if (character) character.stop();
       send(h ? { type: 'cancel', heard: h } : { type: 'cancel' });
       hideUndo();
       return;
@@ -2093,6 +2126,7 @@ export function openDrive(thread, ctx) {
     try { ac.close(); } catch { /* gone */ }
     try { wakeLock && wakeLock.release(); } catch { /* gone */ }
     try { keepAlive && keepAlive.pause(); } catch { /* gone */ }
+    if (character) character.destroy();
     if ('mediaSession' in navigator) {
       for (const a of ['play', 'pause', 'stop']) { try { navigator.mediaSession.setActionHandler(a, null); } catch { /* ok */ } }
       try { navigator.mediaSession.metadata = null; } catch { /* ok */ }

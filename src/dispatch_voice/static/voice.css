@@ -89,6 +89,17 @@ body.drive-open { overflow: hidden; }
   object-fit: cover; background: var(--bg-tertiary);
   transition: opacity .2s ease, filter .2s ease;
 }
+/* The talking character (drive-stage.js): the picture's own box, inside the
+   ring. Unseen until it has drawn; the picture is hidden only then. */
+.drive-stage {
+  position: absolute; inset: 0; margin: auto;
+  width: 148px; height: 148px;
+  transition: opacity .2s ease, filter .2s ease;
+}
+.drive-stage:not([data-live]), .drive-stage:not([data-live]) * { visibility: hidden !important; }
+.drive-stage > .ui-stage { inline-size: 100%; }
+.drive-stage .ui-stage__disc { background: var(--bg-tertiary); }
+.drive-face[hidden] { display: none; }
 .drive-letter {
   display: grid; place-items: center;
   font-family: var(--font-display); font-size: 56px; font-weight: 600;
@@ -128,7 +139,8 @@ body.drive-open { overflow: hidden; }
 .drive-overlay[data-state="offline"] .drive-face,
 .drive-overlay[data-state="waiting"] .drive-face,
 .drive-overlay[data-state="stopped"] .drive-face,
-.drive-overlay[data-state="locked"] .drive-face { opacity: .55; filter: grayscale(.6); }
+.drive-overlay[data-state="locked"] .drive-face,
+.drive-overlay:is([data-state="paused"], [data-state="offline"], [data-state="waiting"], [data-state="stopped"], [data-state="locked"]) .drive-stage { opacity: .55; filter: grayscale(.6); }
 
 @keyframes drive-spin { to { transform: rotate(1turn); } }
 @keyframes drive-breathe { 0%, 100% { transform: scale(.8); opacity: .7; } 50% { transform: scale(1.15); opacity: 1; } }
@@ -615,7 +627,7 @@ body.drive-open .modal-backdrop { z-index: 1050; }
 }
 @media (max-height: 600px) {
   .drive-ring { width: 128px; height: 128px; margin-bottom: 4px; }
-  .drive-face { width: 102px; height: 102px; }
+  .drive-face, .drive-stage { width: 102px; height: 102px; }
   .drive-letter { font-size: 40px; }
   .drive-state { font-size: 22px; }
   .drive-col { gap: 10px; }
@@ -626,7 +638,7 @@ body.drive-open .modal-backdrop { z-index: 1050; }
    small and the tip is dropped, so the box and the buttons stay in view. */
 @media (max-height: 460px) {
   .drive-ring { width: 88px; height: 88px; margin-bottom: 0; }
-  .drive-face { width: 70px; height: 70px; }
+  .drive-face, .drive-stage { width: 70px; height: 70px; }
   .drive-letter { font-size: 28px; }
   .drive-state { font-size: 18px; }
   .drive-hint { display: none; }
@@ -657,7 +669,7 @@ body.drive-open .modal-backdrop { z-index: 1050; }
   .drive-col.drive-composing > .drive-talk { max-height: none; }
   .drive-tip { display: none; }
   .drive-ring { width: 112px; height: 112px; margin-bottom: 2px; }
-  .drive-face { width: 88px; height: 88px; }
+  .drive-face, .drive-stage { width: 88px; height: 88px; }
   .drive-letter { font-size: 34px; }
   .drive-state { font-size: 20px; }
 }
@@ -665,7 +677,7 @@ body.drive-open .modal-backdrop { z-index: 1050; }
 /* Motion is decoration here: colour + dash pattern + the word carry every
    state, so reduced motion keeps all of them and drops only the movement. */
 @media (prefers-reduced-motion: reduce) {
-  .drive-ring::before, .drive-ring::after, .drive-dot, .drive-face, .drive-sentence, .drive-road-icon,
+  .drive-ring::before, .drive-ring::after, .drive-dot, .drive-face, .drive-stage, .drive-sentence, .drive-road-icon,
   .dev-row > input.dev-switch { animation: none !important; transition: none !important; }
   .drive-ring::before { transform: none !important; }
   .drive-overlay[data-state="thinking"] .drive-ring::after { transform: rotate(20deg); }
