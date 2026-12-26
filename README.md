@@ -102,6 +102,7 @@ MIT No Attribution ([MIT-0](LICENSE)). Releases up to 1.6.0 were MIT. The speech
 
 ## Recent updates
 
+- **2026-12-27:** The voice chat shows a bot's own talking character, the same one as in the rest of DisPatch, on a DisPatch Chat that keeps one.
 - **2026-12-26:** The voice chat has a face that talks. The bot's picture shows listening, thinking and speaking inside the ring, and a bot with one of the Animal Friends pictures becomes a drawn character whose mouth follows the reply. It needs an up-to-date DisPatch Chat; with an older one the picture and the ring stay as they were.
 
 Older changes are in the [changelog](CHANGELOG.md).

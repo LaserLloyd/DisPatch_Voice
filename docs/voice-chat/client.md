@@ -193,8 +193,18 @@ without asking.
   whole). It acts only on a drawn character with a mouth; a flat picture has none. It needs
   audio worklets and DisPatch serving `.mjs` as JavaScript and `.bin` at all. Without any of
   these the mouth follows loudness (ThemeForge retries once, so two `lips:` console lines).
-- A bot without a picture keeps its letter. A picture whose bytes are one of the Animal
+- It is the same character as in the rest of DisPatch. A DisPatch that keeps characters hands
+  over, with the picture, the bot's `rig` and `loadStage()`; the first of these that works is
+  drawn: the saved character (fetched from this DisPatch's `/api/` only, JSON only, only
+  pictures carried inside it, then `stage.check`), the pack animal the rig names, the Animal
+  Friends animal the picture's bytes are, the picture. A source that fails to load or to draw
+  gives one console line and the next is tried. When the rig names a character the picture is
+  not read for its bytes. `rig: null` means DisPatch has already compared them: the picture.
+- `loadStage()` is tried first, so the page has one stage part, the shell's. If it fails or
+  gives no stage, the add-on's own parts load.
+- With no `rig` at all (an older DisPatch), a picture whose bytes are one of the Animal
   Friends pack's faces gets that animal's rig; every other bot keeps its own face.
+- A bot with a character and no picture gets the character. A bot with neither keeps its letter.
 
 ## The quick sheet (gear on the voice chat screen)
 

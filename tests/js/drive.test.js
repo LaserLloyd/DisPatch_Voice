@@ -2641,6 +2641,31 @@ test('overlay: the character gets the states, the mic level, the reply level, st
   }, world.globals);
 });
 
+test('overlay: the rig and the shell\'s loadStage from getAvatar reach the character', dom, async () => {
+  const world = fakeAudioWorld();
+  await withDom(async (win) => {
+    const calls = [];
+    recordingStage(win, calls);
+    let loads = 0;
+    const o = await openOverlay(world, {
+      ctx: {
+        ...PICTURE,
+        getAvatar: () => ({
+          src: '', letter: 'S', rig: { kind: 'animal', source: 'pack', name: 'owl' },
+          loadStage: async () => { loads += 1; return win.UIComponents; },
+        }),
+      },
+    });
+    try {
+      assert.equal(loads, 1);
+      assert.deepEqual(calls.filter((c) => c[0] === 'stage'), [['stage', win.UIComponents.stage.rigs.owl, '', false]]);
+    } finally {
+      o.d.close();
+      o.restore();
+    }
+  }, world.globals);
+});
+
 test('overlay: without a ThemeForge core the picture and the ring are as they were, and the tap still works', dom, async () => {
   const world = fakeAudioWorld();
   await withDom(async () => {

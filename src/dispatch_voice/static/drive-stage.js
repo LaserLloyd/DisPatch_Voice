@@ -111,6 +111,29 @@ export async function animalFor(src, { win = globalThis, table = ANIMAL_PICTURES
   } catch { return null; }
 }
 
+/** The only pictures a saved character may carry: bytes inside it, never an address. */
+const INSIDE = /^data:image\/(png|jpeg|webp);base64,/;
+
+/**
+ * The character DisPatch keeps for a bot (`rig.kind` 'saved'), checked. Only
+ * from this origin's /api/, only JSON, only pictures that are inside it, and
+ * only what `stage.check` accepts. Anything else throws.
+ */
+async function savedRig(url, { win, stage }) {
+  const at = new URL(url, win.location.href);
+  if (at.origin !== win.location.origin || !at.pathname.startsWith('/api/')) throw new Error('its address is not this DisPatch\'s /api/');
+  // (A redirect could leave /api/ or this origin after the address was looked at.)
+  const res = await win.fetch(at.href, { credentials: 'same-origin', redirect: 'error' });
+  if (!res.ok) throw new Error(`it answered ${res.status}`);
+  let raw;
+  try { raw = JSON.parse(await res.text()); } catch { throw new Error('it is not JSON'); }
+  const images = (raw && raw.images) ?? {};
+  if (typeof images !== 'object' || !Object.values(images).every((v) => typeof v === 'string' && INSIDE.test(v))) {
+    throw new Error('it has a picture that is not inside it');
+  }
+  return stage.check(raw).rig;
+}
+
 /**
  * The character for one voice chat. Returns at once; until it has drawn (or if
  * it never does) the ring keeps its `.drive-face`. Every method is safe to
@@ -122,11 +145,21 @@ export async function animalFor(src, { win = globalThis, table = ANIMAL_PICTURES
  *   stop()        talked over
  *   destroy()     the voice chat closed
  *
+ * What is drawn, the first that works: the character DisPatch keeps for this bot
+ * (`rig`, saved), the pack animal it names, the pack animal the picture's bytes
+ * are, the picture. `rig` and `shellStage` (DisPatch's own loader of the stage
+ * part, so the page has one stage) come from a DisPatch that keeps characters;
+ * without them this is the picture or the animal its bytes are, as before.
+ * `rig: null` is the picture, not read for its bytes. A bot with neither a
+ * picture nor a `rig` keeps its letter.
+ *
  * `voice` is the player's Web Audio node: the stage listens to it (and `lips`
  * reads mouth shapes from it), and `level` is then not used. Without it, or if
  * the stage cannot listen to it, `level` drives the mouth.
  */
-export function createCharacter({ ring, picture, voice = null, load, base, identify = animalFor }) {
+export function createCharacter({
+  ring, picture, rig, shellStage = null, voice = null, load, base, identify = animalFor,
+}) {
   const doc = ring.ownerDocument;
   let bot = null;
   let host = null;
@@ -162,33 +195,93 @@ export function createCharacter({ ring, picture, voice = null, load, base, ident
       console.warn(`voice: the mouth follows loudness: ${(e && e.message) || e}`);
     }
   }
-  async function start() {
-    const core = await loadStage(doc, { load, base });
-    if (over) return false;
-    const animal = await identify(picture, { win: doc.defaultView });
-    if (over) return false;
+  /** Draw `avatar` in the ring; throws if it cannot be. */
+  async function draw(core, avatar) {
     host = doc.createElement('span');
     host.className = 'drive-stage';
     host.setAttribute('aria-hidden', 'true');
     ring.insertBefore(host, ring.querySelector('.drive-dot'));
-    bot = core.stage(host, {
-      avatar: (animal && core.stage.rigs[animal]) || picture, still: picture, ring: false,
+    bot = core.stage(host, { avatar, still: picture, ring: false });
+    let drawn = false;
+    let said = null;
+    // (A sound it cannot listen to is not the end of the character: `level` still works.
+    // What fails before the first drawing is told by `ready`, and the next source is tried.)
+    bot.on('error', (e) => {
+      if (e && e.where === 'audio') return;
+      const error = (e && e.error) || new Error('the stage reported an error');
+      if (drawn) fail(error); else said = error;
     });
-    // (A sound it cannot listen to is not the end of the character: `level` still works.)
-    bot.on('error', (e) => { if (!e || e.where !== 'audio') fail((e && e.error) || 'the stage reported an error'); });
     const ready = bot.ready;
     hearVoice(core);
     call('state', word);
-    const drawn = await ready;
+    drawn = await ready;
     if (over) return false;
-    if (!drawn) throw new Error('it could not be drawn');
+    if (!drawn) throw said || new Error('it could not be drawn');
     host.dataset.live = '';
     const f = face();
     if (f) f.hidden = true;
     return true;
   }
-  // A bot without a picture keeps its letter: there is nothing to draw.
-  const ready = picture
+  /** A source that did not work: its half-made character goes, the next one is tried. */
+  function discard() {
+    const b = bot;
+    bot = null;
+    listens = false;
+    try { if (b) b.destroy(); } catch { /* its host goes anyway */ }
+    if (host) host.remove();
+    host = null;
+  }
+  async function start() {
+    if (typeof shellStage === 'function') {
+      // If it fails or has no stage, the add-on's own parts load below.
+      try { await shellStage(); } catch (e) { console.warn(`voice: DisPatch's stage did not load: ${(e && e.message) || e}`); }
+      if (over) return false;
+    }
+    const core = await loadStage(doc, { load, base });
+    if (over) return false;
+    const win = doc.defaultView;
+    const sources = [];
+    if (rig && rig.kind === 'saved') sources.push(() => savedRig(rig.url, { win, stage: core.stage }));
+    if (rig && rig.kind === 'animal') {
+      sources.push(() => {
+        if (!Object.hasOwn(core.stage.rigs, rig.name)) throw new Error('there is no animal of that name');
+        return core.stage.rigs[rig.name];
+      });
+    }
+    // The picture is read for its bytes only when nothing above gave a character.
+    let animal;
+    const match = async () => { if (animal === undefined) animal = await identify(picture, { win }); return animal; };
+    // `rig: null` is DisPatch's own word that the bot has no character: it has compared the
+    // bytes already. Only a DisPatch that says nothing (undefined) leaves that to us.
+    if (picture && rig === null) {
+      sources.push(() => picture);
+    } else if (picture) {
+      if (sources.length) {
+        sources.push(async () => { const a = await match(); return a ? core.stage.rigs[a] : null; }, () => picture);
+      } else {
+        sources.push(async () => { const a = await match(); return (a && core.stage.rigs[a]) || picture; });
+      }
+    }
+    let why = null;
+    for (const source of sources) {
+      // The line for the source before this one; the last failure has the "no character" line.
+      if (why) console.warn(`voice: the next source for the character is tried: ${why.message || why}`);
+      why = null;
+      try {
+        const avatar = await source();
+        if (over) return false;
+        if (avatar) return await draw(core, avatar);
+      } catch (e) {
+        if (over) return false;
+        discard();
+        why = e;
+      }
+    }
+    if (why) throw why;
+    return false;
+  }
+  // A bot with neither a picture nor a character keeps its letter: there is nothing to draw.
+  const ready = picture || rig
     ? start().catch((e) => { fail(e); return false; })
     : Promise.resolve(false);
   return {

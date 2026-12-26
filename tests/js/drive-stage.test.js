@@ -368,3 +368,216 @@ test('stop(): the player\'s last moments on the node do not leave the character 
   });
   p.win.close();
 });
+
+// ---- the character DisPatch keeps for a bot (`rig`) and its own stage (`loadStage`) ----
+
+const PNG = 'data:image/png;base64,iVBORw0KGgo=';
+const SAVED = { kind: 'saved', source: 'own', url: '/api/bots/a/rig?v=1' };
+const savedPackage = (over = {}) => ({
+  format: 'forge-rig', version: 1, name: 'Kept', size: [64, 64], images: { face: PNG },
+  parts: [{ id: 'head', tags: ['head'], pivot: [32, 32], z: 0, arts: { rest: { image: 'face' } } }], ...over,
+});
+
+/** The server's side: what GET of the rig answers, and what was asked for. */
+function serve(p, body = savedPackage(), { status = 200 } = {}) {
+  const seen = [];
+  p.win.fetch = async (url, options) => {
+    seen.push({ url, options });
+    return new Response(typeof body === 'string' ? body : JSON.stringify(body), { status });
+  };
+  return seen;
+}
+
+/** A make() that counts what the picture was read for. */
+function keeping(p, rig, extra = {}) {
+  const read = [];
+  const c = make(p, loader(p.win, []), { rig, identify: async (src) => { read.push(src); return extra.animal || null; }, ...extra });
+  return { c, read };
+}
+
+const label = (p) => p.ring.querySelector('.ui-stage').getAttribute('aria-label');
+const pixel = (p) => p.ring.querySelector('.ui-stage').dataset.uiPixel;
+
+test('a saved rig is drawn: fetched from this origin, checked, the picture not read, the still the picture', dom, async () => {
+  const p = page();
+  install(p.win);
+  const seen = serve(p);
+  const { c, read } = keeping(p, SAVED);
+  const said = await warnings(async () => assert.equal(await c.ready, true));
+  assert.deepEqual(said, []);
+  assert.deepEqual(seen.map((s) => [s.url, s.options.credentials, s.options.redirect]),
+    [['https://localhost/api/bots/a/rig?v=1', 'same-origin', 'error']]);
+  assert.deepEqual(read, [], 'the picture is not fetched for its hash');
+  assert.match(label(p), /^Kept/, "the character's own name");
+  assert.equal(p.ring.querySelector('.ui-stage__still').getAttribute('src'), '/static/avatars/a.png');
+  assert.equal(p.face.hidden, true);
+  c.destroy();
+});
+
+test('a named animal is drawn: the picture is not read', dom, async () => {
+  const p = page();
+  install(p.win);
+  const { c, read } = keeping(p, { kind: 'animal', source: 'pack', name: 'owl' });
+  assert.equal(await c.ready, true);
+  assert.equal(pixel(p), 'on');
+  assert.deepEqual(read, []);
+  c.destroy();
+});
+
+test('rig: null: DisPatch has compared the bytes already: the picture, not read again', dom, async () => {
+  const p = page();
+  install(p.win);
+  const { c, read } = keeping(p, null, { animal: 'owl' });
+  assert.equal(await c.ready, true);
+  assert.deepEqual(read, []);
+  assert.notEqual(pixel(p), 'on', 'the picture, not the owl');
+  c.destroy();
+});
+
+test('a source whose stage cannot be made destroys only its own, and the picture appears', dom, async () => {
+  const p = page();
+  const shell = install(p.win);
+  serve(p);
+  const made = [];
+  let destroyed = 0;
+  shell.stage = Object.assign((host, { avatar }) => {
+    made.push(avatar);
+    if (typeof avatar !== 'string') throw new Error('no');
+    return { ready: Promise.resolve(true), on() {}, state() {}, destroy() { destroyed += 1; } };
+  }, { rigs: { frog: {}, owl: {} }, check: (rig) => ({ rig }) });
+  let k;
+  const said = await warnings(async () => {
+    k = keeping(p, SAVED);
+    assert.equal(await k.c.ready, true);
+  });
+  assert.equal(made.length, 2);
+  assert.equal(made[1], '/static/avatars/a.png');
+  assert.equal(p.ring.querySelectorAll('.drive-stage').length, 1);
+  assert.equal(destroyed, 0);
+  assert.equal(said.filter((s) => s.startsWith('voice: the next source')).length, 1);
+  k.c.destroy();
+});
+
+const REFUSED = [
+  ['an address on another origin', { ...SAVED, url: 'https://elsewhere.example/api/bots/a/rig' }, {}],
+  ['an address outside /api/', { ...SAVED, url: '/static/rig.json' }, {}],
+  ['a path that leaves /api/', { ...SAVED, url: '/api/../static/rig.json' }, {}],
+  ['an answer of 404', SAVED, { status: 404 }],
+  ['not JSON', SAVED, { body: '<html>' }],
+  ['a picture that is an address', SAVED, { body: savedPackage({ images: { face: '/static/avatars/b.png' } }) }],
+  ['a picture of another type', SAVED, { body: savedPackage({ images: { face: 'data:image/svg+xml;base64,PHN2Zz4=' } }) }],
+  ['images that are not a table', SAVED, { body: savedPackage({ images: 'face' }) }],
+  ['a package stage.check refuses', SAVED, { body: savedPackage({ parts: [] }) }],
+  ['an animal nobody has', { kind: 'animal', source: 'pack', name: 'constructor' }, {}],
+];
+for (const [what, rig, { body, status }] of REFUSED) {
+  test(`the saved character falls to the picture: ${what}, one line`, dom, async () => {
+    const p = page();
+    install(p.win);
+    const seen = serve(p, body, { status });
+    let made;
+    const said = await warnings(async () => {
+      made = keeping(p, rig);
+      assert.equal(await made.c.ready, true);
+    });
+    assert.equal(said.length, 1, said.join(' | '));
+    assert.match(said[0], /^voice: the next source/);
+    assert.equal(made.read.length, 1, 'now the picture is read');
+    assert.equal(label(p).startsWith('Kept'), false);
+    if (/origin|\/api\//.test(what)) assert.deepEqual(seen, [], 'not even asked for');
+    made.c.destroy();
+  });
+}
+
+test('a saved rig that cannot be drawn falls to the pack animal the picture is', dom, async () => {
+  const p = page();
+  install(p.win);
+  serve(p, savedPackage());
+  // Its picture does not load; the frog rig has no pictures to load.
+  p.win.Image = class { set src(v) { setTimeout(() => (v === PNG ? this.onerror() : this.onload?.()), 0); } };
+  let made;
+  const said = await warnings(async () => {
+    made = keeping(p, SAVED, { animal: 'owl' });
+    assert.equal(await made.c.ready, true);
+  });
+  assert.equal(said.filter((s) => s.startsWith('voice:')).length, 1, said.join(' | '));
+  assert.equal(pixel(p), 'on', 'the owl');
+  assert.equal(p.ring.querySelectorAll('.drive-stage').length, 1, 'the failed one is gone');
+  made.c.destroy();
+});
+
+test('a bot with a rig and no picture gets its character; if that fails it keeps its letter, one line', dom, async () => {
+  const p = page();
+  install(p.win);
+  serve(p);
+  const ok = keeping(p, SAVED, { picture: '' });
+  assert.equal(await ok.c.ready, true);
+  assert.equal(p.face.hidden, true);
+  assert.deepEqual(ok.read, []);
+  ok.c.destroy();
+  serve(p, '', { status: 500 });
+  const said = await warnings(async () => assert.equal(await keeping(p, SAVED, { picture: '' }).c.ready, false));
+  untouched(p);
+  assert.equal(said.length, 1, said.join(' | '));
+  assert.match(said[0], /^voice: no character/);
+});
+
+test('a voice chat closed while the rig is on its way gets no character and reads no picture', dom, async () => {
+  const p = page();
+  install(p.win);
+  let answer;
+  let asked;
+  const fetching = new Promise((r) => { asked = r; });
+  p.win.fetch = () => { asked(); return new Promise((r) => { answer = r; }); };
+  const { c, read } = keeping(p, SAVED);
+  await Promise.race([fetching, c.ready]);
+  c.destroy();
+  answer?.(new Response('', { status: 500 }));
+  const said = await warnings(async () => assert.equal(await c.ready, false));
+  untouched(p);
+  assert.deepEqual(read, []);
+  assert.deepEqual(said, []);
+});
+
+/** The shell's loader: puts its own stage (from the add-on's copy, run here) on the core. */
+function shellLoader(win, calls) {
+  return async () => {
+    calls.push(1);
+    win.eval(readFileSync(join(PARTS, 'ui-stage.js'), 'utf8'));
+    win.UIComponents.stage.fromShell = true;
+    return win.UIComponents;
+  };
+}
+
+test('the shell\'s loadStage comes first: one stage on the page, the other parts still added', dom, async () => {
+  const p = page();
+  const shell = install(p.win);
+  const asked = [];
+  const calls = [];
+  const c = make(p, loader(p.win, asked), { shellStage: shellLoader(p.win, calls) });
+  assert.equal(await c.ready, true);
+  assert.equal(calls.length, 1);
+  assert.equal(shell.stage.fromShell, true);
+  assert.deepEqual(asked, ['ui-rigs.js', 'ui-animals.js', 'ui-lips.js'], 'no stage of our own');
+  c.destroy();
+});
+
+for (const [what, shellStage, lines] of [
+  ['it rejects', async () => { throw new Error('offline'); }, 1],
+  ['it gives a core without a stage', async () => ({}), 0],
+]) {
+  test(`the shell's loadStage: ${what}: the add-on's own parts load`, dom, async () => {
+    const p = page();
+    install(p.win);
+    const asked = [];
+    let calls = 0;
+    const said = await warnings(async () => {
+      const c = make(p, loader(p.win, asked), { shellStage: () => { calls += 1; return shellStage(); } });
+      assert.equal(await c.ready, true);
+      c.destroy();
+    });
+    assert.equal(calls, 1);
+    assert.deepEqual(asked, FILES);
+    assert.equal(said.length, lines, said.join(' | '));
+  });
+}

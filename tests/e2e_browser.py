@@ -53,6 +53,10 @@ More scenarios (``--scenarios``; V2 verification):
               (dwell, healthy spell, probe); on the dispatch target the same against the real
               session. ``failback`` does the same through the shaper (3g-weak, then the live
               link turns healthy under the same socket).
+``character`` (ref target) a saved character is stored for the scratch bot (which has no
+              picture) through DisPatch's own address, then a voice chat draws it in the ring:
+              with the shell's stage part, not a second one from the add-on. SKIP on a
+              DisPatch that keeps no characters. Run it alone: ``--scenarios character``.
 ``shots``     light (Daylight) and dark (Glacier) at 390 and 1366 px: Settings › Voice next
               to Settings › Device with their computed group/row/title/hint styles compared,
               the voice chat screen listening and speaking, the quick sheet; a literal-colour
@@ -774,7 +778,11 @@ class Browser:
         self.page = self.ctx.new_page()
         if no_opus_down:
             self.page.add_init_script("window.__E2E_NO_OPUS_DOWN = true;")
+        # A scratch DisPatch is not set up: put its first-run wizard off, or it lies over the chat.
+        self.page.add_init_script("try { sessionStorage.setItem('dp-wizard-later', '1'); } catch (e) {}")
         self.page.add_init_script(INIT_JS)
+        # The "Where your things are saved" card of a fresh browser lies over the chat too.
+        self.page.add_locator_handler(self.page.locator(".privacy-card-ok"), lambda card: card.click())
         self.page.on("pageerror", lambda e: self.errors.append(f"pageerror: {e}"))
         self.page.on("console", lambda m: self.errors.append(f"console: {m.text}") if m.type == "error" else None)
 
@@ -885,6 +893,9 @@ def run_ref(pw, a, c: Checks, out: Path) -> dict:
                 res[f"lab_{w}"] = dispatch_lab(pw, a, c, base, w, h)
         # Whatever the settings scenario did, voice is on from here.
         httpx.patch(base + "/api/voice/settings", json={"enabled": True}, timeout=30).raise_for_status()
+        if "character" in a.scenarios:
+            ref.shape("baseline")
+            res["character"] = ref_character(pw, a, c, base, via)
         if "conversation" in a.scenarios:
             ref.shape("baseline")
             res["conversation"] = ref_conversation(pw, a, c, base, via, ref)
@@ -922,6 +933,48 @@ def run_ref(pw, a, c: Checks, out: Path) -> dict:
         if llm is not None:
             llm.stop()
     return res
+
+
+def ref_character(pw, a, c: Checks, base: str, via: str) -> dict:
+    """The character DisPatch keeps for a bot, in the voice chat's ring."""
+    import httpx
+    tag = "ref/character"
+    out: dict = {}
+    # A 1x1 PNG: the smallest picture a saved character can be made of.
+    png = ("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ"
+           "AAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
+    rig = {"format": "forge-rig", "version": 1, "name": "Kept", "size": [64, 64], "images": {"face": png},
+           "parts": [{"id": "head", "tags": ["head"], "pivot": [32, 32], "z": 0,
+                      "arts": {"rest": {"image": "face", "at": [0, 0, 64, 64]}}}]}
+    r = httpx.put(base + "/api/bots/voicetest/rig", json=rig, timeout=30)
+    if r.status_code in (404, 405):
+        c.skip(f"{tag}: the saved character is drawn", "this DisPatch keeps no characters")
+        return out
+    if not c.ok(f"{tag}: the character is stored for the bot", r.is_success, r.text):
+        return out
+    try:
+        br = Browser(pw, width=390, height=844, direct=base, via=via)
+        asked: list[str] = []
+        br.page.on("request", lambda q: asked.append(q.url))
+        try:
+            if not open_voice_chat(br, new_thread(base), c, tag, ready_timeout=40):
+                return out
+            got = br.wait("() => !!document.querySelector('.drive-ring .drive-stage[data-live]')"
+                          " && document.querySelector('.drive-ring .drive-face').hidden", 20)
+            c.ok(f"{tag}: the saved character is drawn in the ring", got, br.errors[-3:])
+            br.shot(a.shots, "ref-390-character")
+            c.ok(f"{tag}: the character was fetched from the bot's own address",
+                 any("/api/bots/voicetest/rig" in u for u in asked))
+            c.ok(f"{tag}: one stage part on the page, the shell's",
+                 not any("/ext/voice/ui-theme/parts/ui-stage.js" in u for u in asked),
+                 [u for u in asked if "ui-stage" in u])
+            errs = br.script_errors()
+            c.ok(f"{tag}: no script errors", not errs, errs[:3])
+        finally:
+            br.close()
+    finally:
+        httpx.delete(base + "/api/bots/voicetest/rig", timeout=30)
+    return out
 
 
 def server_frames(ref: RefTarget, sid_set: set[str] | None, typ: str) -> list[dict]:
@@ -2572,8 +2625,8 @@ def parse_args(argv=None):
     ap.add_argument("--shots", type=Path, default=DEFAULT_SHOTS)
     ap.add_argument("--chrome", default=None,
                     help="Chromium executable (default: $DISPATCH_E2E_CHROME, else Playwright's own)")
-    ap.add_argument("--scenarios", default="settings,lab,conversation,3g,edge,blackout,keys,drop,cdp,failback,shots,locales,undo,bargein,noise,livelike",
-                    help="comma list: conversation, settings, lab (both targets); 3g, edge, blackout, keys, drop, "
+    ap.add_argument("--scenarios", default="settings,lab,character,conversation,3g,edge,blackout,keys,drop,cdp,failback,shots,locales,undo,bargein,noise,livelike",
+                    help="comma list: conversation, settings, lab (both targets); character, 3g, edge, blackout, keys, drop, "
                          "cdp, failback, shots, locales (ref); drop, cdp, failback, undo, bargein, noise, livelike (dispatch)")
     ap.add_argument("--noise-sensitivity", choices=["low", "normal", "high"], default="normal",
                     help="the interrupt sensitivity the noise scenario runs at (high = the 1.4.0 control)")

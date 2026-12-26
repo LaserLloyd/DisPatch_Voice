@@ -788,6 +788,8 @@ export function openDrive(thread, ctx) {
     ? createCharacter({
       // `duckGain` carries the reply before the speaker mute: a muted speaker still has a talking mouth.
       ring, picture: avatar.src, voice: duckGain, load: ctx.stageLoad, identify: ctx.stageIdentify,
+      // From a DisPatch that keeps characters; an older one gives neither.
+      rig: avatar.rig, shellStage: typeof avatar.loadStage === 'function' ? () => avatar.loadStage() : null,
     })
     : null;
   const stateWord = el('div', { class: 'drive-state', 'aria-hidden': 'true' });
