@@ -18,6 +18,7 @@ Copied from ThemeForge 2.4.0 into `src/dispatch_voice/static/ui-theme/`. **Never
 | stage | a character in a circle that listens, thinks and talks, from a picture or a rig | `src/dispatch_voice/static/ui-theme/parts/stage.md` |
 | rigs | two ready characters for the stage: a person and a pixel frog | `src/dispatch_voice/static/ui-theme/parts/rigs.md` |
 | animals | eleven more characters for the stage: owl, penguin, tortoise, bee, bat, octopus, lobster, duck, cat, dog, robot | `src/dispatch_voice/static/ui-theme/parts/animals.md` |
+| lips | mouth shapes read from the voice itself, for speech without word timings | `src/dispatch_voice/static/ui-theme/parts/lips.md` |
 
 This app carries only these files of core: `README.md`.
 

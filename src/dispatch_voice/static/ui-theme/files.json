@@ -135,9 +135,11 @@
     "parts/animals.md": "2b3bd34011668f84dd76fdc4f2fd9da10cfae4d83e35da9adf44bbc908526c64",
     "parts/core.md": "349fa70466533d6a4ed670b7c17fbc3f44b1d5c404b2500a08b2e513f90ce6b6",
     "parts/index.md": "bdc1d63ee5915f184bd90102636bc92462b25264272a081dbf09c955bec75495",
+    "parts/lips.md": "a5dd28bb6726bb0b2ad758357021504764977b64097bf631307919546db8115d",
     "parts/rigs.md": "fc84af58252c08c779f3c49735c08980fd4851bea1f90cd3723787bf3a940cf6",
     "parts/stage.md": "959a502be24bbdb897fd82143cc1148deb46df5094816dc920ad75332d6a1521",
     "parts/ui-animals.js": "99d928a0fdd8886c46676a8977217f23f89433e4677a195913f9146909ed6cfc",
+    "parts/ui-lips.js": "8644140d2bfc15ef01108f8b0ba55871c773b64469545fea9962686512d28235",
     "parts/ui-rigs.js": "ae180dc188dfafa7346ca8b7c0383f5e638d062c8f7fe7a78d67fb7ed75522b3",
     "parts/ui-stage.css": "73972b5c6c5234f7dfb4eb99e332f75ccc9180355a01c065e0016f30aa400ff9",
     "parts/ui-stage.js": "08ae26373f356d825c4569da4029f40cee26d85e54f8f84efa8f7df04a5291ba"
@@ -148,6 +150,7 @@
     ],
     "parts": [
       "animals",
+      "lips",
       "rigs",
       "stage"
     ]

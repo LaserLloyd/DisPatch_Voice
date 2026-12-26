@@ -4,7 +4,8 @@
     "core",
     "stage",
     "rigs",
-    "animals"
+    "animals",
+    "lips"
   ],
   "adapters": [],
   "files": [
@@ -14,9 +15,11 @@
     "parts/animals.md",
     "parts/core.md",
     "parts/index.md",
+    "parts/lips.md",
     "parts/rigs.md",
     "parts/stage.md",
     "parts/ui-animals.js",
+    "parts/ui-lips.js",
     "parts/ui-rigs.js",
     "parts/ui-stage.css",
     "parts/ui-stage.js"
