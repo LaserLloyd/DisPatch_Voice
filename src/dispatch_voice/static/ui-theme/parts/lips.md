@@ -1,7 +1,7 @@
 # lips
 
 Mouth shapes read from the voice itself, for speech that comes without word timings. The [stage](stage.md) already moves
-the mouth with loudness; this tells an "oh" from an "ee". Load it only where that is worth 34 KB more.
+the mouth with loudness; this tells an "oh" from an "ee". Load it only where that is worth 34 KB more. It has no stylesheet.
 
 ```js
 const bot = UIComponents.stage(host, {
@@ -32,11 +32,14 @@ https, no audio worklets, a file that does not load (it tries once more, after t
 a device whose audio falls behind for four seconds.
 
 **What to expect.** It was trained on four English voices and its author calls it far from perfect; other languages get
-plausible mouths, not right ones. It needs a clean voice without music. The mouth comes about 50 ms after the sound. If you
-see that and own the audio graph, delay only what goes to the speakers, never what goes to the stage:
+plausible mouths, not right ones. It needs a clean voice without music.
+
+**Sound and mouth.** Measured with three synthetic English voices in Chromium: the mouth follows the voice's node by about
+55 ms and closes in silences, so no offset is needed. Closed lips on p, b and m are seldom right. If you do see the mouth
+late and own the audio graph, delay only what goes to the speakers, never what goes to the stage:
 
 ```js
-const late = new DelayNode(ctx, { delayTime: .05 });
+const late = new DelayNode(ctx, { delayTime: .055 });
 voice.connect(late).connect(ctx.destination);   // and audio: voice for the stage
 ```
 

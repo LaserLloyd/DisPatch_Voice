@@ -1,5 +1,5 @@
 {
-  "themeforge": "2.4.0",
+  "themeforge": "2.4.2",
   "parts": [
     "core",
     "stage",
@@ -17,7 +17,11 @@
     "parts/index.md",
     "parts/lips.md",
     "parts/rigs.md",
+    "parts/stage.chat.md",
+    "parts/stage.fail.md",
+    "parts/stage.film.md",
     "parts/stage.md",
+    "parts/stage.sound.md",
     "parts/ui-animals.js",
     "parts/ui-lips.js",
     "parts/ui-rigs.js",

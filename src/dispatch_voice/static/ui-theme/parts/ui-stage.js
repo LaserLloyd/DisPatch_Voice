@@ -1,7 +1,7 @@
-/* GENERATED part ui-stage.js: ThemeForge 2.4.0, drop-in bundle (ui-theme/).
+/* GENERATED part ui-stage.js: ThemeForge 2.4.2, drop-in bundle (ui-theme/).
    https://github.com/LaserLloyd/ThemeForge . Do not edit this copy: update the whole
    folder (python ui-theme/update.py) and keep app styles in the app.
-   body sha256: 0841a65904d72499 */
+   body sha256: e51ce5502a11eae4 */
 /* ui-stage.js: a character in a circle that waits, listens, thinks and talks: from a picture and a
    sound alone, or from a rig drawn in layers (optional part of ThemeForge; needs ui-components.js).
    Directions: docs/parts/stage.md. The rig format: docs/RIGS.md
@@ -26,7 +26,7 @@
   const FEEL = {
     snap: [.2, .3], dip: .05, over: 1.35, hold: [2, 8], head: [3.1, 7.7], body: [5, 7.9], extra: [7, 17], scene: [18, 42],
     blink: { shut: .07, stay: .04, open: .11, every: [2, 6], twice: .15 }, breath: [3.2, 4.8],
-    mouthHold: .083, voiceLost: .24, leaveTalking: 2, minMouth: 12, minView: 1 / .45
+    mouthHold: .083, voiceLost: .24, leaveTalking: 2, afterStop: .12, failed: 4, minMouth: 12, minView: 1 / .45
   };
 
   /* ---- The package: checked whole before anything of it is used ---- */
@@ -41,25 +41,32 @@
 
   /* check(rig): a clean copy and what was wrong with it. Throws when nothing can be shown.
      What it does not know stays in the copy, so an older kit does not eat a newer tool's work. */
-  function check(raw, base = '') {
+  /* What went wrong, with a short word for the app beside the text for its log. */
+  const flaw = (word, text) => Object.assign(new Error(text), { word });
+  const wordOf = (e, where) => (e && e.word) || (where === 'drawing' ? 'drawing' : e instanceof TypeError ? 'load' : 'format');
+
+  /* check(rig, { dataOnly }): dataOnly takes only pictures that are in the package itself, for one that came from a person. */
+  function check(raw, more = {}) {
+    const base = typeof more === 'string' ? more : '', dataOnly = plain(more) && !!more.dataOnly;
     if (!plain(raw) || raw.format !== FORMAT) throw new Error('not a character package');
     const text = JSON.stringify(raw);
-    if (text.length > MAX.text) throw new Error('the package is too large');
+    if (text.length > MAX.text) throw flaw('large', 'the package is too large');
     let rig = JSON.parse(text), notes = [];
     const from = num(rig.version, 1);
-    if (!(from >= 1) || from % 1) throw new Error('the package has no version');
-    if (from > VERSION) throw new Error('the package needs a newer ThemeForge (version ' + from + ')');
+    if (!(from >= 1) || from % 1) throw flaw('version', 'the package has no version');
+    if (from > VERSION) throw flaw('version', 'the package needs a newer ThemeForge (version ' + from + ')');
     for (let v = from; v < VERSION; v++) if (MIGRATE[v]) rig = MIGRATE[v](rig);
     rig.version = VERSION;
     const size = Array.isArray(rig.size) ? rig.size.map((n) => num(n)) : [];
     if (!(size[0] > 0 && size[1] > 0 && size[0] <= 8192 && size[1] <= 8192)) throw new Error('the package has no size');
     rig.size = size; const big = max(size[0], size[1]);
     if (!Array.isArray(rig.parts) || !rig.parts.length) throw new Error('the package has no parts');
-    if (rig.parts.length > MAX.parts) throw new Error('the package has too many parts');
+    if (rig.parts.length > MAX.parts) throw flaw('large', 'the package has too many parts');
     rig.name = String(rig.name || '').slice(0, 80);
     for (const k of ['images', 'palette', 'mouth', 'clips', 'features', 'personality']) if (!plain(rig[k])) rig[k] = {};
     const pictures = Object.keys(rig.images);
-    if (pictures.length > MAX.images) throw new Error('the package has too many pictures');
+    if (pictures.length > MAX.images) throw flaw('large', 'the package has too many pictures');
+    if (dataOnly && pictures.map((k) => rig.images[k]).concat(rig.still || []).some((x) => typeof x !== 'string' || !/^data:/i.test(x))) throw flaw('address', 'a picture in the package is not inside it');
     pictures.forEach((k) => { rig.images[k] = pictureUrl(rig.images[k], base); });
 
     let shapes = 0;
@@ -67,7 +74,7 @@
       if (!a) return null;
       if (Array.isArray(a.draw)) {
         a.draw = a.draw.filter((s) => plain(s) && typeof s.path === 'string' && s.path.length <= MAX.path && /^[\sMmLlHhVvCcSsQqTtAaZz0-9eE.,+-]*$/.test(s.path));
-        shapes += a.draw.length; if (shapes > MAX.shapes) throw new Error('the package has too many shapes');
+        shapes += a.draw.length; if (shapes > MAX.shapes) throw flaw('large', 'the package has too many shapes');
         return a;
       }
       if (Array.isArray(a.rows)) { a.rows = a.rows.slice(0, MAX.rows).map((r) => String(r).slice(0, MAX.rows)); a.at = pair(a.at, [0, 0]); return a; }
@@ -118,10 +125,10 @@
 
   /* Pictures are raster data in the package, or files beside it. Nothing is asked of another site. */
   function pictureUrl(src, base) {
-    if (typeof src !== 'string') throw new Error('a picture in the package has no address');
+    if (typeof src !== 'string') throw flaw('address', 'a picture in the package has no address');
     if (/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=\s]+$/i.test(src)) return src;
-    let url, home; try { home = new URL(base || doc.baseURI, doc.baseURI); url = new URL(src, home); } catch (e) { throw new Error('a picture in the package has a bad address'); }
-    if (/^(data|javascript|blob):/i.test(src) || url.origin !== home.origin || !/^(https?|file):$/.test(url.protocol)) throw new Error('a picture in the package is on another site');
+    let url, home; try { home = new URL(base || doc.baseURI, doc.baseURI); url = new URL(src, home); } catch (e) { throw flaw('address', 'a picture in the package has a bad address'); }
+    if (/^(data|javascript|blob):/i.test(src) || url.origin !== home.origin || !/^(https?|file):$/.test(url.protocol)) throw flaw('address', 'a picture in the package is on another site');
     return url.href;
   }
 
@@ -172,6 +179,8 @@
   /* Words other apps use for the same thing. A word it does not know is waiting. */
   const ALIAS = { speaking: 'talking', hearing: 'listening', transcribing: 'thinking', connecting: 'working', loading: 'working', tool: 'working', drafting: 'thinking', failed: 'error', offline: 'error', paused: 'idle', waiting: 'idle', stopped: 'idle', locked: 'idle' };
   const STATES = ['idle', 'listening', 'thinking', 'talking', 'working', 'error'];
+  /* What a character does while a waiting line (the part waits) says each of its states; a state not here is working. */
+  const FOLLOWS = { queued: 'idle', thinking: 'thinking', model: 'thinking', connecting: 'thinking', working: 'working', tool: 'working', searching: 'working', reading: 'working', loading: 'working', picture: 'working', saving: 'working', drafting: 'talking', speaking: 'talking', listening: 'listening', failed: 'error' };
   const WORDS = { listening: 'waitListening', thinking: 'waitThinking', talking: 'waitSpeaking', working: 'waitWorking' };
   const MOODS = {
     neutral: {}, happy: { lift: .35, mouth: 'smile', size: 1.15 }, relaxed: { lift: .05, lids: .18, mouth: 'smile', size: .8 }, sad: { lift: .25, tilt: -.9, lids: .2, nod: .3, mouth: 'frown', size: .7 },
@@ -213,11 +222,45 @@
     const out = [];
     if (Array.isArray(given.visemes) && given.visemes.length) given.visemes.forEach((v) => { const at = Array.isArray(v) ? v : [v.at !== undefined ? v.at : v.start, v.viseme !== undefined ? v.viseme : v.id]; if (num(at[0], -1) >= 0) out.push([at[0], shapeOf(at[1])]); });
     else (Array.isArray(given.words) ? given.words : []).forEach((w) => {
-      const a = num(w.start), b = max(num(w.end, a), a), letters = String(w.text || '').toLowerCase().normalize('NFD').replace(/[^\p{L}]/gu, '');
-      const seq = []; [...letters].forEach((c, i) => { const s = own(LETTERS, c) ? shapeOf(LETTERS[c]) : c < '\u0250' ? 'small' : i % 2 ? 'small' : 'open'; if (seq[seq.length - 1] !== s) seq.push(s); });
+      const a = num(w.start), b = max(num(w.end, a), a), letters = String(w.text || '').toLowerCase().normalize('NFD').replace(/[^\p{L}\p{N}]/gu, '');
+      const seq = []; [...letters].forEach((c, i) => { const s = own(LETTERS, c) ? shapeOf(LETTERS[c]) : c < '\u0250' && !(c >= '0' && c <= '9') ? 'small' : i % 2 ? 'small' : 'open'; if (seq[seq.length - 1] !== s) seq.push(s); });
       seq.forEach((s, i) => out.push([a + ((b - a) * i) / seq.length, s])); out.push([b, 'closed']);
     });
     return out.sort((x, y) => x[0] - y[0]);
+  }
+
+  /* Text as it arrives, cut anywhere, to words with times for plan(). A word counts once something ends it; the scripts written
+     without spaces give a beat for each character. Stops make pauses. */
+  const UNSPACED = /[\p{scx=Han}\p{scx=Hira}\p{scx=Kana}\p{scx=Thai}\p{scx=Laoo}\p{scx=Khmr}\p{scx=Mymr}]/u;
+  const CUTS = /[、。，．！？；：｡､។။၊]/, LONG = /[.!?…。．！？｡؟۔।॥។။]/, SHORT = /[,;:，、；：､،؛၊]/;
+  /* pacer({ pace, behind }): add(chunk, now, fresh) and end(now, fresh) give the new words. Times are ms on the caller's clock;
+     fresh says that what was planned before is no longer being spoken. */
+  function pacer(o = {}) {
+    const unit = 1000 / (num(o.pace) > 0 ? o.pace : 2.5), behind = o.behind >= 0 ? o.behind : 3000;
+    let word = '', half = '', said = 0, free = 0, out = [];
+    const pause = (beats) => { free = max(free, said + beats * unit); };
+    // What would start too late is left out, so a fast stream is skimmed and the mouth does not trail far behind.
+    const put = (text, now, beats, open) => { const start = max(now, free); if (start - now > behind) return; const long = min(1200, beats * unit); out.push({ text, start, end: start + long * open }); said = free = start + long; };
+    const close = (now) => {
+      if (!word) return; const w = word, n = (w.match(/[\p{L}\p{N}]/gu) || []).length, after = w.match(/[^\p{L}\p{N}\p{M}]*$/u)[0]; word = '';
+      if (n) put(w, now, clamp(n / 5, .6, 3), .85);
+      if (LONG.test(after)) pause(1.25); else if (SHORT.test(after)) pause(.6);
+    };
+    const taken = () => { const got = out; out = []; return got; };
+    return {
+      add(chunk, now = 0, fresh = false) {
+        if (fresh) said = free = min(free, now);
+        let text = half + chunk; half = /[\ud800-\udbff]$/.test(text) ? text.slice(-1) : ''; if (half) text = text.slice(0, -1);
+        for (const c of text) {
+          if (/\s/.test(c)) { close(now); if (c === '\n') pause(1.25); }
+          else if (CUTS.test(c)) { close(now); word = c; close(now); }
+          else if (UNSPACED.test(c) && /[\p{L}\p{N}]/u.test(c)) { close(now); put(c, now, .5, .55); }
+          else { word += c; if (word.length > 200) word = word.slice(0, 40) + word.slice(-8); }      // no word lasts longer for being longer
+        }
+        return taken();
+      },
+      end(now = 0, fresh = false) { if (fresh) said = free = min(free, now); half = ''; close(now); return taken(); }
+    };
   }
 
   /* ---- The mind: what it does, as numbers. No page and no drawing in here, so tests run it alone. ---- */
@@ -346,6 +389,7 @@
         if (at !== script.seen) { script.seen = at; script.stuck = 0; } else script.stuck += dt;                       // the player waits, so the mouth does
         shape = at < 0 || script.stuck > .3 ? 'closed' : latest(script.keys, at + 15) || 'closed';
         const end = script.keys[script.keys.length - 1][0]; if (at > end + 200) script = null;
+        else if (script.read) { const k = script.keys; let n = 0; while (n + 1 < k.length && k[n + 1][0] <= at) n++; if (n > 16) k.splice(0, n); }      // a long reply keeps only what is to come
         if (shape !== 'closed') { if (quiet > .1 || (shape === 'open' && rnd() < .06)) beat(.35 + rnd() * .3); quiet = 0; voice = max(voice, .6); }
       } else if (live && now - liveAt < FEEL.voiceLost) { shape = live; if (loud - slow > .25) beat(.4 + rnd() * .3); }
       else if (loud > (open ? .1 : .18)) {
@@ -433,13 +477,20 @@
       level(v) { level = clamp(num(+v)); levelAt = now; if (level > .02) active = now; }, hear(v) { mic = max(mic, clamp(num(+v))); active = now; },
       viseme(v) { if (plain(v)) { let best = 'sil', most = .1; Object.keys(v).forEach((k) => { if (num(v[k]) > most) { most = v[k]; best = k; } }); v = best; } live = shapeOf(v); liveAt = now; if (live !== 'closed') active = now; },
       say(given, clock) { const keys = plan(given || {}); if (!keys.length) return false; script = { keys, at: now, from: num(given.from), seen: -1, stuck: 0 }; scriptClock = typeof clock === 'function' ? clock : null; return true; },
+      /* More words of a text that is still coming in, their times counted from now: the plan goes on, the word being spoken too. */
+      feed(words) {
+        const keys = plan({ words }); if (!keys.length) return;
+        if (!script || !script.read) { script = { keys: [], at: now, from: 0, seen: -1, stuck: 0, read: true }; scriptClock = null; }
+        const from = (now - script.at) * 1000 + script.from; keys.forEach((k) => script.keys.push([k[0] + from, k[1]]));
+      },
+      get reading() { return !!script && !!script.read; }, get saying() { return !!script; },
       look(x, y) { look = x === null || x === undefined ? null : [clamp(num(x), -1, 1), clamp(num(y), -1, 1)]; if (look) active = now; },
       idle(name) { if (IDLE.indexOf(name) >= 0) { active = now - (name === 'asleep' ? 1e6 : name === 'drowsy' ? 220 * (1.6 - clamp(who.sleepiness)) : name === 'bored' ? 90 * (1.6 - clamp(who.sleepiness)) : 0); setIdle(name); } },
       /* There is more to say: also in a pause, and while a player is still loading. */
       get speaks() { return !!script && state === 'talking' && script.stuck < 30; },
       /* What was going on, for the mind of the next character. */
-      get talk() { return { much, live: live && now - liveAt < FEEL.voiceLost ? live : null, script: script && { keys: script.keys, from: (now - script.at) * 1000 + script.from, clock: scriptClock } }; },
-      take(t) { much = t.much; if (t.live) { live = t.live; liveAt = now; } if (t.script) { script = { keys: t.script.keys, at: now, from: t.script.from, seen: -1, stuck: 0 }; scriptClock = t.script.clock; } },
+      get talk() { return { much, live: live && now - liveAt < FEEL.voiceLost ? live : null, script: script && { keys: script.keys, from: (now - script.at) * 1000 + script.from, clock: scriptClock, read: script.read } }; },
+      take(t) { much = t.much; if (t.live) { live = t.live; liveAt = now; } if (t.script) { script = { keys: t.script.keys, at: now, from: t.script.from, seen: -1, stuck: 0, read: t.script.read }; scriptClock = t.script.clock; } },
       get now() { return { state, idle: state === 'idle' ? idle : null, mood, mouth: out.mouth, time: now }; }
     };
   }
@@ -557,6 +608,8 @@
     return shared;
   }
   const rest = () => { if (shared && !users && shared.state === 'running') Promise.resolve(shared.suspend()).catch(() => {}); };
+  const held = (ctx) => ctx.state !== 'running' && ctx.state !== 'closed';
+  const resume = (ctx) => { if (held(ctx)) Promise.resolve(ctx.resume()).catch(() => {}); };
   function meter(ctx) {
     const a = ctx.createAnalyser(); a.fftSize = 1024; a.smoothingTimeConstant = 0; const data = new Float32Array(a.fftSize);
     return { in: a, read() { a.getFloatTimeDomainData(data); let s = 0; for (let i = 0; i < data.length; i++) s += data[i] * data[i]; return min(1, Math.sqrt(s / data.length) * 3.2); } };
@@ -566,7 +619,7 @@
   function listen(src) {
     if (!src) return null;
     if (typeof src === 'function') return { read: () => clamp(num(+src())), end() {} };
-    if (typeof src.connect === 'function' && src.context) { const m = meter(src.context); src.connect(m.in); return { read: () => (src.context.state === 'running' ? m.read() : 0), node: () => m.in, end() { try { src.disconnect(m.in); } catch (e) { /* gone already */ } } }; }
+    if (typeof src.connect === 'function' && src.context) { const m = meter(src.context); src.connect(m.in); return { read: () => (src.context.state === 'running' ? m.read() : 0), node: () => m.in, blocked: () => held(src.context), wake: () => resume(src.context), end() { try { src.disconnect(m.in); } catch (e) { /* gone already */ } } }; }
     const stream = typeof src.getAudioTracks === 'function';
     if (!stream && typeof src.play !== 'function') return null;
     let m = null, from = null, own = null, track = null, dead = false, tries = 0, begun = 0, known = false;
@@ -598,6 +651,8 @@
         if (!begun) begun = num(src.currentTime) + .001; return num(src.currentTime) - begun > 1.5 ? murmur() : v;                       // never a sound in it: the browser keeps it to itself
       },
       node: () => (m ? m.in : null),
+      /* In a tap: a context made now may run at once. An element is heard by itself, so it never counts as blocked. */
+      wake: () => { if (!dead && (live() || src.captureStream)) resume(audioContext()); },
       /* The element's own time is the clock of a plan. A stream, or an element still at the end of the last sound, counts from now. */
       time: stream ? null : () => { let from0 = src.ended || src.srcObject || src.duration === Infinity ? num(src.currentTime) : 0; return () => { const at = num(src.currentTime); if (at < from0) from0 = 0; return (at - from0) * 1000; }; },
       end() { if (dead) return; dead = true; if (!stream && src.removeEventListener) { src.removeEventListener('emptied', again); src.removeEventListener('pause', idle); } drop(); }
@@ -606,27 +661,77 @@
 
   /* ---- One clock for every character on the page ---- */
 
-  const cast = new Set(); let frame = 0, before = 0;
+  const cast = new Set(); let frame = 0, before = 0, later = 0, beating = false;
+  /* Each says in how many ms it wants to be asked again. When none is in a hurry the page is not woken for every drawing. */
   function beatAll(at) {
-    frame = 0; const dt = before ? (at - before) / 1000 : 0; before = at;
-    cast.forEach((s) => { try { s(dt, at); } catch (e) { if (!s.said) { s.said = true; global.console.error(e); } } });       // one of them must not stop the others
-    if (cast.size && !doc.hidden) frame = global.requestAnimationFrame(beatAll); else before = 0;
+    frame = 0; beating = true; const dt = before ? (at - before) / 1000 : 0; before = at; let soon = 1000;
+    cast.forEach((s) => { try { soon = min(soon, num(s(dt, at))); } catch (e) { soon = 0; if (!s.said) { s.said = true; global.console.error(e); } } });       // one of them must not stop the others
+    beating = false;
+    if (!cast.size || doc.hidden) before = 0;
+    else if (soon > 34) later = global.setTimeout(() => { later = 0; frame = global.requestAnimationFrame(beatAll); }, soon - 8);
+    else frame = global.requestAnimationFrame(beatAll);
   }
-  const wake = () => { if (!frame && cast.size && !doc.hidden) { before = 0; frame = global.requestAnimationFrame(beatAll); } };
-  doc.addEventListener('visibilitychange', wake);
+  const wake = () => { if (beating) return; if (later) { global.clearTimeout(later); later = 0; if (cast.size) { frame = global.requestAnimationFrame(beatAll); return; } } if (!frame && cast.size && !doc.hidden) { before = 0; frame = global.requestAnimationFrame(beatAll); } };
+  doc.addEventListener('visibilitychange', () => { if (doc.hidden) before = 0; else wake(); });        // the time a tab was hidden is not made up for
+  /* stage.clock(): one time for several characters, which the app can stop and step. While it plays it is one member of the
+     page's clock, so they are drawn in the same frame, and a hidden page rests it like any other. */
+  const clocks = new WeakMap();
+  function sharedClock() {
+    const members = new Set(); let now = 0, playing = true;
+    const each = (fn) => { let soon = 1000; members.forEach((m) => { try { soon = min(soon, num(fn(m))); } catch (e) { if (!m.said) { m.said = true; global.console.error(e); } } }); return soon; };
+    const beat = (dt, at) => { now += clamp(num(dt), 0, .5) * 1000; return each((m) => m.frame(dt, at)); };
+    const sync = () => { if (playing && members.size) { cast.add(beat); wake(); } else cast.delete(beat); };
+    const clock = {
+      get now() { return now; }, get playing() { return playing; },
+      play() { playing = true; sync(); return clock; }, pause() { playing = false; sync(); return clock; },
+      step(ms) { const by = num(ms); if (by > 0) { now += by; each((m) => m.step(by)); } return clock; }
+    };
+    clocks.set(clock, (frame, step) => { const m = { frame, step }; members.add(m); sync(); return () => { members.delete(m); sync(); }; });
+    return clock;
+  }
   const lessMotion = () => doc.documentElement.dataset.motion === 'reduce' || (!!global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  /* ---- A canvas as a video file, recorded as it plays ---- */
+
+  // H.264 by level: 4.0 holds pictures up to about 1440 by 1440, 5.1 the larger ones.
+  const FILMS = [['video/mp4;codecs=avc1.42E028', 'mp4', 1440], ['video/mp4;codecs=avc1.42E033', 'mp4'], ['video/webm;codecs=vp9', 'webm'], ['video/webm;codecs=vp8', 'webm']];
+  const filmType = (side = 0) => { const R = global.MediaRecorder; return R && global.HTMLCanvasElement.prototype.captureStream ? FILMS.find((f) => side <= (f[2] || side) && R.isTypeSupported(f[0])) || null : null; };
+  const stopped = () => Object.assign(new Error('stopped'), { name: 'AbortError' });
+  /* paint(ms) draws the moment on the canvas. A page that is put away draws nothing, so the recording waits for it. */
+  function tape(canvas, type, fps, length, paint, signal) {
+    return new Promise((ok, no) => {
+      if (signal && signal.aborted) throw stopped();
+      paint(0);
+      const stream = canvas.captureStream(fps), rec = new global.MediaRecorder(stream, { mimeType: type }), got = []; let frame = 0, last = 0, at = 0, why = null;
+      const finish = (e) => { why = why || e || null; global.cancelAnimationFrame(frame); if (rec.state !== 'inactive') rec.stop(); };
+      const abort = () => finish(stopped()), away = () => { last = 0; if (doc.hidden) { if (rec.state === 'recording') rec.pause(); } else if (rec.state === 'paused') rec.resume(); };
+      const next = (now) => {
+        at += last ? min(now - last, 100) : 0; last = now; if (at >= length + 1000 / fps) { finish(); return; }
+        try { paint(min(at, length)); } catch (e) { finish(e); return; } frame = global.requestAnimationFrame(next);
+      };
+      rec.ondataavailable = (e) => { if (e.data && e.data.size) got.push(e.data); };
+      rec.onerror = (e) => finish(e.error || new Error('the video could not be recorded'));
+      rec.onstop = () => {
+        global.cancelAnimationFrame(frame); stream.getTracks().forEach((q) => q.stop()); doc.removeEventListener('visibilitychange', away); if (signal) signal.removeEventListener('abort', abort);
+        if (why || !got.length) no(why || new Error('the video could not be recorded')); else ok(new global.Blob(got, { type: type.split(';')[0] }));
+      };
+      doc.addEventListener('visibilitychange', away); if (signal) signal.addEventListener('abort', abort);
+      try { rec.start(); } catch (e) { why = e; rec.onstop(); return; }
+      away(); frame = global.requestAnimationFrame(next);
+    });
+  }
 
   /* ---- The stage ---- */
 
   async function getRig(avatar, signal) {
     if (plain(avatar)) return check(avatar);
     const url = new URL(String(avatar), doc.baseURI), res = await global.fetch(url.href, { signal });
-    if (!res.ok) throw new Error('the package could not be loaded (' + res.status + ')');
-    const text = await res.text(); if (text.length > MAX.text) throw new Error('the package is too large');
+    if (!res.ok) throw flaw('load', 'the package could not be loaded (' + res.status + ')');
+    const text = await res.text(); if (text.length > MAX.text) throw flaw('large', 'the package is too large');
     return check(JSON.parse(text), url.href);
   }
-  const loadPicture = (src) => new Promise((ok, no) => { const i = new global.Image(); i.decoding = 'async'; i.onload = () => ok(i); i.onerror = () => no(new Error('a picture could not be loaded')); i.src = src; });
-  async function loadPictures(images) { const names = Object.keys(images), got = await Promise.all(names.map((k) => loadPicture(images[k]))); if (got.reduce((n, i) => n + num(i.naturalWidth) * num(i.naturalHeight), 0) > MAX.dots) throw new Error('the pictures of the package are too large'); return names.reduce((o, k, i) => Object.assign(o, { [k]: got[i] }), {}); }
+  const loadPicture = (src) => new Promise((ok, no) => { const i = new global.Image(); i.decoding = 'async'; i.onload = () => ok(i); i.onerror = () => no(flaw('load', 'a picture could not be loaded')); i.src = src; });
+  async function loadPictures(images) { const names = Object.keys(images), got = await Promise.all(names.map((k) => loadPicture(images[k]))); if (got.reduce((n, i) => n + num(i.naturalWidth) * num(i.naturalHeight), 0) > MAX.dots) throw flaw('large', 'the pictures of the package are too large'); return names.reduce((o, k, i) => Object.assign(o, { [k]: got[i] }), {}); }
 
   /* A scene is drawn by the same code as a character: parts that move with channels, and a loop for each channel. */
   const LOOPS = { drift: (v) => v, sway: (v) => sin(PI * 2 * v), pulse: (v) => .5 - cos(PI * 2 * v) / 2 };
@@ -653,40 +758,46 @@
     if (!o.ring) el.dataset.uiRing = 'off';
     host.append(el);
 
-    let doll = null, brain = null, rig = null, over = false, failed = false, faults = 0, led = false, lastSound = -9, clock = 0, seen = true, W = 0, due = 0, load = null, ear = null, micEar = null, talk = false, shownLevel = -1, name = o.name, keep = {}, mouths = null, tapped = null, told = -9;
+    let doll = null, art = null, brain = null, rig = null, over = false, failed = false, faults = 0, led = false, lastSound = -9, clock = 0, seen = true, W = 0, due = 0, load = null, ear = null, micEar = null, talk = false, quiet = 9, cut = false, shownLevel = -1, name = o.name, keep = {}, mouths = null, tapped = null, told = -9, reading = null;
+    let problem = null;                  // why there is no character: { where, word, error }
+    let owed = 0, turnAt = 0, lookAt = 0, covered = false, lived = global.performance.now();       // for the page's clock: time not yet given, when to draw next, when to look for a cover, when it last ran
+    const join = o.clock && clocks.get(o.clock);
+    let following = null, held = false, soft = false, flash = 0;                 // a wait followed: it set the state; words may override it; when an error pose ends
+    let prompt = null, onTap = null, asked = false, turn = 0, heldFor = 0, sounding = false;     // sound held back: the button; what a tap runs; whether the app said so; the app expects to be heard
     let tier = 0, spent = 0, frames = 0, tierAt = 0, risen = false, still = lessMotion();
     let ctx = null; try { ctx = canvas.getContext('2d'); } catch (e) { ctx = null; }
 
     const label = () => { const s = el.dataset.uiState, w = WORDS[s]; el.setAttribute('aria-label', (name || '') + (w ? (name ? ', ' : '') + t(w, el) : '') || t('viewerPicture', el)); };
+    const unmuteWords = () => (typeof o.unmute === 'string' && o.unmute) || t('stageUnmute', el);
     const make = (r, d) => mind({ seed: o.seed, has: d ? d.has : () => false, lips: () => !!d && d.lips && el.dataset.uiFar === undefined, clips: r && r.clips, extras: r ? r.extras : [], moods: r && r.moods, still, personality: Object.assign({}, r && r.personality, o.personality), tell });
-    function tell(type, detail) { if (type === 'state') { el.dataset.uiState = detail.state; el.dataset.uiIdle = detail.idle || ''; label(); showScenes(); } emit(type, detail); }
+    function tell(type, detail) { if (type === 'state') { turnAt = 0; wake(); el.dataset.uiState = detail.state; el.dataset.uiIdle = detail.idle || ''; label(); showScenes(); } emit(type, detail); }
     function rebuild() { const now = brain ? brain.now : null, was = brain ? brain.talk : null; brain = make(rig, doll); if (now) { brain.state(now.state); brain.mood(keep.mood || now.mood); brain.take(was); } if (keep.look) brain.look(...keep.look); if (doll) doll.reset(); }
 
     /* Every failure ends here: the still picture with the ring, and one word to the app. */
     function fail(error, where) {
-      if (over) return; doll = null; rig = null; el.dataset.uiStill = ''; delete el.dataset.uiLive; rebuild();
-      if (!failed) { failed = true; emit('error', { error, where }); global.console.warn('stage: ' + where + ': ' + ((error && error.message) || error)); }
+      if (over) return; doll = null; art = null; rig = null; el.dataset.uiStill = ''; delete el.dataset.uiLive; rebuild();
+      if (!failed) { failed = true; const word = wordOf(error, where); problem = { where, word, error }; emit('error', { error, where, word }); global.console.warn('stage: ' + where + ': ' + ((error && error.message) || error)); }
     }
 
     async function avatar(what) {
-      if (load) load.abort(); const mine = load = new AbortController(); failed = false; faults = 0;
+      if (load) load.abort(); const mine = load = new AbortController(); failed = false; problem = null; faults = 0;
       const isRig = plain(what) || (typeof what === 'string' && /\.json([?#]|$)/i.test(what));
       const showStill = (src) => { const url = src && UI.safeUrl(src) ? src : ''; pic.hidden = !url; if (url && pic.getAttribute('src') !== url) pic.src = url; };
       name = o.name || (plain(what) && typeof what.name === 'string' && what.name.slice(0, 80)) || ''; letter.textContent = [...name][0] || '';
       if (o.still || !isRig) showStill(o.still || what); else { pic.hidden = true; pic.removeAttribute('src'); }
-      if (!what) { doll = null; rig = null; el.dataset.uiStill = ''; rebuild(); label(); return false; }
+      if (!what) { doll = null; art = null; rig = null; el.dataset.uiStill = ''; rebuild(); label(); return false; }
       try {
         let got, pictures;
         if (isRig) { got = (await getRig(what, mine.signal)).rig; pictures = await loadPictures(got.images); }
         else {
-          if (!UI.safeUrl(what)) throw new Error('not a picture address'); const i = await loadPicture(what), r = flat(i.naturalWidth || 256, i.naturalHeight || 256);
+          if (!UI.safeUrl(what)) throw flaw('address', 'not a picture address'); const i = await loadPicture(what), r = flat(i.naturalWidth || 256, i.naturalHeight || 256);
           got = check(r).rig; got.parts[0].arts.rest = { image: 'picture', at: [-r.size[0] * .03, -r.size[1] * .03, r.size[0] * 1.06, r.size[1] * 1.06] }; pictures = { picture: i };
         }
         if (mine.signal.aborted || over) return false;
-        if (!ctx) throw new Error('nothing to draw on');
+        if (!ctx) throw flaw('canvas', 'nothing to draw on');
         const next = puppet(got, pictures); size();
         next.draw(ctx, W, make(got, next).out, 0, true);                                       // it has to draw once before it takes the old one's place
-        doll = next; rig = got; name = o.name || got.name; if (!o.still && typeof got.still === 'string') { try { showStill(pictureUrl(got.still, '')); } catch (e) { /* it has a letter */ } }
+        doll = next; art = [got, pictures]; rig = got; name = o.name || got.name; if (!o.still && typeof got.still === 'string') { try { showStill(pictureUrl(got.still, '')); } catch (e) { /* it has a letter */ } }
         rebuild(); delete el.dataset.uiStill; el.dataset.uiLive = ''; el.dataset.uiPixel = got.pixel ? 'on' : ''; far(); label(); paint(0, true); emit('ready', { name: got.name });
         return true;
       } catch (e) { if (mine.signal.aborted) return false; fail(e, 'avatar'); label(); return false; }
@@ -694,6 +805,7 @@
 
     function size() {
       const w = el.clientWidth || num(o.size, 160), n = clamp(round(w * min(global.devicePixelRatio || 1, tier > 1 ? 1 : 2)), 16, 1024);
+      el.toggleAttribute('data-ui-small', w < 140);
       if (n !== W || canvas.width !== n) { W = n; canvas.width = canvas.height = n; if (doll) { doll.reset(); far(); } }
     }
     /* A mouth of a few dots flickers more than it talks: then the head and the ring do it. */
@@ -712,13 +824,13 @@
         if (typeof what === 'string' && own(UI.stage.scenes, what)) what = UI.stage.scenes[what];
         let raw = what, base = '';
         if (typeof what === 'string') {
-          if (!/\.json([?#]|$)/i.test(what)) { if (!UI.safeUrl(what)) throw new Error('not a picture address'); const i = await loadPicture(what); if (mine.signal.aborted || over) return false; i.alt = ''; return put(i); }
-          base = new URL(what, doc.baseURI).href; const res = await global.fetch(base, { signal: mine.signal }); if (!res.ok) throw new Error('the scene could not be loaded (' + res.status + ')'); const text = await res.text(); if (text.length > MAX.text) throw new Error('the package is too large'); raw = JSON.parse(text);
+          if (!/\.json([?#]|$)/i.test(what)) { if (!UI.safeUrl(what)) throw flaw('address', 'not a picture address'); const i = await loadPicture(what); if (mine.signal.aborted || over) return false; i.alt = ''; return put(i); }
+          base = new URL(what, doc.baseURI).href; const res = await global.fetch(base, { signal: mine.signal }); if (!res.ok) throw flaw('load', 'the scene could not be loaded (' + res.status + ')'); const text = await res.text(); if (text.length > MAX.text) throw flaw('large', 'the package is too large'); raw = JSON.parse(text);
         }
-        const got = checkScene(raw, base), drawn = puppet(got, await loadPictures(got.images)); if (mine.signal.aborted || over) return false;
-        const c = node('canvas', { class: 'ui-stage__layer' }), g = c.getContext('2d'); if (!g) throw new Error('nothing to draw on');
-        return put(c, { puppet: drawn, canvas: c, ctx: g, loops: got.loops, states: got.states, time: 0, moment: { ch: {}, art: {}, hide: {}, order: {}, mask: {}, mouth: 'closed' } });
-      } catch (e) { if (mine.signal.aborted || over) return false; put(null); emit('error', { error: e, where: 'scene' }); global.console.warn('stage: scene: ' + ((e && e.message) || e)); return false; }
+        const got = checkScene(raw, base), pictures = await loadPictures(got.images), drawn = puppet(got, pictures); if (mine.signal.aborted || over) return false;
+        const c = node('canvas', { class: 'ui-stage__layer' }), g = c.getContext('2d'); if (!g) throw flaw('canvas', 'nothing to draw on');
+        return put(c, { art: [got, pictures], puppet: drawn, canvas: c, ctx: g, loops: got.loops, states: got.states, time: 0, moment: { ch: {}, art: {}, hide: {}, order: {}, mask: {}, mouth: 'closed' } });
+      } catch (e) { if (mine.signal.aborted || over) return false; put(null); emit('error', { error: e, where: 'scene', word: wordOf(e, 'scene') }); global.console.warn('stage: scene: ' + ((e && e.message) || e)); return false; }
     }
     /* Thirty times a second is plenty for a cloud. With less motion it stands still. */
     function paintScenes(dt, force) {
@@ -729,7 +841,7 @@
           const fresh = s.canvas.width !== W; if (fresh) { s.canvas.width = s.canvas.height = W; s.puppet.reset(); }
           Object.keys(s.loops).forEach((c) => { const l = s.loops[c], v = s.time / l.seconds + l.from; s.moment.ch[c] = l.wave(v - floor(v)); }); s.moment.ch.voice = brain.out.ch.voice || 0;
           s.puppet.draw(s.ctx, W, s.moment, dt, force || fresh);
-        } catch (e) { scene(k, null); emit('error', { error: e, where: 'scene' }); global.console.warn('stage: scene: ' + e.message); }
+        } catch (e) { scene(k, null); emit('error', { error: e, where: 'scene', word: wordOf(e, 'scene') }); global.console.warn('stage: scene: ' + e.message); }
       });
     }
 
@@ -753,13 +865,53 @@
       let v = null;
       try { if (ear) v = ear.read(); } catch (e) { ear = null; global.console.warn('stage: the sound cannot be heard: ' + e.message); }
       try { if (micEar) brain.hear(micEar.read()); } catch (e) { micEar = null; global.console.warn('stage: the microphone cannot be heard: ' + e.message); }
-      if (v !== null) heard(v);
+      // Cut off while it sounded: what the player still lets out is not a new reply, until it has been quiet for a moment.
+      if (v !== null) { quiet = v > .03 ? 0 : quiet + dt; if (quiet >= FEEL.afterStop) cut = false; if (cut) v = 0; heard(v); }
       if (mouths) readLips(dt, v);
+      listenFor(dt, v);
+      if (flash && clock >= flash) handBack();
       if (talk && !led && clock - lastSound > FEEL.leaveTalking) { talk = false; brain.state('idle'); }
       brain.step(dt);
       if (talk && brain.speaks) lastSound = clock;
       const l = round(clamp(brain.out.ch.voice || 0) * 20) / 20; if (l !== shownLevel) { shownLevel = l; el.style.setProperty('--ui-stage-level', String(l)); }
       hold += dt;
+    }
+    /* The button goes when the sound is heard after all. With the option it comes by itself for one case only, which cannot be
+       an idle context: the app's own Web Audio is not running while the app has been saying something for a moment. */
+    function listenFor(dt, v) {
+      if (brain.now.state !== 'talking') sounding = false;
+      const shut = !!(ear && ear.blocked && ear.blocked());
+      if (prompt) { if (asked ? v !== null && v > .03 : !shut) unprompt(); return; }
+      if (!o.unmute || !sounding || !shut) { heldFor = 0; return; }
+      heldFor += dt; if (heldFor >= .6) showPrompt();
+    }
+    /* A real button on the character. Its presses stay with it: neither the tap of the stage nor a button around it hears them. */
+    function showPrompt() {
+      if (prompt || over) return;
+      const keep = (e) => e.stopPropagation(), words = unmuteWords();
+      prompt = node('button', { class: 'ui-btn ui-stage__unmute', type: 'button', 'aria-label': words, title: words, on: { click: unmuteTap, pointerdown: keep, pointerup: keep, keydown: keep, keyup: keep } }, UI.icon('play'), node('span', { text: words }));
+      el.append(prompt); el.setAttribute('role', 'group');                  // what is inside a picture is not read out
+      UI.announce(words, el); emit('blocked', { blocked: true });
+    }
+    function unprompt() {
+      turn++; heldFor = 0; asked = false; onTap = null; if (!prompt) return;
+      const focused = prompt.contains(doc.activeElement); prompt.remove(); prompt = null; el.setAttribute('role', 'img');
+      if (focused) { let to = el.parentElement && el.parentElement.closest('button, a[href], [tabindex]'); if (!to) { to = el; el.tabIndex = -1; el.addEventListener('blur', () => el.removeAttribute('tabindex'), { once: true }); } to.focus({ preventScroll: true }); }
+      emit('blocked', { blocked: false });
+    }
+    /* Everything here runs inside the tap, which is the only time a browser lets sound start. */
+    function unmuteTap(e) {
+      e.preventDefault(); e.stopPropagation();
+      const retry = onTap; unprompt(); const mine = turn;
+      try { if (ear && ear.wake) ear.wake(); if (shared && users) resume(shared); } catch (err) { global.console.warn('stage: the sound cannot be started: ' + err.message); }
+      if (!retry) { rest(); return; }
+      // A play() that a newer sound of the app cut short did not fail.
+      const failed = (e) => { rest(); if (mine === turn && !(e && e.name === 'AbortError')) blocked(retry); };
+      try { const got = retry(); if (got && got.then) got.then(rest, failed); else rest(); } catch (err) { global.console.warn('stage: ' + ((err && err.message) || err)); failed(err); }
+    }
+    function blocked(retry) {
+      if (over) return me; if (retry === false) { unprompt(); return me; }
+      turn++; asked = true; onTap = typeof retry === 'function' ? retry : null; showPrompt(); return me;
     }
     function heard(v) {
       if (v > .03) { lastSound = clock; if (!led && !talk) { talk = true; brain.state('talking'); } }
@@ -778,13 +930,44 @@
       } catch (e) { tapped = tapped || ear; lips(null); global.console.warn('stage: mouth shapes from the sound stopped, loudness goes on: ' + ((e && e.message) || e)); }
     }
     function lips(reader) { const old = tapped && mouths; tapped = null; mouths = reader && typeof reader.read === 'function' ? reader : null; if (old) { try { old.close(); } catch (e) { /* it is gone either way */ } } }
+    /* Behind a dialog that takes the page, or under something in full screen. A character inside a dialog is asked by what lies on it. */
+    const holds = (box) => { for (let n = el; n;) { if (box.contains(n)) return true; const root = n.getRootNode(); n = root && root.host; } return false; };        // also from inside a shadow root
+    function isCovered() {
+      const full = doc.fullscreenElement; if (full && !holds(full)) return true; if (brain.now.state === 'talking') return false;           // a mouth that stops beside running sound looks broken
+      const modal = (x) => { try { return x.matches(':modal'); } catch (e) { return false; } }, all = [...doc.querySelectorAll('dialog[open]')].filter(modal);
+      if (!all.some((x) => !holds(x))) return false;
+      if (!all.some(holds)) return true;
+      const b = el.getBoundingClientRect(), hit = doc.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2), on = hit && hit.closest('dialog'); return !!on && !holds(on);
+    }
+    /* Nothing is drawn, but what is being said goes by. */
+    function pass(seconds) { for (let left = seconds; left > 1e-3; left -= .5) step(min(left, .5)); hold = 0; }
+    const goesOn = () => talk || !!flash || brain.reading;
+    let passed = false;                  // words came in while no drawing did, and took their time with them
+    /* A hidden tab gets no drawings at all: on the way back, and when words come in meanwhile, the time that is gone is gone, so that no old words are said. */
+    function catchUp(rest) {
+      const t = global.performance.now(), gone = t - lived; lived = t;
+      if ((gone < 1500 && !rest) || join || o.clock === 'manual' || !goesOn()) return false;
+      pass(min(gone / 1000, 60)); return true;
+    }
+    /* fps: a number, or one for each state ({ idle: 8 }). */
+    const rate = () => clamp(num(plain(o.fps) ? o.fps[brain.now.state] : o.fps), 0, 240);
     /* The page's clock. It draws less often while nothing much moves, and rests when nobody can see it. */
     function onFrame(dt, at) {
-      if (!seen) return; const began = global.performance.now();
+      const cap = rate() ? 1000 / rate() : 0; owed = min(owed + dt, max(.5, cap / 700));             // never more than a moment is made up for
+      if (at < turnAt - 9) return turnAt - at;
+      if (catchUp(passed)) owed = 0; passed = false;
+      dt = owed; owed = 0; turnAt = at + max(0, cap - 4);
+      if (at >= lookAt) { lookAt = at + 250; covered = isCovered(); }
+      if (!seen || covered) { if (goesOn() || ear) pass(dt); turnAt = at + 150; return 150; }
+      draws(dt, at, cap); return max(0, turnAt - at);
+    }
+    function draws(dt, at, cap) {
+      const began = global.performance.now();
+      for (; dt > .5; dt -= .5) step(.5);
       step(dt); if (still && !hold) return;
       const gap = rig && rig.style === 'stepped' ? 1000 / rig.rate : tier > 1 ? 66 : brain.out.calm ? 45 : tier ? 33 : 0;
       if (at < due) return; due = at + gap - 4;
-      const d = hold; hold = 0; paint(d); watch(dt, global.performance.now() - began, at);
+      const d = hold; hold = 0; paint(d); if (!cap) watch(dt, global.performance.now() - began, at);
     }
     /* Too slow for two seconds: draw less. It tries the better way once more, later. */
     function watch(dt, cost, at) {
@@ -794,7 +977,7 @@
       else if (tier && !risen && at - tierAt > 20000) { risen = true; tier--; size(); }
     }
 
-    const see = global.IntersectionObserver ? new global.IntersectionObserver((l) => { seen = l[l.length - 1].isIntersecting; }) : null; if (see) see.observe(el);
+    const see = global.IntersectionObserver ? new global.IntersectionObserver((l) => { seen = l[l.length - 1].isIntersecting; if (seen) { turnAt = 0; wake(); } }) : null; if (see) see.observe(el);
     const fit = global.ResizeObserver ? new global.ResizeObserver(() => { size(); again(); }) : null; if (fit) fit.observe(el);
     const calm = global.matchMedia ? global.matchMedia('(prefers-reduced-motion: reduce)') : null;
     const change = () => { const s = lessMotion(); if (s !== still) { still = s; rebuild(); if (still) settle(); else paint(0, true); } };
@@ -806,38 +989,121 @@
     /* A press is told to the app and changes nothing about where it goes: the button around it still works. */
     const tap = (e) => { emit('tap', { event: e }); brain.poke(); brain.play('notice'); };
     el.addEventListener('click', tap);
-    const words = () => label(); doc.addEventListener('ui-strings', words);
+    const words = () => { label(); if (prompt) { const s = unmuteWords(); prompt.title = s; prompt.setAttribute('aria-label', s); prompt.lastChild.textContent = s; } }; doc.addEventListener('ui-strings', words);
+
+    /* The text being read aloud, silently, is over: cut off by a say, a stop or the next one. */
+    function unread() { reading = null; if (brain.reading) { brain.stop(); if (quiet >= FEEL.afterStop) lastSound = -9; } }
+    function read(options) {
+      unread();
+      sounding = false; const text = pacer(options), mine = { open: true }; if (!over) reading = mine;
+      const speak = (words, ms) => {
+        if (!words.length) return;
+        cut = false; lastSound = clock; if (soft || flash) { led = held = soft = false; flash = 0; }          // words are a surer sign than a wait that still says thinking, or an error that is over
+        if (!led && !talk) { talk = true; brain.state('talking'); }
+        brain.feed(words.map((w) => ({ text: w.text, start: w.start - ms, end: w.end - ms })));
+      };
+      const voice = {
+        add(chunk) { if (reading === mine && mine.open && chunk !== null && chunk !== undefined) { passed = catchUp() || passed; const ms = clock * 1000; speak(text.add(String(chunk), ms, !brain.reading), ms); } return voice; },
+        end() { if (reading === mine && mine.open) { passed = catchUp() || passed; mine.open = false; const ms = clock * 1000; speak(text.end(ms, !brain.reading), ms); } return voice; },
+        stop() { if (reading !== mine) return; unread(); if (talk && quiet >= FEEL.afterStop) { talk = false; brain.state('idle'); } }        // a sound that goes on keeps it talking
+      };
+      return voice;
+    }
+
+    /* The state a followed wait asks for holds like one the app sets. */
+    function lead(s) { sounding = false; posed = null; cut = false; led = true; talk = false; const got = brain.state(s); if (still) settle(); return got; }
+    /* Back to its own guess, without cutting off what is still being said or heard. soon: the first words are on their way. */
+    function handBack(soon) {
+      led = held = soft = false; flash = 0; posed = null;
+      talk = !!soon || brain.saying || clock - lastSound < FEEL.voiceLost; if (talk) lastSound = clock;
+      brain.state(talk ? 'talking' : 'idle'); if (still) settle();
+    }
+    let unfollow = () => {};
+    function follow(wait, map) {
+      if (over) return () => {};
+      const had = following; unfollow(); if (!wait) { if (had && held) handBack(); return () => {}; }
+      const mine = following = {}; let last = null;
+      const off = () => { if (following !== mine) return; unfollow(); if (held) handBack(); };
+      const change = (e) => {
+        const failed = e.phase === 'failed', key = failed ? 'failed' : e.state; if (following !== mine || key === last) return; last = key;       // that it takes long changes nothing
+        let to = map && own(map, key) ? map[key] : own(FOLLOWS, key) ? FOLLOWS[key] : 'working'; if (typeof to === 'function') to = to(e);
+        if (to === null || to === undefined) { if (flash) handBack(); return; }                    // the failure is over all the same
+        flash = 0; soft = false;
+        if (to === 'auto') { handBack(); return; }
+        lead(to); held = true; soft = to === 'thinking' || to === 'working' || key === 'queued';
+        if (failed) flash = clock + FEEL.failed;
+      };
+      const offs = []; unfollow = () => { offs.forEach((f) => f()); following = null; unfollow = () => {}; };
+      offs.push(wait.on('state', change));
+      // A failure keeps its short time. A wait that is over already says so at once, and then there is nothing to follow.
+      offs.push(wait.on('end', () => { if (following !== mine) return; unfollow(); if (!flash && (last !== null || held)) handBack(reading && reading.open); }));
+      if (following === mine) change({ state: wait.state, phase: wait.phase });
+      return off;
+    }
+
+    const clipOf = (clip) => cleanClip(typeof clip === 'string' && rig ? rig.clips[clip] || CLIPS[clip] : clip);
+    const momentOf = (c, ms, plain = bare()) => { const m = { ch: {}, art: {}, hide: {}, order: {}, mask: {}, bare: plain }; at(c, clamp(num(ms), 0, c.length), m); m.mouth = m.art.mouth || 'closed'; return m; };
+    const films = new Set();
+    /* A clip as a video file, from a canvas and puppets of its own: the one on the page is left alone, and what changes there
+       while it records does not change the film. destroy() ends it. */
+    async function film(clip, options = {}) {
+      await me.ready;
+      const side = clamp(round(num(options.size, 512)), 64, 1920) & ~1, type = filmType(side), c = clipOf(clip), plain = bare();
+      if (!type) throw new Error('this browser cannot record video');
+      if (!c) throw new Error('no such movement');
+      if (!art) throw new Error('there is no character to film');
+      const fps = clamp(num(options.fps, 30), 1, 60);
+      const sheet = () => { const s = doc.createElement('canvas'); s.width = s.height = side; return [s, s.getContext('2d')]; };
+      const [out, g] = sheet(), disc = global.getComputedStyle(el.querySelector('.ui-stage__disc')).backgroundColor;
+      const back = options.back === undefined ? disc || 'black' : options.back;
+      /* One layer of the picture: a puppet of its own on a sheet of its own. */
+      const layer = ([what, pictures], moment) => { const [s, to] = sheet(), p = puppet(what, pictures); let was = 0; return (ms) => { p.draw(to, side, moment(ms), (ms - was) / 1000, true); was = ms; g.drawImage(s, 0, 0); }; };
+      const scenery = (k) => {
+        const s = seats[k].scene; if (!s || !s.art || seats[k].el.hasAttribute('data-ui-off')) return null;
+        return layer(s.art, (ms) => { const m = { ch: { voice: 0 }, art: {}, hide: {}, order: {}, mask: {}, mouth: 'closed' }; Object.keys(s.loops).forEach((n) => { const l = s.loops[n], v = ms / 1000 / l.seconds + l.from; m.ch[n] = l.wave(v - floor(v)); }); return m; });
+      };
+      const layers = [scenery('back'), layer(art, (ms) => momentOf(c, ms, plain)), scenery('front')].filter(Boolean);
+      const paint = (ms) => { g.clearRect(0, 0, side, side); if (back && back !== 'none') { g.fillStyle = 'black'; g.fillRect(0, 0, side, side); g.fillStyle = back; g.fillRect(0, 0, side, side); } layers.forEach((draw) => draw(ms)); };
+      const end = new global.AbortController(), from = options.signal, cut = () => end.abort();
+      if (over || (from && from.aborted)) cut(); if (from) from.addEventListener('abort', cut); films.add(end);
+      let blob; try { blob = await tape(out, type[0], fps, c.length, paint, end.signal); } finally { films.delete(end); if (from) from.removeEventListener('abort', cut); }
+      return { blob, type: blob.type, ext: type[1], seconds: c.length / 1000 };
+    }
 
     brain = make(null, null); tell('state', { state: 'idle', idle: 'attentive' });
     const me = {
       el,
-      state(s) { posed = null; if (s === 'auto') { led = false; talk = false; return brain.state('idle'); } led = true; talk = false; const got = brain.state(s); if (still) settle(); return got; },
+      state(s) { sounding = false; posed = null; cut = false; held = soft = false; flash = 0; if (s === 'auto') { led = false; talk = false; return brain.state('idle'); } led = true; talk = false; const got = brain.state(s); sounding = got === 'talking'; if (still) settle(); return got; },
       mood(m, amount) { keep.mood = m; const got = brain.mood(m, amount); el.dataset.uiMood = got; if (still) settle(); return got; },
-      level(v) { heard(clamp(num(+v))); return me; }, hear(v) { brain.hear(v); return me; }, viseme(v) { lastSound = told = clock; if (!led && !talk && shapeOf(v) !== 'closed') { talk = true; brain.state('talking'); } brain.viseme(v); return me; },
-      say(given, time) { lastSound = clock; if (!led && !talk) { talk = true; brain.state('talking'); } return brain.say(given, time || (ear && ear.time && ear.time()) || undefined); },
-      stop() { brain.stop(); if (talk) { talk = false; brain.state('idle'); } return me; },
+      level(v) { cut = false; if (num(+v) > .03) sounding = true; heard(clamp(num(+v))); return me; }, hear(v) { brain.hear(v); return me; }, viseme(v) { if (shapeOf(v) !== 'closed') { cut = false; sounding = true; } lastSound = told = clock; if (!led && !talk && shapeOf(v) !== 'closed') { talk = true; brain.state('talking'); } brain.viseme(v); return me; },
+      say(given, time) { unread(); sounding = true; cut = false; lastSound = clock; if (!led && !talk) { talk = true; brain.state('talking'); } return brain.say(given, time || (ear && ear.time && ear.time()) || undefined); },
+      stop() { sounding = false; unprompt(); if (ear && (talk || quiet < FEEL.afterStop)) { cut = true; quiet = 0; } reading = null; lastSound = -9; brain.stop(); if (talk) { talk = false; brain.state('idle'); } return me; },
       look(x, y) { keep.look = x === null || x === undefined ? null : [x, y]; brain.look(x, y); return me; }, play: (c, more) => brain.play(c, more), poke() { brain.poke(); return me; }, idle(n) { brain.idle(n); return me; },
       avatar(what) { me.ready = avatar(what); return me.ready; },
-      audio(src) { if (ear) ear.end(); try { ear = listen(src); } catch (e) { ear = null; emit('error', { error: e, where: 'audio' }); } return !!ear; },
+      audio(src) { if (ear) ear.end(); cut = false; quiet = 9; try { ear = listen(src); } catch (e) { ear = null; emit('error', { error: e, where: 'audio', word: 'audio' }); } return !!ear; },
       mic(src) { if (micEar) micEar.end(); try { micEar = listen(src); } catch (e) { micEar = null; } return !!micEar; },
       lips(reader) { lips(reader); return me; },
+      read, follow, blocked,
       scene,
       /* One moment of a clip and nothing else, for an editor or an export: the character at rest, with the clip added. */
       pose(clip, ms, seconds = 0) {
-        const c = cleanClip(typeof clip === 'string' && rig ? rig.clips[clip] || CLIPS[clip] : clip); if (!c || !doll || !ctx) return false;
-        const m = { ch: {}, art: {}, hide: {}, order: {}, mask: {}, bare: bare() }; at(c, clamp(num(ms), 0, c.length), m); m.mouth = m.art.mouth || 'closed'; if (!seconds) doll.reset();
+        const c = clipOf(clip); if (!c || !doll || !ctx) return false;
+        const m = momentOf(c, ms); if (!seconds) doll.reset();
         try { doll.draw(ctx, W, m, num(seconds), true); } catch (e) { return false; } posed = [c, ms]; return true;
       },
+      film,
       on(type, fn) { listeners.set(type, (listeners.get(type) || []).concat(fn)); return () => listeners.set(type, (listeners.get(type) || []).filter((f) => f !== fn)); },
-      supports() { return { rig: !!doll, lips: !!doll && doll.lips && el.dataset.uiFar !== '', channels: doll ? doll.channels() : [], clips: Object.keys(CLIPS).concat(rig ? Object.keys(rig.clips) : []), moods: rig && rig.moods ? ['neutral'].concat(rig.moods.filter((m) => m !== 'neutral')) : Object.keys(MOODS), states: STATES.slice(), canvas: !!ctx, motion: !still }; },
+      supports() { return { rig: !!doll, lips: !!doll && doll.lips && el.dataset.uiFar !== '', channels: doll ? doll.channels() : [], clips: Object.keys(CLIPS).concat(rig ? Object.keys(rig.clips) : []), moods: rig && rig.moods ? ['neutral'].concat(rig.moods.filter((m) => m !== 'neutral')) : Object.keys(MOODS), states: STATES.slice(), canvas: !!ctx, film: !!ctx && !!filmType(), motion: !still }; },
       step(ms) { posed = null; let left = num(ms) / 1000; while (left > 1e-6) { const d = min(left, 1 / 60); step(d); left -= d; } const d = hold; hold = 0; paint(d); return brain.out; },
+      get problem() { return problem; },
       get now() { return Object.assign({ still: !doll }, brain.now); }, get canvas() { return canvas; }, ready: null,
-      destroy() { if (over) return; over = true; if (homes.get(host) === me) homes.delete(host); if (load) load.abort(); Object.keys(seats).forEach((k) => { if (seats[k].load) seats[k].load.abort(); seats[k].scene = null; seats[k].el.replaceChildren(); }); cast.delete(onFrame); if (see) see.disconnect(); if (fit) fit.disconnect(); if (calm && calm.removeEventListener) calm.removeEventListener('change', change); attr.disconnect(); doc.removeEventListener('ui-strings', words); lips(null); if (ear) ear.end(); if (micEar) micEar.end(); el.remove(); }
+      destroy() { if (over) return; unprompt(); over = true; films.forEach((f) => f.abort()); reading = null; unfollow(); if (homes.get(host) === me) homes.delete(host); if (load) load.abort(); Object.keys(seats).forEach((k) => { if (seats[k].load) seats[k].load.abort(); seats[k].scene = null; seats[k].el.replaceChildren(); }); cast.delete(onFrame); leave(); if (see) see.disconnect(); if (fit) fit.disconnect(); if (calm && calm.removeEventListener) calm.removeEventListener('change', change); attr.disconnect(); doc.removeEventListener('ui-strings', words); lips(null); if (ear) ear.end(); if (micEar) micEar.end(); el.remove(); }
     };
     homes.set(host, me);
+    let leave = () => {};
     if (o.audio) me.audio(o.audio);
     if (o.lips) lips(o.lips);
-    if (o.clock !== 'manual') { cast.add(onFrame); wake(); }
+    if (join) leave = join(onFrame, (ms) => me.step(ms)); else if (o.clock !== 'manual') { cast.add(onFrame); wake(); }
     me.avatar(o.avatar);
     ['back', 'front'].forEach((k) => { if (o[k]) scene(k, o[k]); });
     return me;
@@ -845,13 +1111,11 @@
 
   /* open(file): a package someone chose or dropped. Only pictures inside it count. */
   async function open(file) {
-    if (file.size > MAX.text) throw new Error('the package is too large');
-    const raw = JSON.parse(await file.text());
-    if (plain(raw) && plain(raw.images) && Object.keys(raw.images).some((k) => !/^data:/i.test(raw.images[k]))) throw new Error('a picture in the package is not inside it');
-    return check(raw).rig;
+    if (file.size > MAX.text) throw flaw('large', 'the package is too large');
+    return check(JSON.parse(await file.text()), { dataOnly: true }).rig;
   }
 
-  UI.stage = Object.assign(stage, { create: stage, contract: 1, check, open, rigs: {}, scenes: {}, checkScene, states: STATES, moods: Object.keys(MOODS), visemes: Object.keys(VISEMES), feel: FEEL });
-  UI.stage.sums = { cleanClip, mind, puppet, plan, snap, keyed, shapeOf, MIGRATE, SHAPES, listen };
-  UI.part('stage', /*@version*/'2.4.0', true);
+  UI.stage = Object.assign(stage, { create: stage, clock: sharedClock, contract: 1, check, open, rigs: {}, scenes: {}, checkScene, states: STATES, follows: FOLLOWS, moods: Object.keys(MOODS), visemes: Object.keys(VISEMES), feel: FEEL });
+  UI.stage.sums = { cleanClip, mind, puppet, plan, pacer, snap, keyed, shapeOf, MIGRATE, SHAPES, listen };
+  UI.part('stage', /*@version*/'2.4.2', true);
 })(typeof window !== 'undefined' ? window : globalThis);

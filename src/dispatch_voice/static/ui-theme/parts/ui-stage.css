@@ -1,7 +1,7 @@
-/* GENERATED part ui-stage.css: ThemeForge 2.4.0, drop-in bundle (ui-theme/).
+/* GENERATED part ui-stage.css: ThemeForge 2.4.2, drop-in bundle (ui-theme/).
    https://github.com/LaserLloyd/ThemeForge . Do not edit this copy: update the whole
    folder (python ui-theme/update.py) and keep app styles in the app.
-   body sha256: 665fe89573d3c13c */
+   body sha256: 6c81dfa96c400731 */
 /* ui-stage.css: the circle around ui-stage.js: its ring, its still picture (optional part of ThemeForge).
    Directions: docs/parts/stage.md. --ui-stage-size is its width; --ui-stage-level the voice, 0 to 1. */
 
@@ -20,6 +20,14 @@
 .ui-stage[data-ui-pixel="on"] .ui-stage__canvas { image-rendering: pixelated; }
 .ui-stage__letter { font-size: calc(var(--ui-stage-size, 160px) * .42); font-weight: var(--fw-semibold); line-height: 1; }
 
+/* Sound held back: a button at the foot of the character, below the mouth. It looks slimmer than what a finger needs, and
+   the rest of that is around it. Small, it is the sign alone. */
+.ui-stage__unmute { position: absolute; z-index: 1; inset-block-end: 0; inset-inline: 0; margin-inline: auto; inline-size: fit-content; max-inline-size: 100%; min-inline-size: 32px; min-block-size: 28px; block-size: 28px; justify-content: center; gap: var(--space-1); padding: 0 var(--space-3); border-radius: 999px; font-size: var(--fs-xs); line-height: 1.15; white-space: nowrap; box-shadow: var(--shadow-2); }
+.ui-stage__unmute::after { content: ""; position: absolute; inset: -8px; border-radius: 999px; }
+.ui-stage__unmute span { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
+.ui-stage[data-ui-small] .ui-stage__unmute { inline-size: 28px; min-inline-size: 28px; padding: 0; }
+.ui-stage[data-ui-small] .ui-stage__unmute span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+
 /* The ring says the state in colour and grows with the voice, so it works for a still picture too. */
 .ui-stage__ring { position: absolute; inset: -4px; border-radius: 50%; border: 3px solid var(--ui-stage-ring); transition: border-color .2s var(--ease-standard); }
 .ui-stage__ring::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 3px solid var(--ui-stage-ring); opacity: calc(var(--ui-stage-level) * .55); transform: scale(calc(1 + var(--ui-stage-level) * .09)); transition: transform .08s linear, opacity .08s linear; }
@@ -35,4 +43,4 @@ html[data-motion="reduce"] .ui-stage__ring { animation: none; }
 @media (prefers-reduced-motion: reduce) { .ui-stage__ring { animation: none !important; } }
 @media (forced-colors: active) { .ui-stage__ring { border-color: CanvasText; } }
 
-:root { --ui-file-stage: "2.4.0"; }
+:root { --ui-file-stage: "2.4.2"; }
