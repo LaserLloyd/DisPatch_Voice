@@ -1,0 +1,9 @@
+{
+  "dest": "src/dispatch_voice/static/ui-theme",
+  "version": "2.4",
+  "parts": ["stage", "rigs", "animals"],
+  "test": [
+    "npm run test:ci",
+    "python -m pytest -q -p no:cacheprovider tests/test_scaffold.py"
+  ]
+}
