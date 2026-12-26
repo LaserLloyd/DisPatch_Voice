@@ -182,7 +182,7 @@ without asking.
 `animals`, `lips`, copied to `static/ui-theme/`, see `docs/UI.md`) in place of the picture.
 
 - It stands on the shell's `window.UIComponents`, which must have `node`, `t`, `part`
-  and `safeUrl` (ThemeForge 2.4). The add-on ships no core and never replaces the shell's.
+  and `safeUrl` (ThemeForge 2.3 or newer). The add-on ships no core and never replaces the shell's.
   The part files load once, when a voice chat first opens.
 - It gets the screen's `data-state` word, `auto` while a reply is heard (`speaking` with
   the phone's own voice or reduced motion, which give it no sound to follow), the reply's own
