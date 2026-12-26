@@ -11,18 +11,23 @@ import { join } from 'node:path';
 
 import { HAS_DOM, STATIC, settle } from './_shell-fake.js';
 import { domSkip } from './_require-dom.js';
-import { animalFor, createCharacter, ANIMAL_PICTURES, CORE_NEEDS } from '../../src/dispatch_voice/static/drive-stage.js';
+import { animalFor, createCharacter, loadStage, ANIMAL_PICTURES, CORE_NEEDS } from '../../src/dispatch_voice/static/drive-stage.js';
 
 const require = createRequire(import.meta.url);
 const dom = { skip: domSkip(HAS_DOM ? false : 'jsdom is not installed (npm install)') };
 const PARTS = join(STATIC, 'ui-theme', 'parts');
-const FILES = ['ui-stage.css', 'ui-stage.js', 'ui-rigs.js', 'ui-animals.js'];
+const FILES = ['ui-stage.css', 'ui-stage.js', 'ui-rigs.js', 'ui-animals.js', 'ui-lips.js'];
+
+// A failed assertion must not leave a window (and its animation frames) holding the run open.
+const windows = [];
+test.afterEach(() => { for (const w of windows.splice(0)) w.close(); });
 
 /** A window with what a canvas and a picture need, and a ring button like drive.js builds. */
 function page({ picture = true } = {}) {
   const { JSDOM } = require('jsdom');
   const win = new JSDOM('<!doctype html><body><button class="drive-ring"><img class="drive-face" alt="">'
     + '<span class="drive-dot"></span></button></body>', { url: 'https://localhost/', runScripts: 'outside-only', pretendToBeVisual: true }).window;
+  windows.push(win);
   const ctx = new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => ctx), set: (o, k, v) => { o[k] = v; return true; } });
   win.HTMLCanvasElement.prototype.getContext = () => ctx;
   win.Path2D = class { addPath() {} moveTo() {} lineTo() {} rect() {} closePath() {} };
@@ -230,4 +235,136 @@ test('animalFor: only the very bytes of a pack picture, from this origin', async
     ['bee', 'frog', 'fruitbat', 'lobster', 'octopus', 'owl', 'penguin', 'tortoise']);
   assert.ok(Object.keys(ANIMAL_PICTURES).every((k) => /^[0-9a-f]{64}$/.test(k)));
   assert.deepEqual([...CORE_NEEDS], ['node', 't', 'part', 'safeUrl']);
+});
+
+// ---- the voice node and `lips` (mouth shapes read from the sound) -------------
+
+/** A player node: its context's analyser hears a steady tone. */
+function voiceNode(win, { worklets = true } = {}) {
+  const context = {
+    state: 'running', currentTime: 0, modules: [],
+    createAnalyser: () => ({ context, to: [], connect(t) { this.to.push(t); context.analyserOut = t; }, disconnect() {}, getFloatTimeDomainData: (b) => b.fill(0.2) }),
+  };
+  if (worklets) context.audioWorklet = { addModule: async (u) => context.modules.push(u) };
+  win.AudioWorkletNode = class {};
+  const node = { context, to: [], connect: (t) => node.to.push(t), disconnect() {} };
+  return node;
+}
+
+/** A stand-in for HeadAudio's library. */
+function headAudio(seen, { model = null, update = null } = {}) {
+  return async (url) => {
+    seen.library = url;
+    return {
+      HeadAudio: class {
+        constructor(context) { this.context = context; }
+        async loadModel(u) { seen.model = u; if (model) throw new Error(model); }
+        update() { seen.updates = (seen.updates || 0) + 1; if (update) throw new Error(update); this.onvalue('viseme_aa', 1); }
+      },
+    };
+  };
+}
+
+async function talking(p, { voice, lib, broken = {}, asked = [] }) {
+  const shell = install(p.win);
+  const load = loader(p.win, asked, broken);
+  const said = await warnings(async () => {
+    await loadStage(p.win.document, { load });
+    if (shell.lips && lib) shell.lips.load = lib;
+    const c = make(p, load, { voice, identify: async () => 'frog' });
+    assert.equal(await c.ready, true);
+    c.state('auto');
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(stageState(p), 'talking', 'the mouth follows the sound');
+    assert.ok(+p.ring.querySelector('.ui-stage').style.getPropertyValue('--ui-stage-level') > 0.3);
+    assert.equal(p.face.hidden, true, 'the character stays');
+    c.destroy();
+  });
+  p.win.close();
+  return said;
+}
+
+test('lips: the stage listens to the player\'s node and reads mouth shapes with the vendored library', dom, async () => {
+  const p = page();
+  const voice = voiceNode(p.win);
+  const seen = {};
+  const said = await talking(p, { voice, lib: headAudio(seen) });
+  assert.deepEqual(said, []);
+  assert.ok(seen.library.endsWith('/static/headaudio/headaudio.min.mjs'), seen.library);
+  assert.ok(voice.context.modules[0].endsWith('/static/headaudio/headworklet.min.mjs'));
+  assert.ok(seen.model.endsWith('/static/headaudio/model-en-mixed.bin'));
+  assert.ok(seen.updates > 0, 'asked for a mouth shape');
+  assert.equal(voice.to.length, 1, 'the stage listens in through one analyser');
+  assert.ok(voice.context.analyserOut, 'and the reader is fed from it');
+  for (const f of ['headaudio.min.mjs', 'headworklet.min.mjs', 'model-en-mixed.bin', 'LICENSE', 'SOURCE.json']) {
+    assert.ok(readFileSync(join(STATIC, 'headaudio', f)).length > 0, f);
+  }
+});
+
+test('lips: the vendored files are the ones SOURCE.json names', () => {
+  const src = JSON.parse(readFileSync(join(STATIC, 'headaudio', 'SOURCE.json'), 'utf8'));
+  for (const [name, { sha256 }] of Object.entries(src.files)) {
+    assert.equal(createHash('sha256').update(readFileSync(join(STATIC, 'headaudio', name))).digest('hex'), sha256, name);
+  }
+});
+
+const DEAF = [
+  ['no https, so no audio worklets', { worklets: false }, {}, /audio worklets/],
+  ['the model answers 404', {}, { model: 'Failed to fetch model: 404 Not Found' }, /404/],
+  ['the reader throws', {}, { update: 'broken reader' }, /broken reader/],
+];
+for (const [what, nodeOpts, libOpts, why] of DEAF) {
+  test(`lips fallback: ${what}: the mouth follows loudness, one line`, dom, async () => {
+    const p = page();
+    const said = await talking(p, { voice: voiceNode(p.win, nodeOpts), lib: headAudio({}, libOpts) });
+    assert.equal(said.length, 1, said.join(' | '));
+    assert.match(said[0], why);
+    assert.match(said[0], /loudness/);
+  });
+}
+
+test('lips fallback: ui-lips.js is a 404: the character stays and follows loudness, one line', dom, async () => {
+  const p = page();
+  const said = await talking(p, { voice: voiceNode(p.win), broken: { 'ui-lips.js': '404' } });
+  assert.equal(said.length, 1, said.join(' | '));
+  assert.match(said[0], /^voice: no mouth shapes/);
+});
+
+test('level(): not used while the stage hears the voice, used when it cannot', dom, async () => {
+  for (const [voice, fed] of [['node', false], [{}, true], [null, true]]) {
+    const p = page();
+    install(p.win);
+    const load = loader(p.win, []);
+    const node = voice === 'node' ? voiceNode(p.win, { worklets: false }) : voice;
+    if (voice === 'node') node.context.createAnalyser = () => ({ context: node.context, getFloatTimeDomainData: (b) => b.fill(0) });
+    const c = make(p, load, { voice: node });
+    assert.equal(await c.ready, true);
+    c.state('auto');
+    c.level(0.9);
+    await new Promise((r) => setTimeout(r, 80));
+    assert.equal(stageState(p), fed ? 'talking' : 'idle', JSON.stringify(voice));
+    c.destroy();
+    p.win.close();
+  }
+});
+
+test('stop(): the player\'s last moments on the node do not leave the character talking', dom, async () => {
+  const p = page();
+  install(p.win);
+  const voice = voiceNode(p.win, { worklets: false });
+  let loud = 0.2;
+  voice.context.createAnalyser = () => ({ context: voice.context, getFloatTimeDomainData: (b) => b.fill(loud) });
+  await warnings(async () => {
+    const c = make(p, loader(p.win, []), { voice });
+    assert.equal(await c.ready, true);
+    c.state('auto');
+    await new Promise((r) => setTimeout(r, 120));
+    assert.equal(stageState(p), 'talking');
+    c.stop();
+    setTimeout(() => { loud = 0; }, 100);
+    await new Promise((r) => setTimeout(r, 450));
+    assert.equal(stageState(p), 'idle');
+    c.destroy();
+  });
+  p.win.close();
 });

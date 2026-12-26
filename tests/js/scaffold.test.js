@@ -47,12 +47,16 @@ test('static/: every module parses as an ES module', () => {
 // pages and notes travel with it; /ext/ never serves them.
 const kitNote = (rel) => /^ui-theme[\\/](?:.*\.(?:md|svg|py|ts|txt)|(?:.*[\\/])?VERSION)$/.test(rel);
 
+// HeadAudio is shipped whole: its licence (never served) and its model, which needs a
+// DisPatch whose /ext/ type list has `bin` (without it the mouth follows loudness).
+const headaudioExtra = new Set(['headaudio/LICENSE', 'headaudio/model-en-mixed.bin']);
+
 test('static/: only asset types /ext/ serves (no html/svg/xml; the Voices page is in standalone/)', () => {
   const bad = walk(STATIC)
     .filter((p) => !p.includes(`${'__pycache__'}`))
     .filter((p) => !SERVED.has(extname(p).slice(1).toLowerCase()))
     .map((p) => relative(STATIC, p))
-    .filter((p) => !kitNote(p));
+    .filter((p) => !kitNote(p) && !headaudioExtra.has(p.replaceAll('\\', '/')));
   assert.deepEqual(bad, []);
 });
 

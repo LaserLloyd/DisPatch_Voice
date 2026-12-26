@@ -1,0 +1,27 @@
+{
+  "name": "HeadAudio",
+  "version": "1.1.0",
+  "license": "MIT",
+  "author": "Mika Suominen",
+  "source": "https://github.com/met4citizen/HeadAudio",
+  "commit": "fda35c9b21197001787ddebdc877e0cd05ffc52e",
+  "changed": "nothing",
+  "files": {
+    "LICENSE": {
+      "from": "LICENSE",
+      "sha256": "d45d4192f4e7502846c6b01d743eddbff20b3752e4c350a88418f59e4587a60f"
+    },
+    "headaudio.min.mjs": {
+      "from": "dist/headaudio.min.mjs",
+      "sha256": "eeb10865328cafb3b4ccd3481ca6800ebc86993e41114bbdbc33c327d60c021c"
+    },
+    "headworklet.min.mjs": {
+      "from": "dist/headworklet.min.mjs",
+      "sha256": "2c31bb9b85d56f16ced68b64b02827237573beb7a5f6435ca8374469770a400d"
+    },
+    "model-en-mixed.bin": {
+      "from": "dist/model-en-mixed.bin",
+      "sha256": "0358f68989b5861f9b7d18871b010fa6cbf88a53bda4954a954d8c548bbcf251"
+    }
+  }
+}

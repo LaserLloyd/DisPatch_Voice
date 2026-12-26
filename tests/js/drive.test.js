@@ -2581,12 +2581,12 @@ test('overlay: with "Type instead of talking" on, the box stays out and the mic 
 function recordingStage(win, calls) {
   const stage = (host, options) => {
     calls.push(['stage', options.avatar, options.still, options.ring]);
-    const bot = { ready: Promise.resolve(true), on() {} };
+    const bot = { ready: Promise.resolve(true), on() {}, audio: (node) => { calls.push(['audio', node]); return false; }, lips() {} };
     for (const m of ['state', 'level', 'hear', 'stop', 'destroy']) bot[m] = (...a) => calls.push([m, ...a]);
     return bot;
   };
   stage.rigs = { frog: {}, owl: {} };
-  win.UIComponents = { node() {}, t() {}, part() {}, safeUrl() {}, stage };
+  win.UIComponents = { node() {}, t() {}, part() {}, safeUrl() {}, stage, lips: () => ({ read() {} }) };
 }
 
 const PICTURE = { getAvatar: () => ({ src: '/static/avatars/nova.png', letter: 'S' }), stageIdentify: async () => null };
@@ -2609,6 +2609,7 @@ test('overlay: the character gets the states, the mic level, the reply level, st
     const of = (name) => calls.filter((c) => c[0] === name);
     try {
       assert.deepEqual(of('stage'), [['stage', '/static/avatars/nova.png', '/static/avatars/nova.png', false]]);
+      assert.equal(of('audio')[0][1], world.gains[0], 'the character is given the reply\'s own node, before the speaker mute');
       const ring = o.overlay.querySelector('.drive-ring');
       assert.ok(ring.querySelector('.drive-stage[data-live]'));
       assert.equal(ring.querySelector('.drive-face').hidden, true);

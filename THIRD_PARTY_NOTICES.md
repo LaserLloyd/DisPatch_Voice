@@ -2,7 +2,8 @@
 
 dispatch-voice itself is licensed MIT No Attribution (MIT-0, see `LICENSE`). It depends on, downloads,
 or ships the following third-party material. Nothing below is bundled in this
-repository except the stock-voice reference clip noted under "Stock voice clip".
+repository except HeadAudio (under "Mouth shapes") and the stock-voice reference
+clip noted under "Stock voice clip".
 
 ## Speech model (downloaded at runtime, not redistributed)
 
@@ -56,6 +57,16 @@ that package, not by this one.
 - Licence: MIT
 - Only installed with `uv sync --extra watermark`; it in turn pulls PyTorch
   (BSD-3-Clause), torchaudio (BSD-2-Clause) and librosa (ISC).
+
+## Mouth shapes (shipped in this repository)
+
+**HeadAudio** 1.1.0 by Mika Suominen
+- Source: https://github.com/met4citizen/HeadAudio (commit
+  `fda35c9b21197001787ddebdc877e0cd05ffc52e`)
+- Licence: MIT, `src/dispatch_voice/static/headaudio/LICENSE`
+- Shipped unchanged in `src/dispatch_voice/static/headaudio/` (the two modules, the
+  `model-en-mixed.bin` model, the licence and `SOURCE.json` with each file's sha256),
+  served to the browser by DisPatch and run there. No sound leaves the browser.
 
 ## Stock voice clip (shipped in this repository)
 

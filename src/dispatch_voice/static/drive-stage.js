@@ -1,6 +1,6 @@
 // DisPatch Voice: drive-stage.js: the talking character inside the voice
-// chat's ring button (ThemeForge parts `stage`, `rigs`, `animals`; the copy
-// is in ui-theme/ and is never edited here).
+// chat's ring button (ThemeForge parts `stage`, `rigs`, `animals`, `lips`; the
+// copy is in ui-theme/ and is never edited here).
 //
 // The parts stand on the core of DisPatch's own shell, `window.UIComponents`.
 // The add-on carries no core of its own and never replaces the shell's: it
@@ -14,6 +14,11 @@
 
 const Q = new URL(import.meta.url).search;
 export const PARTS_BASE = new URL('./ui-theme/parts/', import.meta.url).href;
+/** HeadAudio (vendored whole), which `lips` reads mouth shapes with. */
+export const HEADAUDIO_BASE = new URL('./headaudio/', import.meta.url).href;
+
+/** After stop(): how long the player's node may still sound (its flush, the meter's window). */
+export const FLUSH_MS = 250;
 
 /** What `stage` takes from the core (ThemeForge 2.4; DisPatch's older cores lack some). */
 export const CORE_NEEDS = Object.freeze(['node', 't', 'part', 'safeUrl']);
@@ -69,6 +74,13 @@ async function addParts(doc, { load, base, query }) {
   }
   if (!core.stage.rigs.frog) await script('ui-rigs.js');
   if (!core.stage.rigs.owl) await script('ui-animals.js');
+  // Mouth shapes are on top: without them the mouth still follows loudness.
+  try {
+    if (!core.lips) await script('ui-lips.js');
+    if (!core.lips) throw new Error('the lips part did not start');
+  } catch (e) {
+    console.warn(`voice: no mouth shapes, the mouth follows loudness: ${e.message}`);
+  }
   return core;
 }
 
@@ -109,12 +121,17 @@ export async function animalFor(src, { win = globalThis, table = ANIMAL_PICTURES
  *   hear(v)       the listener's loudness, 0 to 1
  *   stop()        talked over
  *   destroy()     the voice chat closed
+ *
+ * `voice` is the player's Web Audio node: the stage listens to it (and `lips`
+ * reads mouth shapes from it), and `level` is then not used. Without it, or if
+ * the stage cannot listen to it, `level` drives the mouth.
  */
-export function createCharacter({ ring, picture, load, base, identify = animalFor }) {
+export function createCharacter({ ring, picture, voice = null, load, base, identify = animalFor }) {
   const doc = ring.ownerDocument;
   let bot = null;
   let host = null;
   let over = false;
+  let listens = false;          // the stage hears the voice itself
   let word = 'connecting';
   const face = () => ring.querySelector('.drive-face');
   function drop() {
@@ -136,6 +153,15 @@ export function createCharacter({ ring, picture, load, base, identify = animalFo
     if (!bot) return;
     try { bot[name](...args); } catch (e) { fail(e); }
   };
+  function hearVoice(core) {
+    if (!voice) return;
+    try {
+      listens = !!bot.audio(voice);
+      if (listens && core.lips) bot.lips(core.lips({ from: HEADAUDIO_BASE }));
+    } catch (e) {
+      console.warn(`voice: the mouth follows loudness: ${(e && e.message) || e}`);
+    }
+  }
   async function start() {
     const core = await loadStage(doc, { load, base });
     if (over) return false;
@@ -148,8 +174,10 @@ export function createCharacter({ ring, picture, load, base, identify = animalFo
     bot = core.stage(host, {
       avatar: (animal && core.stage.rigs[animal]) || picture, still: picture, ring: false,
     });
-    bot.on('error', (e) => fail((e && e.error) || 'the stage reported an error'));
+    // (A sound it cannot listen to is not the end of the character: `level` still works.)
+    bot.on('error', (e) => { if (!e || e.where !== 'audio') fail((e && e.error) || 'the stage reported an error'); });
     const ready = bot.ready;
+    hearVoice(core);
     call('state', word);
     const drawn = await ready;
     if (over) return false;
@@ -166,9 +194,11 @@ export function createCharacter({ ring, picture, load, base, identify = animalFo
   return {
     ready,
     state(w) { if (w !== word) { word = w; call('state', w); } },
-    level(v) { call('level', v); },
+    level(v) { if (!listens) call('level', v); },
     hear(v) { call('hear', v); },
-    stop() { call('stop'); },
+    // A stage that listens to the node hears the player's last moments after a
+    // stop and starts talking again; it is told once more when they are gone.
+    stop() { call('stop'); if (listens) setTimeout(() => call('stop'), FLUSH_MS); },
     destroy() { if (!over) drop(); },
   };
 }

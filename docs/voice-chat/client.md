@@ -179,16 +179,20 @@ without asking.
 ### The character in the ring
 
 `static/drive-stage.js` draws a talking character (ThemeForge parts `stage`, `rigs`,
-`animals`, copied to `static/ui-theme/`, see `docs/UI.md`) in place of the picture.
+`animals`, `lips`, copied to `static/ui-theme/`, see `docs/UI.md`) in place of the picture.
 
 - It stands on the shell's `window.UIComponents`, which must have `node`, `t`, `part`
   and `safeUrl` (ThemeForge 2.4). The add-on ships no core and never replaces the shell's.
   The part files load once, when a voice chat first opens.
 - It gets the screen's `data-state` word, `auto` while a reply is heard (`speaking` with
-  the phone's own voice or reduced motion, which give it no sound to follow), the player's
-  and microphone's levels, `stop()` on an interruption and `destroy()` on close.
+  the phone's own voice or reduced motion, which give it no sound to follow), the reply's own
+  Web Audio node (the duck gain, before the speaker mute), the microphone's level, `stop()` on an interruption and `destroy()` on close.
 - No core, an older core, a file that does not load, a script or drawing error: the
   picture (or letter) and ring stay, with one `voice: no character, …` console line.
+- `lips` reads mouth shapes from that node with HeadAudio (`static/headaudio/`, vendored
+  whole). It acts only on a drawn character with a mouth; a flat picture has none. It needs
+  audio worklets and DisPatch serving `.mjs` as JavaScript and `.bin` at all. Without any of
+  these the mouth follows loudness (ThemeForge retries once, so two `lips:` console lines).
 - A bot without a picture keeps its letter. A picture whose bytes are one of the Animal
   Friends pack's faces gets that animal's rig; every other bot keeps its own face.
 

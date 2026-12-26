@@ -785,7 +785,10 @@ export function openDrive(thread, ctx) {
   const ring = el('button', { type: 'button', class: 'drive-ring' }, [face, el('span', { class: 'drive-dot', 'aria-hidden': 'true' })]);
   // The talking character (drive-stage.js), drawn over the picture once it can be.
   const character = createCharacter
-    ? createCharacter({ ring, picture: avatar.src, load: ctx.stageLoad, identify: ctx.stageIdentify })
+    ? createCharacter({
+      // `duckGain` carries the reply before the speaker mute: a muted speaker still has a talking mouth.
+      ring, picture: avatar.src, voice: duckGain, load: ctx.stageLoad, identify: ctx.stageIdentify,
+    })
     : null;
   const stateWord = el('div', { class: 'drive-state', 'aria-hidden': 'true' });
   const hint = el('div', { class: 'drive-hint', 'aria-hidden': 'true' });
