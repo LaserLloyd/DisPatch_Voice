@@ -7,10 +7,10 @@ list; the pages live inside DisPatch's shell and use its theme and its `window.U
 carries only ThemeForge *parts*, no core (`files` in `forgeui.json`), and the voice chat screen loads
 them itself (`static/drive-stage.js`, see `docs/voice-chat/client.md`). Tests: `tests/README.md`.
 
-<!-- themeforge:start 2.4.2, generated: change ThemeForge, not this -->
+<!-- themeforge:start 2.4.3, generated: change ThemeForge, not this -->
 ## Shared parts in this repository
 
-Copied from ThemeForge 2.4.2 into `src/dispatch_voice/static/ui-theme/`. **Never edit files there.**
+Copied from ThemeForge 2.4.3 into `src/dispatch_voice/static/ui-theme/`. **Never edit files there.**
 
 | Part | Use it for | Directions |
 |---|---|---|
