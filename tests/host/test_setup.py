@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 from fakes import FakeContext, ToolSpec
+from test_scaffold import _headaudio_extra, _kit_notes
 from fastapi.testclient import TestClient
 
 from dispatch_voice import EXTENSION, __version__
@@ -44,7 +45,11 @@ def test_setup_wires_the_context_in_contract_order(host_env, monkeypatch):
                      "register_tools", "on_startup", "on_shutdown"]
     st = host_env.static
     assert (st["directory"], st["entry"], st["css"], st["locales"]) == (STATIC_DIR, "index.js", ["voice.css"], True)
-    assert routes.ASSETS_VERSION == st["assets_version"] and st["not_served"] == []
+    assert routes.ASSETS_VERSION == st["assets_version"]
+    # The vendored copies bring files DisPatch never serves (the ThemeForge copy's notes, HeadAudio's
+    # licence) and the HeadAudio model, which needs a DisPatch that serves ``.bin``: nothing else may.
+    assert [r for r in st["not_served"]
+            if not _kit_notes(STATIC_DIR / r) and not _headaudio_extra(STATIC_DIR / r)] == []
     (_router, prefix, limits), = host_env.routers
     assert prefix == "/api/voice"
     assert limits == {"/api/voice/profiles": 20 * 1024 * 1024 + 64 * 1024,
