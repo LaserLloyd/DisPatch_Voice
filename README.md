@@ -99,3 +99,9 @@ The look, the controls and some of the scripts come from [ThemeForge](https://gi
 ## License and contact
 
 MIT No Attribution ([MIT-0](LICENSE)). Releases up to 1.6.0 were MIT. The speech models and libraries it downloads keep their own licences: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Changes: [CHANGELOG.md](CHANGELOG.md). Questions and bugs: open an issue on this repository.
+
+## Recent updates
+
+- **2026-12-26:** The voice chat has a face that talks. The bot's picture shows listening, thinking and speaking inside the ring, and a bot with one of the Animal Friends pictures becomes a drawn character whose mouth follows the reply. It needs an up-to-date DisPatch Chat; with an older one the picture and the ring stay as they were.
+
+Older changes are in the [changelog](CHANGELOG.md).
