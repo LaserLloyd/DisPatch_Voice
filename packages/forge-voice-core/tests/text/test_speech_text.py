@@ -100,7 +100,7 @@ def test_golden_rp_rows_under_every_mode():
     assert rp_render(unclosed, "dialogue_narrator")[0] == ("narrator", "She pauses, considering.")
 
 
-# ---- the emphasis rows (experience H2) ------------------------------------ #
+# ---- the emphasis rows ------------------------------------ #
 
 @pytest.mark.parametrize("mode", MODES)
 def test_emphasis_is_identical_under_all_four_modes(mode):
@@ -119,7 +119,7 @@ def test_one_word_emphasis_stays_in_the_sentence(text, spoken, mode):
     assert rp_render(text, mode) == [("character", spoken)]
 
 
-# review-T5 #5: the H2 failure one comma to the left. A single word after a
+# the same failure one comma to the left. A single word after a
 # comma or dash is emphasis unless it is a known gesture.
 @pytest.mark.parametrize("text,spoken", [
     ("Well, *that* was fun.", "Well, that was fun."),
@@ -168,7 +168,7 @@ def test_a_one_word_action_at_a_sentence_start_is_an_action():
                                                ("prose", "On it.")]
 
 
-# ---- the four ordering traps (design §0 row 5) ---------------------------- #
+# ---- the four ordering traps ---------------------------- #
 
 def test_trap_url_needs_an_alphabetic_tld_so_decimals_survive():
     assert normalise("It used 2.5 GB, see example.com.", tags_ok=False) == \
@@ -218,7 +218,7 @@ def test_trap_cjk_heavy_text_keeps_its_digits():
     ("Mar. 5", "March fifth"), ("5 Sept 2024", "the fifth of September, twenty twenty-four"),
     ("Sep 3", "September third"), ("1,234.5 dollars", "one thousand two hundred thirty-four point five dollars"),
     ("1234.5", "one thousand two hundred thirty-four point five"),
-    # review-T5 #4: a name that starts like a month is never a date
+    # a name that starts like a month is never a date
     ("I told Marcus 5 times.", "I told Marcus 5 times."), ("Tell Julia 3 things.", "Tell Julia 3 things."),
     ("He led 5 Marines into town.", "He led 5 Marines into town."), ("Nova 5 is out.", "Nova 5 is out."),
     ("Junior 5 left.", "Junior 5 left."), ("Decent 2 options.", "Decent 2 options."),
@@ -331,7 +331,7 @@ def test_an_all_action_sentence_says_nothing_when_actions_are_skipped():
     ("Pay 13/45/2025.", "Pay 13/45/2025."),                       # not a date: left whole, not half read
 ])
 def test_numeric_slash_dates(src, want):
-    """FR-works 8: "12/24/2025" became "12/24/twenty twenty-five", which Kokoro read
+    """"12/24/2025" became "12/24/twenty twenty-five", which Kokoro read
     as "12 slash 24 slash 2025"."""
     assert normalise(src, tags_ok=False) == want
 

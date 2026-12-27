@@ -143,7 +143,7 @@ def test_install_registers_engine_and_resolver_but_no_filler_acks(client, dv_env
     assert registry.engine_factory("chatterbox") is not None
     make_profile(pb.store(), "host", default=True)
     assert registry.resolve_profile("anyone") == "host"
-    assert registry.acks_for("host") is None          # fillers retired as acks (SPEC §6.2)
+    assert registry.acks_for("host") is None          # fillers retired as acks
     assert pb.fillers("host")                          # the store still renders them
     eng = tts.build_engine(VoiceSettings(tts_engine="auto"))
     inner = eng.primary if isinstance(eng, tts.FallbackTTS) else eng
@@ -158,7 +158,7 @@ def test_not_available_means_nothing_mounted(host_env, monkeypatch):
 
 
 def test_builtin_or_unknown_voice_falls_back_without_cooldown(dv_env):
-    """L6: a built-in voice id, or a profile id that does not exist, is "not
+    """a built-in voice id, or a profile id that does not exist, is "not
     mine" (LookupError) for the cloned engine — never a 30 s engine cooldown."""
     class Kok:
         sample_rate = 24000

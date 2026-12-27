@@ -36,7 +36,7 @@ RIG_OUT = {"enabled": False, "url": "", "stt_final_deadline_ms": 350, "tts_start
 
 
 def rt_settings_out(**over):
-    """The ``rt`` tree GET/PATCH /api/voice/settings returns: every C-§F.1 key (defaults)
+    """The ``rt`` tree GET/PATCH /api/voice/settings returns: every key (defaults)
     plus the hold, with ``over`` applied."""
     from dispatch_voice.rt.settings import RtSettings
     d = RtSettings().to_dict()
@@ -47,7 +47,7 @@ def rt_settings_out(**over):
 
 
 def rt_status_out(power_hold="performance"):
-    """The ``rt`` block of /api/voice/status (C-§D)."""
+    """The ``rt`` block of /api/voice/status."""
     from dispatch_voice.rt.settings import RtSettings
     r = RtSettings()
     return {"stt": r.stt_engine, "speculate": r.speculate, "decoder_prompt_s": r.decoder_prompt_s,
@@ -144,7 +144,7 @@ def test_no_provider_rejects_builtin_voices_without_crashing(tmp_path, monkeypat
                      "bots": {"nova": {"backchannel": False, "follow_up": True},
                               "sage": {"backchannel": False, "follow_up": False},
                               "swift": {"backchannel": False, "follow_up": True},
-                          "alpha": {"backchannel": False, "follow_up": True}},
+                          "milo": {"backchannel": False, "follow_up": True}},
                      "rig": RIG_OUT}
 
 

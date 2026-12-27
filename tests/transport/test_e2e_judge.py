@@ -1,4 +1,4 @@
-"""The harness's DisPatch judge (review-T6 M1): login + cookie, the 1008 gate, the messages
+"""The harness's DisPatch judge: login + cookie, the 1008 gate, the messages
 API, and the judging rules — proven against the reference server's DisPatch-shaped mode."""
 import asyncio
 import json
@@ -99,7 +99,7 @@ def test_check_fails_a_doubled_or_missing_sentence():
 
 
 def test_a_stall_run_whose_reply_arrived_before_the_stall_is_not_exercised_not_failed():
-    """review-T3s4 #6: the whole reply reached the phone before the stall (no drop mid-reply):
+    """the whole reply reached the phone before the stall (no drop mid-reply):
     the rejoin was not exercised — reported apart, never a pass and never a failure."""
     base = {"profile": "stall-5s", "judge": "dispatch", "rows": [{"text": E.known_text()}],
             "known_text": E.known_text(), "transcripts": [{}], "heard_twice": [], "timed_out": False,

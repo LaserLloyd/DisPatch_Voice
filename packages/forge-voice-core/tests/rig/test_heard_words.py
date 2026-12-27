@@ -1,4 +1,4 @@
-"""Heard text from the rig's word timings vs the linear map (ADDON-ENGINE §4)."""
+"""Heard text from the rig's word timings vs the linear map."""
 from __future__ import annotations
 
 from forge_voice_core.rt.heard import HeardMap, Span, heard_prefix, heard_prefix_words

@@ -1,4 +1,4 @@
-"""The cross-repo contract (SPEC §12 "Contract"; design-addon §9.3): this add-on
+"""The cross-repo contract : this add-on
 against a REAL DisPatch checkout that carries the extension host
 (``app/extensions.py``, DisPatch 2.2.0+).
 
@@ -94,7 +94,7 @@ def _dispatch(tmp_path_factory):
     (data / "config.yaml").write_text(json.dumps({"bots": [
         {"id": "voicetest", "name": "Voice Test", "emoji": "🎙", "order": 0, "visible": True, "safe": False,
          "api": {"provider": "openai", "base_url": "http://127.0.0.1:9/v1", "model": "stub", "api_key": "not-a-key"}},
-        {"id": "alpha", "name": "Alpha", "emoji": "✨", "order": 1, "visible": True, "safe": True},
+        {"id": "milo", "name": "Milo", "emoji": "✨", "order": 1, "visible": True, "safe": True},
     ]}, ensure_ascii=False), encoding="utf-8")
     if str(BACKEND) not in sys.path:
         sys.path.insert(0, str(BACKEND))
@@ -245,7 +245,7 @@ def test_cross_origin_handshake_is_refused_even_unlocked(client):
 
 @pytest.fixture
 def default_profile(dispatch):
-    """A User profile named "DisPatch" as the lock target (BUILD-PLAN-v2 §1.4): an unsigned device
+    """A User profile named "DisPatch" as the lock target: an unsigned device
     lands on it. The install is put back to the profile list afterwards."""
     accounts = importlib.import_module("app.accounts")
     auth = importlib.import_module("app.auth")
@@ -326,7 +326,7 @@ def test_spoken_turn_lands_in_thread_and_reply_is_spoken(client):
 
 
 def test_v3_wire_through_the_real_gate(client):
-    """Slice 4 (Amendment V1-1): a client asking for `v=3` gets protocol 3 from the add-on
+    """A client asking for `v=3` gets protocol 3 from the add-on
     behind DisPatch's real gate — `ready.proto`, an offset-carrying uplink, the reply as
     `say` + binary v3 frames + `audio_end`, and `pong.rx_off` on the uplink clock."""
     from dispatch_voice.transport import wire3

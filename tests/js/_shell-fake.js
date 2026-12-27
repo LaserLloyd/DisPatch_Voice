@@ -1,6 +1,6 @@
-// Test doubles for the client app (owner: track T7).
+// Test doubles for the client app.
 //
-// fakeShell(): the frozen `shell` object of C-§E.1 as DisPatch's loader
+// fakeShell(): the frozen `shell` object as DisPatch's loader
 // hands it to mount(), with every slot recording what the add-on did, an
 // i18n backed by the add-on's own English bundle, and the pane-ownership
 // rule of A16 (settings.pane replaces the absent page; dispose re-applies it).
@@ -130,9 +130,9 @@ export function fakeShell(opts = {}) {
       pane(id, spec) {
         const entry = { id, spec, disposed: false };
         log.panes.push(entry);
-        paneHost.replaceChildren();          // A16: the add-on's pane replaces the absent page
+        paneHost.replaceChildren();          // the add-on's pane replaces the absent page
         spec.render(paneHost);
-        return () => { entry.disposed = true; absent(); };   // A16: dispose re-applies it
+        return () => { entry.disposed = true; absent(); };   // dispose re-applies it
       },
       open(id) { log.settingsOpened.push(id); },
     }),

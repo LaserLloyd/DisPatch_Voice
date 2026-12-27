@@ -1,4 +1,4 @@
-"""Fixtures for tests/transport/ (owner: track T6). The shared doubles are in the root
+"""Fixtures for tests/transport/. The shared doubles are in the root
 conftest (fake_ctx, fake_engines, b1a_frames, fixtures_dir) and tests/fakes.py."""
 import contextlib
 import socket

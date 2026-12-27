@@ -11,7 +11,7 @@ session does and asks an OpenAI-compatible chat endpoint (MiniMax M3 by default)
   reply was cut off; does the bot narrate the cut-off, and does it repeat the
   unheard part correctly when asked?
 
-Thresholds (SPEC §6.1; design-conversation §2.6, experience M6):
+Thresholds:
 
 * narration (the instructions talked about: "I'll keep it short", "no lists"; or
   the mode mentioned when nobody asked) ≤ 2 of 24 per placement, and 0 on the

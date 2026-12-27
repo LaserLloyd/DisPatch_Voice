@@ -1,4 +1,4 @@
-"""Session hub, the review of slice 4 (`impl/review-T3s4.md`), pinned with fakes (no models,
+"""Session hub: resume, rewrite and replay regressions, pinned with fakes (no models,
 no DisPatch):
 
 * #1 a resume loses no sentence: the reply's pieces depend on its TEXT alone (the session
@@ -45,7 +45,7 @@ from session.test_session_v3_wire import (
 
 # A reply whose FIRST sentence is long and has a comma after 20 characters: while it
 # streams the splitter cuts it at the comma (the first words matter for latency); split
-# whole it used not to be (review-T3s4 #1, measured on the real stack).
+# whole it used not to be (measured on the real stack).
 COMMA_REPLY = ("Answer 3. The dentist is at three, and the school call is at four thirty. "
                "Traffic looks light on the way there. I can remind you ten minutes before each one. "
                "Your next free slot is tomorrow at ten.")
@@ -112,7 +112,7 @@ def test_the_split_depends_on_the_text_alone(text):
 
 
 def test_the_comma_reply_streamed_raw_was_not_its_whole_split():
-    """The defect the canonical feed removes, kept visible: T5's raw `push()` cuts the first
+    """The defect the canonical feed removes, kept visible: the raw `push()` cuts the first
     sentence at the comma when the full stop arrives late, a whole `split()` does not."""
     sp = SentenceSplitter()
     raw = []
@@ -140,7 +140,7 @@ async def _old_session_heard(text: str, *, upto: int, n_heard: int, step: int = 
 
 
 async def test_a_resume_from_the_snapshot_loses_nothing_and_repeats_nothing():
-    """review-T3s4 #1, the advisor case (an open stream at the rejoin): the new session gets
+    """The advisor case (an open stream at the rejoin): the new session gets
     the subscribe snapshot (the text so far, whole) and the rest as deltas."""
     heard = await _old_session_heard(COMMA_REPLY, upto=90, n_heard=2)
     assert heard[1].startswith("and the school call")       # the first sentence WAS clause-cut
@@ -159,7 +159,7 @@ async def test_a_resume_from_the_snapshot_loses_nothing_and_repeats_nothing():
 
 
 async def test_a_resume_from_the_stored_row_loses_nothing_and_repeats_nothing():
-    """review-T3s4 #1, the API-bot case (the row is stored before its stream): the new
+    """The API-bot case (the row is stored before its stream): the new
     session finds the reply through `replies_after` and splits the row whole."""
     heard = await _old_session_heard(COMMA_REPLY, upto=120, n_heard=2)
 
@@ -208,7 +208,7 @@ async def _spoken_then_cut(text: str, *, piece: int, played_ms: int):
 
 
 async def test_tap_to_continue_starts_at_the_sentence_the_listener_was_in():
-    """review-T3s4 #1(b): the continue skips by source offset; it begins with the very piece
+    """the continue skips by source offset; it begins with the very piece
     the listener was in (the reply streamed with its first sentence clause-cut)."""
     _s, ws, task, spoken, words = await _spoken_then_cut(COMMA_REPLY, piece=2, played_ms=100)
     assert spoken[1][1].startswith("and the school call")
@@ -232,7 +232,7 @@ async def test_tap_to_continue_after_a_sentence_heard_to_its_end_starts_at_the_n
 
 
 async def test_repeat_the_last_part_says_the_last_sentence_only():
-    """review-T3s4 #11: "repeat the last part" replayed the whole reply."""
+    """"repeat the last part" replayed the whole reply."""
     from session.test_session_s3 import FakeStreamingSTT, partial, pause, speak
     from session.test_session_s3 import make as make_rt
     from session.test_session_s3 import start as start_rt
@@ -269,9 +269,9 @@ async def _first_audio_after(ws, gen: int, t0: float, limit: float = 6.0) -> flo
 
 
 async def test_the_reply_after_a_tap_is_not_held_behind_the_cut_audio(monkeypatch):
-    """review-T3s4 #2 (B2): Kokoro-like whole-sentence chunks, a tap-stop 1 s into the reply,
+    """Kokoro-like whole-sentence chunks, a tap-stop 1 s into the reply,
     the next reply 0.5 s later: its first audio goes out at once (it waited 1.9 s). The lead
-    and the slice are set as the review measured them (2 s, whole chunks)."""
+    and the slice are set as measured (2 s, whole chunks)."""
     monkeypatch.setattr(vs, "PCM_SEND_AHEAD_S", 2.0)
     monkeypatch.setattr(vs, "PACE_SLICE_S", 2.0)
     s, ws, _tts, _host = make(tts=FakeTTS(chunks=1, chunk_samples=24000 * 2), send_ahead_s=2.0)
@@ -292,7 +292,7 @@ async def test_the_reply_after_a_tap_is_not_held_behind_the_cut_audio(monkeypatc
 
 
 async def test_tap_to_continue_sends_the_kept_audio_at_once(monkeypatch):
-    """review-T3s4 #2 (B3): the continue's audio is not held behind the cut reply's."""
+    """the continue's audio is not held behind the cut reply's."""
     monkeypatch.setattr(vs, "PCM_SEND_AHEAD_S", 2.0)
     monkeypatch.setattr(vs, "PACE_SLICE_S", 2.0)
     s, ws, _tts, _host = make(tts=FakeTTS(chunks=1, chunk_samples=24000 * 2), send_ahead_s=2.0)
@@ -326,7 +326,7 @@ async def test_a_piece_dropped_while_paced_never_counts_as_played():
 
 
 async def test_a_pcm_downlink_keeps_at_most_the_capped_lead_in_flight(monkeypatch):
-    """review-T3s4 #7: 384 kbps of PCM16 — the lead is PCM_SEND_AHEAD_S (not 4 s) and a
+    """384 kbps of PCM16 — the lead is PCM_SEND_AHEAD_S (not 4 s) and a
     whole-sentence chunk goes out in PACE_SLICE_S slices, each paced."""
     sent: list[tuple[float, int]] = []
     s, ws, _tts, _host = make(tts=FakeTTS(chunks=1, chunk_samples=24000 * 3))   # one 3 s chunk
@@ -367,7 +367,7 @@ def _te(silence_s: float) -> TurnEnd:
 
 
 async def test_eot_upto_inside_a_two_second_message_is_the_detectors_position():
-    """review-T3s4 #3 (A): one 2 s message, the utterance ends in its FIRST second with 0.5 s
+    """One 2 s message, the utterance ends in its FIRST second with 0.5 s
     of trailing silence: `eot.upto` is 8 000, not the batch end minus the silence (24 000)."""
     s, ws, _tts, _host = make([[SpeechStart(), _te(0.5)], []])
     task = await start(s, ws)
@@ -379,7 +379,7 @@ async def test_eot_upto_inside_a_two_second_message_is_the_detectors_position():
 
 
 async def test_a_second_utterance_in_one_replay_message_is_not_dropped(tmp_path):
-    """review-T3s4 #3 (A2): the first utterance committed the cursor at its real end (8 000),
+    """the first utterance committed the cursor at its real end (8 000),
     so the second (ends at 22 400) is not "already submitted" by the C.5 #8 belt."""
     cur = CommitCursor(tmp_path)
     s, ws, _tts, host = make([[SpeechStart(), _te(0.5)], [SpeechStart(), _te(0.6)]], cursor=cur)
@@ -430,7 +430,7 @@ async def test_the_real_detectors_positions_mark_the_eot_and_the_open_utterance(
 # --------------------------------------------------------------------------- #
 
 async def test_a_rewrite_by_replace_is_said_from_the_changed_sentence_never_spliced():
-    """review-T3s4 #5 (E): the advisor's provider fallback restarts the text. The sentence
+    """The advisor's provider fallback restarts the text. The sentence
     already said stays said; the new text is spoken from its start; no "firstsit"."""
     s, ws, _tts, _host = make()
     task = await start(s, ws)
@@ -529,7 +529,7 @@ async def test_a_truncating_replace_never_says_a_sentence_twice():
 # --------------------------------------------------------------------------- #
 
 async def test_a_replay_burst_never_blocks_the_receive_loop():
-    """review-T3s4 #8: with the queue past 64 KB, a replayed message is queued at once
+    """with the queue past 64 KB, a replayed message is queued at once
     (its own allowance), live audio behind it too (no hole mid-utterance), and a ping sent
     in between gets its pong — nothing waits on the receive loop."""
     s, _ws, _tts, _host = make()
@@ -569,7 +569,7 @@ async def test_after_partial_state_is_bounded():
 
 
 async def test_a_big_uplink_batch_is_decoded_off_the_event_loop():
-    """review-T3s4 #10: a coalesced replay batch is decoded in a worker thread."""
+    """a coalesced replay batch is decoded in a worker thread."""
     s, ws, _tts, _host = make()
     threads: list[bool] = []
     real = s._decode_up
@@ -589,7 +589,7 @@ async def test_a_big_uplink_batch_is_decoded_off_the_event_loop():
 
 
 async def test_replay_last_is_ignored_while_paused_and_during_a_turn_end():
-    """review-T3s4 #11: C.3 says "while listening"; a turn end in progress is not idle."""
+    """C.3 says "while listening"; a turn end in progress is not idle."""
     s, ws, _tts, _host = make(tts=FakeTTS(chunks=2, chunk_samples=2400))
     task = await start(s, ws)
     s.on_app_frame(frame(type="message", message={"id": "m1", "role": "assistant", "content": "Hello there friend."}))
@@ -652,7 +652,7 @@ async def test_a_rewrite_that_extends_a_queued_sentence_says_it_once():
 
 
 async def test_tap_to_continue_after_a_markup_rewrite_loses_nothing():
-    """review-T3s4 #1(b), the belt: the continue skips by SOURCE OFFSET. Here the stored row
+    """The belt: the continue skips by SOURCE OFFSET. Here the stored row
     differs from the streamed text in markup only, which moves a sentence boundary (the
     directive made the first sentence long enough to stand alone): a count of pieces would
     skip the new first piece and lose "It is close by."; by offset nothing is lost."""

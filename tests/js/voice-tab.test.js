@@ -1,10 +1,10 @@
-// The voice tools (owner: track T7): Voice cloning (the Voices manager on
+// The voice tools: Voice cloning (the Voices manager on
 // /api/voice/profiles), Built-in voices and the Voice lab with its v3 rows
 // (engines, acknowledgements + Rebuild, learned pause + Reset, the last voice
 // chat's speculation/link numbers, sessions and the power hold). Ported from
 // the pre-split suite (DisPatch e8a5f75 frontend/tests/voice-tab.test.js) onto the add-on’s
 // layout; the DisPatch wiring pins of that suite moved to DisPatch's own
-// extension tests (track T1).
+// extension tests .
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -67,7 +67,7 @@ test('fmtMs: SI units, no locale', () => {
   assert.equal(fmtMs(null), '–');
 });
 
-test('tool tiles for shell.tools.register (C-§E.1): ids, feature keys, icons, name/aria keys', () => {
+test('tool tiles for shell.tools.register: ids, feature keys, icons, name/aria keys', () => {
   assert.deepEqual(VOICE_TOOLS, { 'voice-cloning': 'voice_cloning', 'voice-builtin': 'voice_builtin', 'voice-lab': 'voice_lab' });
   assert.deepEqual(VOICE_TOOL_TILES.map((x) => [x.id, x.feature, x.nameKey, x.ariaKey]), [
     ['voice-cloning', 'voice_cloning', 'vtools.cloning_name', 'vtools.cloning_aria'],
@@ -192,7 +192,7 @@ test('Voice lab: engines, acknowledgements + Rebuild, sessions + power, timing, 
   }, fetch);
 });
 
-test('Voice lab: engine names, not ids; status lines are sentences, not middle-dot strings (1.0.1, audit L12/L13)', dom, async () => {
+test('Voice lab: engine names, not ids; status lines are sentences, not middle-dot strings (1.0.1)', dom, async () => {
   assert.equal(engineName('kokoro'), 'Kokoro');
   assert.equal(engineName('chatterbox'), 'Chatterbox');
   assert.equal(engineName('minimax'), 'MiniMax');
@@ -207,7 +207,7 @@ test('Voice lab: engine names, not ids; status lines are sentences, not middle-d
     assert.doesNotMatch(engine, /: kokoro/);
     const mm = host.querySelector('#vtool-minimax').textContent;
     assert.match(mm, /In use\. No API key\./);
-    assert.doesNotMatch(host.textContent, /·/, 'no middle-dot meta string anywhere in the lab (SPEC §7.5)');
+    assert.doesNotMatch(host.textContent, /·/, 'no middle-dot meta string anywhere in the lab ');
   }, fetch);
 });
 
@@ -240,7 +240,7 @@ test('Voice lab: the last voice chat\'s speculation and link numbers (from metri
     const by = Object.fromEntries(rows.map((r) => [r.id, r.textContent]));
     assert.match(by['vtool-spec'], /2 started, 1 used, 1 dropped, 0 too late/);
     assert.match(by['vtool-link'], /420 ms, 31 kbps, phone voice/);
-    assert.doesNotMatch(by['vtool-link'], /·/, 'no middle-dot meta string (SPEC §7.5)');
+    assert.doesNotMatch(by['vtool-link'], /·/, 'no middle-dot meta string ');
     assert.match(by['vtool-link'], /Tailscale relay/);
     assert.match(by['vtool-last-timing'], /Reply started in 2\.4 s/);
     assert.match(by['vtool-power'], /performance, up to 5090 MHz/);
@@ -270,7 +270,7 @@ test('createVoicesPane without embedded still takes over its pane with a back ro
   }, fetch);
 });
 
-test('Voice lab: the keep-talking window is offered only without streaming recognition (FR-ux L5)', dom, async () => {
+test('Voice lab: the keep-talking window is offered only without streaming recognition ', dom, async () => {
   const merge = { value: 1.8, default: 1.8, min: 0.5, max: 5 };
   for (const [stt, shown] of [['parakeet', false], [null, true]]) {
     const lab = { ...LAB(), stt, timings: { ...LAB().timings, merge_window_s: merge } };

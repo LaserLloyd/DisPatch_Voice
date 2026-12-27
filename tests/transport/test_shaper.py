@@ -127,7 +127,7 @@ async def test_blackout_refuses_new_connections_and_loses_what_a_closed_socket_q
 
 
 async def test_an_aborted_full_connection_does_not_starve_the_next_one():
-    """review-T3s4 #6: the client gives up on a connection whose downlink queue is full (its
+    """the client gives up on a connection whose downlink queue is full (its
     dead-socket rule) and reconnects. The old connection's unsent bytes and booked airtime
     leave the SHARED link with it: the reconnect gets the server's upgrade answer and its
     next line promptly (it got one line after 5 s, then nothing, and the run timed out)."""

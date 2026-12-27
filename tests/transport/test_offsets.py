@@ -1,4 +1,4 @@
-"""OffsetTracker: gaps, overlaps, the 5 s cap, the 2x-realtime zero-fill budget, the u32 wrap (C-§B.3, A11)."""
+"""OffsetTracker: gaps, overlaps, the 5 s cap, the 2x-realtime zero-fill budget, the u32 wrap."""
 import numpy as np
 import pytest
 

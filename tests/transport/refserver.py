@@ -1,6 +1,6 @@
-"""A reference v3 voice server for the low-bandwidth harness (owner: T6; a TEST DOUBLE).
+"""A reference v3 voice server for the low-bandwidth harness (a TEST DOUBLE).
 
-It speaks the v3 wire (contracts §C) using only the production transport modules —
+It speaks the v3 wire using only the production transport modules —
 :class:`~dispatch_voice.transport.Transport`, ``OffsetTracker``, ``CommitCursor``,
 ``LinkState`` — around deliberately simple stand-ins for everything else:
 
@@ -18,7 +18,7 @@ It speaks the v3 wire (contracts §C) using only the production transport module
 
 ``--dispatch-api --pin PIN`` makes it look like DisPatch from the outside, so the
 harness's DisPatch judge (``e2e_lowbw.py --judge dispatch``) can be proven end to end
-before T3 slice 4: ``POST /api/auth/unlock`` issues the ``lc_session`` cookie, the
+before the real session does: ``POST /api/auth/unlock`` issues the ``lc_session`` cookie, the
 socket refuses a missing cookie or a foreign Origin with 1008 BEFORE accept, threads
 are created with ``POST /api/threads`` and read back with
 ``GET /api/threads/{id}/messages`` (user + assistant rows, cookie required), and the
@@ -27,11 +27,11 @@ the real session. ``--stt oracle`` answers the clip's known words, minus the hea
 proportion to the voiced audio that was lost (what a cut-off utterance would read).
 
 The commit cursor is keyed by the device and the client's stream id; a socket
-without a valid ``s`` (v2, or a malformed id) gets NO cursor at all (review-T6 M2:
+without a valid ``s`` (v2, or a malformed id) gets NO cursor at all (
 a shared fallback key would let one client's submit swallow another's utterance).
 
 It exists so ``tests/e2e_lowbw.py`` can prove the transport end to end over the
-shaper before T3's session (slice 4) lands, and as a reading aid for T3: every
+shaper without the session hub, and as a reading aid for it: every
 transport call is where the real session makes it. ``e2e_lowbw.py --server URL``
 runs the same client against a real DisPatch scratch instance.
 
@@ -130,7 +130,7 @@ class World:
                  dispatch_api: bool = False, pin: str | None = None, oracle_text: str = "",
                  oracle_voiced_s: float = 0.0) -> None:
         self.cursor = CommitCursor(state_dir)
-        self.open_mark = open_mark          # False: the pre-Amendment-T6-1 behaviour (for comparison)
+        self.open_mark = open_mark          # False: the behaviour without the open mark (for comparison)
         self.threads: dict[str, Thread] = {}
         self.slots: dict[str, RefSession] = {}
         self.reply = reply
@@ -374,7 +374,7 @@ class RefSession:
         return float((db > VOICED_DB).sum() * FRAME / SR_IN)
 
     def _after_covers(self, rep: Reply, msg: dict) -> bool:
-        """The real session's reading of ``start.after`` for a STORED reply (review-T7b H1):
+        """The real session's reading of ``start.after`` for a STORED reply:
         ``_resume_after`` speaks only replies stored after the first id of ``[after,
         *after_ids]`` it knows. So a finished reply is resumed only when that id comes
         before it in the thread (its user row, an older reply); naming the reply itself,
@@ -468,7 +468,7 @@ class RefSession:
         finally:
             self.closed.set()
             if self.speaker:
-                # review-T6 H1 (belt): let the speaking task unwind before the codecs go;
+                # Belt: let the speaking task unwind before the codecs go;
                 # Transport.close() also waits for in-flight audio work itself
                 self.speaker.cancel()
                 with contextlib.suppress(asyncio.CancelledError, Exception):
@@ -487,7 +487,7 @@ def _origin_ok(ws: WebSocket) -> bool:
 
 async def voice_ws(ws: WebSocket) -> None:
     tid = ws.path_params["thread_id"]
-    # --dispatch-api: the DisPatch gate, pre-accept (SPEC §8.1): Origin == Host, a live
+    # --dispatch-api: the DisPatch gate, pre-accept: Origin == Host, a live
     # unlocked session, a thread that exists; anything else is 1008 before accept
     if WORLD.dispatch_api and (not _origin_ok(ws) or ws.cookies.get("lc_session") not in WORLD.sessions
                                or tid not in WORLD.threads):
@@ -495,7 +495,7 @@ async def voice_ws(ws: WebSocket) -> None:
         return
     tr = Transport.negotiate(ws, ws.query_params, rate_out=SR_OUT)
     await ws.accept()
-    # the cursor needs BOTH ids; without a valid stream id there is no cursor (M2)
+    # the cursor needs BOTH ids; without a valid stream id there is no cursor
     key = (tr.device or ws.cookies.get("lc_session") or secrets.token_hex(8), tr.stream) \
         if tr.stream is not None else None
     slot = tr.device or ws.cookies.get("lc_session") or ("anon-" + secrets.token_hex(8))
@@ -587,7 +587,7 @@ def main() -> None:
     ap.add_argument("--stt", choices=["fake", "parakeet", "oracle"], default="fake")
     ap.add_argument("--oracle-text", default="", help="--stt oracle: the clip's known words")
     ap.add_argument("--oracle-voiced", type=float, default=0.0, help="--stt oracle: the clip's voiced seconds")
-    ap.add_argument("--no-open-mark", action="store_true", help="disable Amendment T6-1 (comparison runs)")
+    ap.add_argument("--no-open-mark", action="store_true", help="disable the open mark (comparison runs)")
     ap.add_argument("--dispatch-api", action="store_true",
                     help="look like DisPatch: PIN unlock + lc_session cookie gate + threads/messages API")
     ap.add_argument("--pin-file", type=Path, help="--dispatch-api: a file holding the PIN (never on argv)")
@@ -597,7 +597,7 @@ def main() -> None:
         ap.error("--dispatch-api needs --pin-file")
     app = make_app(a.state, a.reply, a.stt, open_mark=not a.no_open_mark, dispatch_api=a.dispatch_api,
                    pin=pin, oracle_text=a.oracle_text, oracle_voiced_s=a.oracle_voiced)
-    # the live unit's flags (SPEC §11): 256 KB frames, 60 s keepalive timeout
+    # a running install's flags: 256 KB frames, 60 s keepalive timeout
     uvicorn.run(app, host="127.0.0.1", port=a.port, log_level="warning", ws_max_size=262144,
                 ws_ping_interval=20, ws_ping_timeout=60)
 

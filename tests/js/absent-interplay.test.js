@@ -1,6 +1,6 @@
 // Pane ownership between DisPatch's "add-on absent" page and the add-on's
-// Settings → Voice (owner: track T7; the rule is C-§E.1 / A16, the absent
-// page itself is T1's). The fake shell implements the rule as T1 must:
+// Settings → Voice (the absent
+// page itself is DisPatch's). The fake shell implements the rule as DisPatch must:
 // settings.pane() replaces the absent page, its dispose re-applies it.
 //
 //   - mount replaces the absent page; unmount brings it back

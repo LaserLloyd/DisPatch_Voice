@@ -1,9 +1,9 @@
-"""Day-0 test doubles shared by every track (owned by T0; see tests/README.md).
+"""Test doubles shared by every area (see tests/README.md).
 
 * Contract mirrors of the DisPatch extension types (``VoiceInstructions``,
   ``BotView``, ``ExtPaths``, ``ToolSpec``, ``ThreadSocket``). DisPatch defines the
   real ones in ``app/extensions.py``; the add-on never imports DisPatch, so its
-  tests build against these shapes, which follow the v3 contracts §B.1 field for
+  tests build against these shapes, which follow the host contract field for
   field.
 * ``FakeContext``: an ``ExtensionContext`` stand-in with an in-memory database.
   Every call is recorded; ``subscribe_frames`` replays a recorded B.1a frame
@@ -85,7 +85,7 @@ FIXTURES = Path(__file__).resolve().parent / "fixtures"
 Backend = Literal["gateway", "api", "advisor"]
 
 # --------------------------------------------------------------------------- #
-# Contract mirrors (C-§B.1)
+# Contract mirrors
 # --------------------------------------------------------------------------- #
 
 
@@ -145,7 +145,7 @@ class ThreadSocket:
     session_live: Callable[[], bool]
     touch: Callable[[], None]
     close_unavailable: Callable[[str], Awaitable[None]]
-    #: Amendment T1-1: callbacks the host runs before it closes this socket
+    #: callbacks the host runs before it closes this socket
     #: 4001 "replaced" (a newer socket of the same session took the slot).
     on_replaced: Callable[[Callable[[], Any]], None] = field(default_factory=lambda: (lambda fn: None))
     #: DisPatch 2.3.4: the socket came from a locked (Safe-Mode) device.
@@ -226,7 +226,7 @@ class FakeDatabase:
         meta = dict(m.metadata or {})
         for k, v in patch.items():
             if isinstance(v, dict) and isinstance(meta.get(k), dict):
-                meta[k] = {**meta[k], **v}      # merged, never rewritten (C-§F.6)
+                meta[k] = {**meta[k], **v}      # merged, never rewritten
             else:
                 meta[k] = v
         m.metadata = meta
@@ -261,7 +261,7 @@ def frames_for(name: str, thread_id: str | None = None, bot_id: str | None = Non
 
 
 # --------------------------------------------------------------------------- #
-# Speculation double (C-§B.1 SpeculativeRun)
+# Speculation double (SpeculativeRun)
 # --------------------------------------------------------------------------- #
 
 
@@ -284,7 +284,7 @@ class FakeSpeculativeRun:
 
 
 # --------------------------------------------------------------------------- #
-# FakeContext (C-§B.1 ExtensionContext)
+# FakeContext (ExtensionContext)
 # --------------------------------------------------------------------------- #
 
 ALLOWED_STATIC = {"js", "mjs", "css", "json", "map", "wasm", "onnx", "wav", "mp3", "ogg",
@@ -294,7 +294,7 @@ DEFAULT_BOTS = (
     BotView("sage", "Sage", backend="advisor", voice="stock-host"),
     BotView("swift", "Swift", backend="api"),
     BotView("nova", "Nova", backend="gateway", voice="builtin:af_heart"),
-    BotView("alpha", "Alpha", safe=True, backend="gateway"),
+    BotView("milo", "Milo", safe=True, backend="gateway"),
 )
 
 
@@ -842,7 +842,7 @@ def load_clip(name: str, *, band: Literal["16k", "8k"] = "16k") -> np.ndarray:
     stem = name.removesuffix(".wav")
     p = d / f"{stem}.wav"
     if band == "16k" and stem == "addendum":
-        p = FIXTURES / "addendum.wav"         # C-§G puts the 16 kHz addendum at the fixtures root
+        p = FIXTURES / "addendum.wav"         # the 16 kHz addendum sits at the fixtures root
     with wave.open(str(p), "rb") as w:
         assert w.getframerate() == 16000 and w.getnchannels() == 1 and w.getsampwidth() == 2, p
         return np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(np.float32) / 32768.0
@@ -853,7 +853,7 @@ def clip_meta() -> dict:
 
 
 # --------------------------------------------------------------------------- #
-# DisPatch 4.0 host hooks (BUILD-PLAN-v2 1.12; ~/.cache/cfp/voice-host-contract.md section 4)
+# DisPatch 4.0 host hooks
 # --------------------------------------------------------------------------- #
 
 @dataclass(frozen=True)

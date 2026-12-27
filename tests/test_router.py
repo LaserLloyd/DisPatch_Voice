@@ -154,8 +154,8 @@ def test_cap_applies_only_to_upload_routes(client):
 
 
 def test_inside_dispatch_a_new_clone_renders_no_fillers(store):
-    """FR-works 14: the six per-profile fillers are the standalone page's; inside
-    DisPatch the acknowledgement lines are the host's render queue's (SPEC C12), so
+    """the six per-profile fillers are the standalone page's; inside
+    DisPatch the acknowledgement lines are the host's render queue's, so
     the ui=False mount renders none (it used to run six Chatterbox renders per clone)."""
     app = FastAPI()
     app.include_router(build_router(store, [Depends(gate)], ui=False), prefix="/api/voice/profiles")

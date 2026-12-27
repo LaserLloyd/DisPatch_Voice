@@ -88,7 +88,7 @@ def test_heard_map_locate_server_and_phone():
     assert m.locate(2, 10) is None
 
 
-# ---- review T4 #4: markdown-aware openers ------------------------------------------- #
+# ---- markdown-aware openers ------------------------------------------- #
 
 @pytest.mark.parametrize("src, frac, word", [
     ("The file user_data.csv has four hundred rows and we should load it before the meeting starts.", 0.9, "meeting"),

@@ -1,4 +1,4 @@
-"""Session hub, slice 4 (SPEC §5, §14 T3 (4)): the v3 wire through the session —
+"""Session hub: the v3 wire through the session —
 negotiation and `ready`, `say` + binary audio + `audio_end`, Opus both ways, uplink
 offsets (zero-fill, gaps, `eot.upto`, `pong.rx_off`), the commit cursor (commit before
 the host call, the open mark, `cursor {from}` + the replayed transcript), the
@@ -213,7 +213,7 @@ async def test_an_oversized_message_is_dropped_before_the_queue():
 
 async def test_the_uplink_queue_is_byte_bounded_and_a_replay_has_its_own_allowance():
     """C.2/A11: live audio that finds the 64 KB queue full is dropped at once; a replay
-    (flags bit1) is queued without waiting, within REPLAY_QUEUE_BYTES (review-T3s4 #8: the
+    (flags bit1) is queued without waiting, within REPLAY_QUEUE_BYTES (the
     old ≤ 5 s wait for room blocked the receive loop)."""
     s, _ws, _, _, _ = make()
     s._audio_q_bytes = vs.AUDIO_QUEUE_BYTES - 100          # as if the worker were behind
@@ -275,7 +275,7 @@ async def test_the_cursor_commits_before_the_host_call_and_answers_a_reconnect(t
     tr = ws2.json_of("transcript")
     assert tr == [{"type": "transcript", "text": "what's the weather", "merged": False,
                    "message_id": "u1", "upto": 1640, "replayed": True}]
-    # A re-sent start with the same cursor is a settings re-send: no second answer (B4).
+    # A re-sent start with the same cursor is a settings re-send: no second answer.
     ws2.push_json({"type": "start", "cursor": {"stream": STREAM, "from": 1320}}); await settle(5)
     assert len(ws2.json_of("cursor")) == 1 and not host2.of("submit")
     ws2.hang_up(); await task2

@@ -1,5 +1,5 @@
-"""Day-0 scaffold tests (owner: T0): the layout, the shared fixtures and the doubles
-behave as the v3 contracts say, so every track can build on them."""
+"""Scaffold tests: the layout, the shared fixtures and the doubles
+behave as the protocol says, so every area can build on them."""
 from __future__ import annotations
 
 import json
@@ -28,11 +28,11 @@ ROOT = Path(__file__).resolve().parents[1]
 PKG = ROOT / "src" / "dispatch_voice"
 
 # --------------------------------------------------------------------------- #
-# Layout: every track's owned paths exist (SPEC §14)
+# Layout: every area's paths exist
 # --------------------------------------------------------------------------- #
 
-OWNED = {
-    "T3": ["src/dispatch_voice/__init__.py", "src/dispatch_voice/host/__init__.py",
+AREAS = {
+    "host": ["src/dispatch_voice/__init__.py", "src/dispatch_voice/host/__init__.py",
            *[f"src/dispatch_voice/host/{n}.py" for n in (
                "ws", "session", "routes", "config", "vad_turn", "stt", "tts", "registry", "download",
                "power", "power_hold", "profiles_bridge")],
@@ -41,37 +41,37 @@ OWNED = {
            "src/dispatch_voice/cli.py", "tests/session/conftest.py", "tests/host/conftest.py",
            "tests/contract/conftest.py", "tests/e2e_voice_roundtrip.py", "docs/voice-chat/index.md",
            "docs/voice-chat/host.md", "THIRD_PARTY_NOTICES.md", "README.md"],
-    "T4": [*[f"src/dispatch_voice/rt/{n}.py" for n in (
+    "realtime": [*[f"src/dispatch_voice/rt/{n}.py" for n in (
                "__init__", "stt_stream", "endpoint", "speculate", "tts_stream", "backchannel", "heard")],
            "src/dispatch_voice/engine.py", "src/dispatch_voice/audio.py", "packages/forge-voice-core/tests/rt/conftest.py",
            "tests/test_models_rt.py", "tests/latency_harness.py", "tests/fixtures/clips",
            "tests/fixtures/clips-8k", "docs/voice-chat/turn-taking.md"],
-    "T5": [*[f"src/dispatch_voice/text/{n}.py" for n in ("__init__", "persona", "acks", "speech_text", "ack_lines")],
+    "text": [*[f"src/dispatch_voice/text/{n}.py" for n in ("__init__", "persona", "acks", "speech_text", "ack_lines")],
            "tests/text/conftest.py", "tests/manual/voice_meta_check.py", "docs/voice-chat/persona-acks-rp.md"],
-    "T6": [*[f"src/dispatch_voice/transport/{n}.py" for n in ("__init__", "wire3", "opus", "offsets", "cursor", "link")],
+    "transport": [*[f"src/dispatch_voice/transport/{n}.py" for n in ("__init__", "wire3", "opus", "offsets", "cursor", "link")],
            "tests/transport/conftest.py", "tests/fixtures/wire3.json", "tests/shaper.py", "tests/e2e_lowbw.py",
            "docs/voice-chat/low-bandwidth.md"],
-    "T7": [*[f"src/dispatch_voice/static/{n}" for n in (
+    "client": [*[f"src/dispatch_voice/static/{n}" for n in (
                "index.js", "drive.js", "drive-settings.js", "voices.js", "voice-tools.js", "voice.css")],
            *[f"src/dispatch_voice/static/locales/{lang}.json" for lang in ("ar", "de", "en", "es", "fr", "ja", "pt", "zh")],
            "package.json", "scripts/check-locales.py",
            *[f"tests/js/{n}.test.js" for n in ("drive", "voice-tab", "index", "settings", "absent-interplay")],
            "tests/e2e_browser.py", "docs/voice-chat/client.md"],
-    "T8": [*[f"src/dispatch_voice/static/{n}.js" for n in (
+    "audio": [*[f"src/dispatch_voice/static/{n}.js" for n in (
                "voice-worklet", "voice-player-worklet", "opus-codec", "link-monitor", "local-voice",
                "uplink-ring", "seq-claims")],
            *[f"tests/js/{n}.test.js" for n in (
                "worklet", "player", "opus", "link-monitor", "local-voice", "uplink-ring", "seq-claims", "wire3")],
            "docs/voice-chat/audio-modules.md"],
-    "T0": ["tests/conftest.py", "tests/fakes.py", "tests/stub_llm.py", "tests/load.py",
+    "shared": ["tests/conftest.py", "tests/fakes.py", "tests/stub_llm.py", "tests/load.py",
            "tests/fixtures/addendum.wav", "tests/fixtures/frames_b1a.json", "docs/voice-chat/protocol.md",
            ".github/workflows/ci.yml"],
 }
 
 
-@pytest.mark.parametrize("track", sorted(OWNED))
-def test_owned_paths_exist(track):
-    missing = [p for p in OWNED[track] if not (ROOT / p).exists()]
+@pytest.mark.parametrize("area", sorted(AREAS))
+def test_area_paths_exist(area):
+    missing = [p for p in AREAS[area] if not (ROOT / p).exists()]
     assert missing == []
 
 
@@ -141,8 +141,8 @@ def test_locale_bundles_pass_check_locales():
     assert r.returncode == 0, r.stdout + r.stderr
     assert "0 errors" in r.stdout
     en = json.loads((PKG / "static/locales/en.json").read_text(encoding="utf-8"))
-    # C-§E.3: chat.drive/chat.drive_aria moved into the add-on's namespace as
-    # drive.button/drive.button_aria; settings.voice_hint is drive.settings_hint (T7).
+    # chat.drive/chat.drive_aria moved into the add-on's namespace as
+    # drive.button/drive.button_aria; settings.voice_hint is drive.settings_hint.
     assert en["drive"]["title"] and en["drive"]["button"] and en["drive"]["settings_hint"]
 
 
@@ -332,7 +332,7 @@ async def test_thread_websocket_gate_and_unavailable(fake_ctx, fake_engines):
     # 1.3.1 (DisPatch 2.3.1): a `safe` bot's thread reaches the handler too — voice
     # is unlocked-only, the tier is the device's, not the bot's — and gets the
     # add-on's own refusal, not the gate's.
-    fake_ctx.add_thread("t-safe", "alpha")
+    fake_ctx.add_thread("t-safe", "milo")
     ws2 = fake_engines.FakeWS()
     await fake_ctx.connect("voice", "t-safe", ws2)
     assert ws2.accepted and ws2.closed_with == 1013

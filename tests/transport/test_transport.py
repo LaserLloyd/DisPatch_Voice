@@ -297,7 +297,7 @@ async def test_closed_transport_sends_nothing():
 
 @needs_opus
 async def test_audio_end_follows_the_last_audio_of_a_sentence():
-    """Amendment T6-2: one `audio_end` per sentence that sent audio, after its padded tail."""
+    """one `audio_end` per sentence that sent audio, after its padded tail."""
     ws = RecWS()
     t = Transport(ws, proto=3, codec_out="opus")
     await t.send_say({"gen": 3, "seq": 1, "text": "One.", "kind": "reply"})

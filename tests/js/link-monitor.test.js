@@ -1,6 +1,6 @@
-// T8: link-monitor.js — degraded / recovered on the SPEC §5.3 rules with hysteresis and dwell,
-// predictive vs reactive timing (experience M12), the codec ladder, TTS-vs-link cause split
-// (contracts C-§E.2, C.3 `link`). Fake clock throughout.
+// link-monitor.js — degraded / recovered on its rules with hysteresis and dwell,
+// predictive vs reactive timing, the codec ladder, TTS-vs-link cause split
+// (C.3 `link`). Fake clock throughout.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createLinkMonitor, LINK_THRESHOLDS, heartbeatDeadMs, linkFrame } from '../../src/dispatch_voice/static/link-monitor.js';
@@ -30,7 +30,7 @@ function stream(ctx, seq, ms, { skewGrow = 0, tServer0 = 0 } = {}) {
   }
 }
 
-test('LINK_THRESHOLDS carries the SPEC §5.3 numbers in one frozen object', () => {
+test('LINK_THRESHOLDS carries the numbers in one frozen object', () => {
   assert.ok(Object.isFrozen(LINK_THRESHOLDS));
   const t = LINK_THRESHOLDS;
   assert.deepEqual([t.pingEveryMs, t.rttDegradedMs, t.rttDegradedPongs, t.stallMs, t.underrunsPerReply, t.bigGapMs],
@@ -249,9 +249,9 @@ test('startMode: a 2g-or-worse start is degraded, probes up later; 3g starts in 
   assert.equal(setup().m.startMode('3g').mode, 'audio');
 });
 
-// ---- review T8 fixes (H1, M1, M4, L2)
+// ---- regressions
 
-test('a settled +300 ms skew step and a 3.5 s first-chunk wait never degrade (review H1)', () => {
+test('a settled +300 ms skew step and a 3.5 s first-chunk wait never degrade ', () => {
   const ctx = setup();
   ctx.m.onReady();
   // Reply 1: server faster than realtime; a one-time +300 ms step (cell handover) 1 s in.
@@ -289,7 +289,7 @@ test('a settled +300 ms skew step and a 3.5 s first-chunk wait never degrade (re
   assert.deepEqual(step.links, []);
 });
 
-test('a slow, steady deficit (skew rising every window) still trips goodput (review H1)', () => {
+test('a slow, steady deficit (skew rising every window) still trips goodput ', () => {
   const ctx = setup();
   ctx.m.onSay(1, 0, 'reply');
   // The link carries 0.8 × what the server sends: 100 ms of audio per 125 ms of wall time.
@@ -303,7 +303,7 @@ test('a slow, steady deficit (skew rising every window) still trips goodput (rev
   assert.equal(ctx.links[0]?.why, 'goodput', JSON.stringify(ctx.links));
 });
 
-test('say_end and turn_error clear first-audio deadlines (review M1)', () => {
+test('say_end and turn_error clear first-audio deadlines ', () => {
   const end = setup();
   end.m.onSay(1, 0, 'reply');
   end.clock.advance(300);
@@ -339,7 +339,7 @@ test('no deadline for a say landing right after the switch back to audio (text-m
   assert.equal(ctx.links.at(-1).why, 'deadline');
 });
 
-test('an unanswered or refused probe does not block recovery for good (review M4)', () => {
+test('an unanswered or refused probe does not block recovery for good ', () => {
   const lost = setup();
   lost.m.onStall();
   pongs(lost, 31, 80);
@@ -366,7 +366,7 @@ test('an unanswered or refused probe does not block recovery for good (review M4
   assert.equal(refused.m.wantProbe(), true);
 });
 
-test('the climb back is one dwell: text → 16 → 24 kbps on consecutive probes (review L2)', () => {
+test('the climb back is one dwell: text → 16 → 24 kbps on consecutive probes ', () => {
   const ctx = setup();
   ctx.m.onPong(80);
   ctx.m.onStall();
@@ -443,9 +443,9 @@ test('heartbeat: dead after 8 s, or 4 × the RTT EWMA once it is over 1.5 s', ()
   assert.ok(ctx.m.deadAfterMs > 8000);
 });
 
-// ---- review T8 round 2
+// ---- dwell and clock regressions
 
-test('a text ↔ 16 kbps flap doubles the dwell like any other (review r2 M1)', () => {
+test('a text ↔ 16 kbps flap doubles the dwell like any other ', () => {
   const ctx = setup();
   pongs(ctx, 1, 80);
   ctx.m.onStall();                                  // → text
@@ -479,7 +479,7 @@ test('the ladder → text step inside one degraded spell does not double the dwe
   assert.equal(ctx.m.stats().dwell_ms, 60000);
 });
 
-test('a notice or ack say arms no first-audio deadline; a reply still does (review r2 L4)', () => {
+test('a notice or ack say arms no first-audio deadline; a reply still does ', () => {
   const ctx = setup();
   ctx.m.onReady();
   ctx.m.onSay(7, 0, 'notice');                      // "Still there?" whose TTS failed: no audio, no say_end
@@ -491,7 +491,7 @@ test('a notice or ack say arms no first-audio deadline; a reply still does (revi
   assert.deepEqual(ctx.links.map((e) => [e.mode, e.why]), [['text', 'deadline']]);
 });
 
-test('the default clock is monotonic epoch-ms and is the same function as the downlink\'s (review r2 L3)', async () => {
+test('the default clock is monotonic epoch-ms and is the same function as the downlink\'s ', async () => {
   const { monoNow } = await import('../../src/dispatch_voice/static/link-monitor.js');
   const codec = await import('../../src/dispatch_voice/static/opus-codec.js');
   const a = monoNow();

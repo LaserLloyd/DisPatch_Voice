@@ -1,5 +1,5 @@
-"""Regression tests for the slice-3 review (impl/review-T3s3.md), fixed in T3 slice 4:
-the reviewer's probes inverted (each must now merge and speak), plus the per-utterance
+"""Regression tests for merging and utterance handling in the session hub:
+cases that must merge and speak, plus the per-utterance
 snapshot and the streaming-STT boundary they asked for. Fakes only (no models)."""
 from __future__ import annotations
 
@@ -128,7 +128,7 @@ WORDS = {1000: "wait", 2000: "tuesday", 3000: "and", 4000: "thursday", 5000: "af
 
 
 class WordRecognizer:
-    """Reads 'words' from constant sample values (the review's SlowRecognizer)."""
+    """Reads 'words' from constant sample values (a slow recogniser)."""
 
     def __init__(self) -> None:
         self.calls: list[str] = []
@@ -169,7 +169,7 @@ def word(v: int, n: int = 1) -> bytes:
 
 
 async def test_words_spoken_while_a_turn_end_reads_the_stream_land_in_the_next_turn_whole():
-    """The review's probe with the end mark: "wait tuesday" (a tick stop cut), its end runs
+    """With the end mark: "wait tuesday" (a tick stop cut), its end runs
     a 1 s gateway abort; "and thursday" is spoken during it, "thursday afternoon" after.
     Nothing is lost and nothing is filed under the first turn."""
     rec = WordRecognizer()

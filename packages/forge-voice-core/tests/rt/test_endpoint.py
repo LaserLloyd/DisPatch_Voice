@@ -1,4 +1,4 @@
-"""TurnPolicy decision table (SPEC §4.3) incl. partial=None, learned EMA, false-end counting."""
+"""TurnPolicy decision table incl. partial=None, learned EMA, false-end counting."""
 import pytest
 
 from forge_voice_core.rt import RtSettings
@@ -75,7 +75,7 @@ def test_hard_silence_ends_a_listen_row():
     assert p.decide(sig(0.01, "and the", pause=2.1, patience=1.5)).action == "end"
 
 
-# ---- partial=None (feasibility M1) ------------------------------------------ #
+# ---- partial=None ------------------------------------------ #
 
 def test_partial_none_rows():
     p = TurnPolicy()

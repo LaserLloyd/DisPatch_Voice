@@ -1,6 +1,6 @@
-// The extension entry (owner: track T7): C-§A (the JS handshake), C-§E.1
+// The extension entry: the JS handshake and
 // (mount(shell, {assetsVersion}) against the frozen shell, every slot), and
-// SPEC §3.5–§3.6 (what main.js did for voice now lives here).
+// what main.js did for voice before.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,7 +17,7 @@ const STATUS_ON = () => ({
 });
 const BOTS = [
   { id: 'nova', name: 'Nova', voice: '', safe: false, visible: true },
-  { id: 'alpha', name: 'Alpha', voice: '', safe: true, visible: true },
+  { id: 'milo', name: 'Milo', voice: '', safe: true, visible: true },
 ];
 function routes(status = STATUS_ON(), extra = {}) {
   return fakeFetch({
@@ -35,7 +35,7 @@ test('EXT: id voice, accepts extension API 1..1, carries the add-on version', ()
   assert.match(EXT.version, /^\d+\.\d+\.\d+(\.dev\d+)?$/);
 });
 
-test('versionQuery: siblings carry the server\'s assets hash (?v=), else the entry\'s own query (A1)', () => {
+test('versionQuery: siblings carry the server\'s assets hash (?v=), else the entry\'s own query ', () => {
   assert.equal(versionQuery({ assetsVersion: 'abc123' }), '?v=abc123');
   assert.equal(versionQuery({ assetsVersion: 'a b' }), '?v=a%20b');
   assert.equal(versionQuery({}, 'https://h/ext/voice/index.js?v=zz'), '?v=zz');
@@ -77,8 +77,8 @@ test('mount wires every slot: header button before the thread menu, Settings →
       assert.ok(fs.log.tools[0].tiles.every((x) => typeof x.open === 'function'));
       assert.equal(fs.lockedListeners, 1);
       // A safe bot's thread keeps the button (1.3.1: the tier is the device's,
-      // not the bot's); shell.onThread still repaints it (Amendment T7a-2).
-      fs.setThread({ id: 't2', bot_id: 'alpha', title: 'Kids' });
+      // not the bot's); shell.onThread still repaints it.
+      fs.setThread({ id: 't2', bot_id: 'milo', title: 'Kids' });
       assert.equal(btn.hidden, false);
       assert.equal(btn.dataset.ready, '1');
     } finally { h.unmount(); }
@@ -98,7 +98,7 @@ test('voice off: the button hides, the pane shows the switch, no pill; turning i
       const btn = fs.header.querySelector('#drive-btn');
       assert.equal(btn.hidden, true);
       // The Bots tab rendered while voice is off: an empty, hidden slot (the
-      // shell does not re-render its roster on a tab switch, review M1).
+      // shell does not re-render its roster on a tab switch).
       const slot = fs.log.rowExtras[0].fn(BOTS[0], () => {});
       assert.ok(slot && slot.classList.contains('bm-voice-host'));
       assert.equal(slot.hidden, true);
@@ -192,12 +192,12 @@ test('locking the device closes an open voice chat at once (onLocked) and hides 
 });
 
 test('a locked mount (DisPatch ≥ 2.3.4): the button for a safe bot, no pane, no pills, no tools, no /api/voice reads', dom, async () => {
-  const SAFE = [{ id: 'alpha', name: 'Alpha', voice: '', safe: true, visible: true }];
+  const SAFE = [{ id: 'milo', name: 'Milo', voice: '', safe: true, visible: true }];
   const fetch = fakeFetch({
     'GET /api/extensions': { extensions: [{ id: 'voice', locked_status: { enabled: true, ready: true } }], api: 1 },
   });
   await withDom(async () => {
-    const fs = fakeShell({ locked: true, thread: { id: 't9', bot_id: 'alpha', title: 'x' }, bots: SAFE });
+    const fs = fakeShell({ locked: true, thread: { id: 't9', bot_id: 'milo', title: 'x' }, bots: SAFE });
     const h = await mount(fs.shell, { locked: true });
     await settle(10);
     try {
@@ -216,12 +216,12 @@ test('a locked mount (DisPatch ≥ 2.3.4): the button for a safe bot, no pane, n
 });
 
 test('a locked mount with voice switched off keeps the button hidden', dom, async () => {
-  const SAFE = [{ id: 'alpha', name: 'Alpha', voice: '', safe: true, visible: true }];
+  const SAFE = [{ id: 'milo', name: 'Milo', voice: '', safe: true, visible: true }];
   const fetch = fakeFetch({
     'GET /api/extensions': { extensions: [{ id: 'voice', locked_status: { enabled: false, ready: true } }], api: 1 },
   });
   await withDom(async () => {
-    const fs = fakeShell({ locked: true, thread: { id: 't9', bot_id: 'alpha', title: 'x' }, bots: SAFE });
+    const fs = fakeShell({ locked: true, thread: { id: 't9', bot_id: 'milo', title: 'x' }, bots: SAFE });
     const h = await mount(fs.shell, { locked: true });
     await settle(10);
     try {
@@ -264,7 +264,7 @@ test('onLocale re-renders the pane and the button in the new words', dom, async 
   }, { fetch: routes() });
 });
 
-test('Bots pill: a link to the character in Settings → Voice; a status repaint keeps it; a forced refresh re-reads the roster (review M1/L6)', dom, async () => {
+test('Bots pill: a link to the character in Settings → Voice; a status repaint keeps it; a forced refresh re-reads the roster ', dom, async () => {
   const fetch = routes();
   await withDom(async () => {
     const fs = fakeShell({ thread: { id: 't1', bot_id: 'nova', title: 'Evening' }, bots: BOTS });

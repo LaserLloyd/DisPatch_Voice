@@ -1,6 +1,6 @@
-"""Transport lifetime and the review-T6 fixes: close() vs a worker-thread encode (H1),
-late audio for an ended sentence (M3), decoded-length bound (L1), the batching timer on a
-dead socket (L6), pong's echoed `t` (L7), the bounded relay call log (L2)."""
+"""Transport lifetime regressions: close() vs a worker-thread encode,
+late audio for an ended sentence, decoded-length bound, the batching timer on a
+dead socket, pong's echoed `t`, the bounded relay call log."""
 import asyncio
 import json
 import subprocess
@@ -46,7 +46,7 @@ def _race(mode: str, n: int) -> dict:
     return json.loads(p.stdout.strip().splitlines()[-1])
 
 
-# ------------------------------------------------------------------ H1 #
+# -----------------------------------------------------------------------
 @needs_opus
 def test_close_racing_a_threaded_encode_never_crashes_200x():
     r = _race("natural", 200)
@@ -124,10 +124,10 @@ async def test_nothing_reopens_after_close():
         t.decode_up(wire3.pack_up(wire3.CODEC_PCM16, 0, 0, [b"\x00\x00" * 160]))
 
 
-# ------------------------------------------------------------------ M3 #
+# -----------------------------------------------------------------------
 @needs_opus
 async def test_late_chunk_after_its_sentence_ended_is_dropped_not_reopened():
-    """The reviewer's probe: say(2) before end_sentence(1), then a late chunk of 1."""
+    """say(2) before end_sentence(1), then a late chunk of 1."""
     ws = RecWS()
     t = Transport(ws, proto=3, codec_out="opus")
     await t.send_say({"gen": 0, "seq": 1, "text": "One.", "kind": "reply"})
@@ -161,7 +161,7 @@ async def test_audio_for_a_dropped_gen_is_ignored_and_gen_compare_wraps():
     await t.close()
 
 
-# ------------------------------------------------------------------ L1 #
+# -----------------------------------------------------------------------
 @needs_opus
 def test_uplink_message_decoding_to_more_than_2s_is_refused():
     t = Transport(None, proto=3, codec_in="opus")
@@ -184,7 +184,7 @@ def test_pcm_uplink_message_over_2s_is_refused():
     assert len(pcm) == 49 * 650
 
 
-# ------------------------------------------------------------------ L6 #
+# -----------------------------------------------------------------------
 @needs_opus
 async def test_batching_timer_ends_quietly_on_a_dead_socket():
     class DyingWS(RecWS):
@@ -206,7 +206,7 @@ async def test_batching_timer_ends_quietly_on_a_dead_socket():
     await t.close()
 
 
-# ------------------------------------------------------------------ L7 #
+# -----------------------------------------------------------------------
 def test_pong_echoes_only_a_finite_number():
     t = Transport(None, proto=3)
     assert t.pong(12.5)["t"] == 12.5 and t.pong(7)["t"] == 7
@@ -214,7 +214,7 @@ def test_pong_echoes_only_a_finite_number():
         assert t.pong(bad)["t"] is None
 
 
-# ------------------------------------------------------------------ L2 #
+# -----------------------------------------------------------------------
 async def test_relay_call_log_is_bounded():
     async def run(argv, timeout):
         return 1, ""

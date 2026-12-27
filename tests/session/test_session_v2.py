@@ -2,10 +2,10 @@
 driven through the voice session with fakes (no models, no DisPatch).
 
 Contract: ping/pong, ready, start fields (re-sendable), undo, cancel,
-turn_error, structured error, close codes. Review: H1 (failures are spoken,
-never stuck in thinking), H3 (echo-safe barge-in, in test_session.py),
-M1, M3/M4 (an abandoned turn is never answered aloud), M7 (silent sockets
-still lock), L9 (control-frame budget). Ported from DisPatch's
+turn_error, structured error, close codes. Also: failures are spoken,
+never stuck in thinking; echo-safe barge-in (in test_session.py);
+an abandoned turn is never answered aloud; silent sockets
+still lock; the control-frame budget. Ported from DisPatch's
 test_voice_drive_v2.py.
 """
 from __future__ import annotations
@@ -129,14 +129,14 @@ async def test_start_fields_reach_the_turn_and_resend_does_not_reset():
                         {"reply_style": "longer", "follow_up": False, "interrupted": None})
     ws.push_json({"type": "start", "reply_style": "shouty", "follow_up": "yes", "barge_in": 3})
     await settle(5)
-    # Unknown values: the defaults; a non-boolean follow_up = the bot's default (T7a-7).
+    # Unknown values: the defaults; a non-boolean follow_up = the bot's default.
     assert (s.reply_style, s.follow_up, s.barge_in_enabled) == ("normal", None, True)
     assert not ws.json_of("error")                # unknown values: defaults, silently
     ws.hang_up(); await task
 
 
 async def test_resent_start_while_waiting_reports_thinking_not_listening():
-    """Amendment B4: a settings re-send answers with the CURRENT state. With a
+    """a settings re-send answers with the CURRENT state. With a
     turn still waiting on its answer that is `thinking` — `listening` made the
     client drop its Thinking counter and cancel affordance mid-turn."""
     s, ws, _, _ = make([[utterance()]])
@@ -183,7 +183,7 @@ async def test_bad_frame_and_rate_limit_are_structured_errors(monkeypatch):
 
 
 async def test_a_control_frame_burst_never_costs_the_heartbeat_its_pong(monkeypatch):
-    """review-T3s4 #9: `ping` has its own bucket — a burst that empties the control-frame
+    """`ping` has its own bucket — a burst that empties the control-frame
     bucket must not leave a ping unanswered (the client counts those toward "dead") — and
     a ping flood is still bounded by it."""
     monkeypatch.setattr(vs, "RATE_BURST", 5)
@@ -219,7 +219,7 @@ async def test_stt_failure_is_a_structured_error():
 
 
 # --------------------------------------------------------------------------- #
-# H1: a failed turn is spoken and returns to listening
+# a failed turn is spoken and returns to listening
 # --------------------------------------------------------------------------- #
 
 async def test_agent_error_speaks_a_line_and_returns_to_listening():
@@ -335,7 +335,7 @@ async def test_undo_outside_the_window_is_refused():
 
 
 async def test_undo_after_the_answer_started_is_refused():
-    """Review M1: an API/advisor reply lands in 1–3 s. Undo after that would
+    """an API/advisor reply lands in 1–3 s. Undo after that would
     delete the question and leave the answer orphaned in the thread."""
     s, ws, _, calls = make([[utterance()]])
     task = await start(s, ws)
@@ -374,11 +374,11 @@ async def test_cancel_aborts_the_pending_turn_and_mutes_it():
 
 
 # --------------------------------------------------------------------------- #
-# M3 / M4: never two answers
+# never two answers
 # --------------------------------------------------------------------------- #
 
 async def test_new_question_while_thinking_replaces_the_pending_one():
-    """M4: "What's the weather?" … "Never mind, what's on my calendar?" —
+    """"What's the weather?" … "Never mind, what's on my calendar?" —
     only the second is answered aloud, even if the first answer lands later."""
     s, ws, _, calls = make([[utterance()], [utterance()]],
                            stt=SeqSTT(["What's the weather", "Never mind, what's on my calendar"]))
@@ -402,7 +402,7 @@ async def test_new_question_while_thinking_replaces_the_pending_one():
 
 
 async def test_cancelled_queued_turn_does_not_steal_the_next_answer():
-    """M3: the host cancelled turn 1 before it ever ran, so the next `started`
+    """the host cancelled turn 1 before it ever ran, so the next `started`
     belongs to turn 2 and its answer must be spoken."""
     s, ws, _, calls = make([[utterance()], [utterance()]],
                            stt=SeqSTT(["First question here", "Second question here"]))
@@ -430,7 +430,7 @@ async def test_merged_first_half_loses_its_trailing_punctuation():
 
 
 # --------------------------------------------------------------------------- #
-# M7 / H2: timers that run while the socket is silent
+# timers that run while the socket is silent
 # --------------------------------------------------------------------------- #
 
 async def test_silent_socket_still_locks_when_the_session_lapses(monkeypatch):
@@ -479,7 +479,7 @@ async def test_eviction_ends_the_session_with_4001():
 ])
 def test_reply_style_variants(style, follow, expect):
     """The device's reply-length/follow-up choice reaches both placements of
-    T5's wording; an unknown style is `normal`; no "podcast host", no mode label."""
+    the wording; an unknown style is `normal`; no "podcast host", no mode label."""
     from dispatch_voice.host import registry
     from dispatch_voice.host.persona import instructions_for
     registry.reset()
@@ -517,9 +517,9 @@ def test_interruption_note_feeds_the_instructions_once():
 
 
 def test_echo_check_ignores_digits_the_stt_wrote_for_our_words():
-    """The live echo rule (the session's `_classify` over `classify_interruption`, T4-3):
+    """The live echo rule (the session's `_classify` over `classify_interruption`):
     digits the STT wrote for words we said do not make our own echo a turn. (The old
-    bag-of-words `_is_echo` was dead code and is gone — review-T3s3 #13.)"""
+    bag-of-words `_is_echo` was dead code and is gone.)"""
     s, ws, _, _ = make([])
     s._recent_said.append("A dentist appointment at three, and a call with the school at four thirty.")
     s.speaking = True                                # our voice is playing: the echo rule applies

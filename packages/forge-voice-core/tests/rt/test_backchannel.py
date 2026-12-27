@@ -66,7 +66,7 @@ def test_content_after_a_command_is_a_real_interruption():
     assert cls("no, I meant the other one", dur=1.8) == "real"
 
 
-# ---- review T4 #5 / Amendment T4-3: echo = a contiguous run of ONE recent sentence ---- #
+# ---- echo = a contiguous run of ONE recent sentence ---- #
 
 REPLY = [("So I was looking at the plan for the garage conversion again last night and I think the budget we "
           "talked about is a little tight once you add the work."),
@@ -91,7 +91,7 @@ def test_echo_is_a_contiguous_run_of_one_sentence():
 
 
 def test_ack_runs_with_stop_phrases_up_to_eight_tokens_are_a_stop():
-    """FR-works 7 / experience M4: "okay okay, got it, thanks" over a long answer
+    """ "okay okay, got it, thanks" over a long answer
     means "you can stop" — it used to start a new turn (five tokens > the old four)."""
     for words in ("Okay, okay, got it, thanks.", "Okay, okay, got it.", "okay got it thanks", "great great",
                   "got it thanks so much", "perfect, thanks", "yeah no, that's enough",

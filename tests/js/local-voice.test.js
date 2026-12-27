@@ -1,6 +1,6 @@
-// T8: local-voice.js — the phone's voice: pickVoice on desktop- and Android-shaped lists,
+// local-voice.js — the phone's voice: pickVoice on desktop- and Android-shaped lists,
 // labels, one utterance per `say`, watchdog, cancel-not-pause, respeak, gen drops,
-// playedMs, playback_done timing (SPEC §5.4, contracts C-§E.2, C.3; feasibility H2, H4).
+// playedMs, playback_done timing (C.3).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -34,7 +34,7 @@ test('normLang / primaryTag / isAndroid', () => {
   assert.equal(normLang('zh_Hant_TW'), 'zh-Hant-TW');
   assert.equal(normLang(''), '');
   assert.equal(primaryTag('pt_BR'), 'pt');
-  assert.equal(isAndroid('Mozilla/5.0 (Linux; Android 16; Pixel 9) Chrome/151'), true);
+  assert.equal(isAndroid('Mozilla/5.0 (Linux; Android 16; K) Chrome/151'), true);
   assert.equal(isAndroid('Mozilla/5.0 (X11; Linux x86_64) Chrome/151'), false);
 });
 
@@ -133,7 +133,7 @@ test('one utterance per say, in order, with the picked voice, rate and pitch 1',
   v.lv.enqueue(say(2));
   assert.equal(v.synth.spoken.length, 1, 'our own queue: one at a time');
   const u = v.synth.spoken[0];
-  // u.lang is BCP 47 even though Android lists the voice as 'en_GB' (review L6).
+  // u.lang is BCP 47 even though Android lists the voice as 'en_GB'.
   assert.deepEqual([u.text, u.voice.lang, u.lang, u.rate, u.pitch], ['Sentence 1.', 'en_GB', 'en-GB', 1.15, 1]);
   v.synth.start();
   assert.deepEqual(v.speaking, [true]);
@@ -193,7 +193,7 @@ test('watchdog: no onstart in 1.5 s → cancel and count; two failures → onFai
   assert.equal(v.lv.enqueue(say(3)), false, 'text only from now on');
 });
 
-test('three clean sentences forgive a failure: two cold starts far apart are not a broken voice (review L5)', () => {
+test('three clean sentences forgive a failure: two cold starts far apart are not a broken voice ', () => {
   const v = voice();
   v.lv.enqueue(say(1));
   v.clock.advance(1500);                       // cold engine: no onstart in 1.5 s
@@ -213,7 +213,7 @@ test('three clean sentences forgive a failure: two cold starts far apart are not
   assert.deepEqual(w.fails, ['no-start']);
 });
 
-test('reset() on a new socket forgets say_end, finals and gens: no premature final (review M5)', () => {
+test('reset() on a new socket forgets say_end, finals and gens: no premature final ', () => {
   const v = voice();
   v.lv.enqueue({ ...say(1, 'Session one.'), message_id: 'a' });
   v.synth.start(); v.synth.end();

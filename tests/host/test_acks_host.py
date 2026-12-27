@@ -33,7 +33,7 @@ class Eng:
 
 def test_pools_bind_the_context_bots_and_hot_reload(host_env):
     p = hacks.pools()
-    assert p.names == {"sage": "Sage", "swift": "Swift", "nova": "Nova", "alpha": "Alpha"}
+    assert p.names == {"sage": "Sage", "swift": "Swift", "nova": "Nova", "milo": "Milo"}
     assert hacks.lines_for("sage", None)[0] in p.all_texts()
     # Every voice gets the notices and the tool lines on top of its pools.
     lines = hacks.lines_for("nova", "builtin:af_heart")
@@ -135,10 +135,10 @@ def test_release_stops_the_render_thread(host_env):
     assert hacks.current_queue() is None
 
 
-# ---- FR-works 4: the kit is keyed by the voice that actually speaks ----------- #
+# ---- the kit is keyed by the voice that actually speaks ----------- #
 
 def test_kit_for_the_default_voice_on_a_builtin_box_is_the_builtin_voice(host_env, monkeypatch):
-    """The live box's default voice is Kokoro af_heart: the kit's key, its word-line
+    """A running install's default voice is Kokoro af_heart: the kit's key, its word-line
     filter and its ETA prior follow that voice, not the bare "" ("Huh, okay." was
     rendered by Kokoro and heard as "Hello K.")."""
     from dispatch_voice.host import registry, routes

@@ -167,7 +167,7 @@ def test_english_only_bullet_follows_the_recogniser_languages():
 
 
 def test_unknown_language_codes_are_never_echoed_and_many_languages_drop_the_bullet():
-    """review-T5 #8."""
+    """Unknown language codes and long lists."""
     odd = make(langs=("x" * 80, "en-US", "ja_JP")).system
     assert "x" * 20 not in odd and "only understands English and Japanese" in odd
     assert "English" in make(langs=("zz",)).system                      # nothing known → English
@@ -192,7 +192,7 @@ def test_owner_defaults_to_the_user():
     assert s.splitlines()[1].startswith("The user is talking by voice")
 
 
-# ---- interruption note (experience M6) ---------------------------------------- #
+# ---- interruption note ---------------------------------------- #
 
 def test_interruption_carries_heard_and_unheard_in_both_placements():
     sys_text = make(interrupted=NOTE).system

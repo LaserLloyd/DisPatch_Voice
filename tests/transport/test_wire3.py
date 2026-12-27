@@ -1,4 +1,4 @@
-"""wire3 framing against the shared fixture (tests/fixtures/wire3.json, also read by T8's JS tests)."""
+"""wire3 framing against the shared fixture (tests/fixtures/wire3.json, also read by the JS tests)."""
 import json
 import struct
 

@@ -1,6 +1,6 @@
-// T8: voice-worklet.js — the mic processor `drive-mic`: rates (incl. 8 kHz SCO), offsets,
-// the energy gate with pre-roll and hangover, speech edges, echo bias (contracts C-§E.2,
-// SPEC §4.6, §5.6; feasibility M3). Driven through MicCore with a fake port, plus once
+// voice-worklet.js — the mic processor `drive-mic`: rates (incl. 8 kHz SCO), offsets,
+// the energy gate with pre-roll and hangover, speech edges, echo bias.
+// Driven through MicCore with a fake port, plus once
 // through the registered AudioWorkletProcessor with fake worklet globals.
 import test from 'node:test';
 import assert from 'node:assert/strict';

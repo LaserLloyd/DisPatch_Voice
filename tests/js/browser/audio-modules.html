@@ -3,7 +3,7 @@
 <title>Audio modules check</title>
 <pre id="out">running…</pre>
 <script type="module">
-// Real-browser check of the T8 client audio modules (driven by audio_modules_check.py over
+// Real-browser check of the client audio modules (driven by audio_modules_check.py over
 // CDP). Everything here runs the shipped files from src/dispatch_voice/static/ unchanged:
 // WebCodecs Opus both ways, the mic and player AudioWorklets in OfflineAudioContexts, and
 // the wire3 framing. Results go back as uploads + window.__result.
@@ -128,7 +128,7 @@ async function playerRun(feedFrames, { seconds, rate = 48000, script = [] }) {
     }
 
     // 2b. The replay ring, loaded the way bridge.js loads it (`?v=<hash>`): its opus-codec.js
-    //     must come through the same query (one instance per file, amendment T7a-3), and a
+    //     must come through the same query (one instance per file), and a
     //     replay of the real browser messages must carry the same packets with the replay flag.
     const QV = '?v=t8check';
     const { createUplinkRing } = await import(`${STATIC}uplink-ring.js${QV}`);

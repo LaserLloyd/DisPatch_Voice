@@ -179,7 +179,7 @@ def test_event_types_are_exported():
 
 
 def test_feed_with_end_annotates_every_event_with_its_uplink_position():
-    """review-T3s4 #3: with `end` (the uplink offset just past the fed audio) each event
+    """with `end` (the uplink offset just past the fed audio) each event
     carries `pos` (just past the frame that produced it) and a SpeechStart its utterance
     `start` (pre-roll included); `end_turn()`'s TurnEnd carries the processed position."""
     from forge_voice_core.vad_turn import (

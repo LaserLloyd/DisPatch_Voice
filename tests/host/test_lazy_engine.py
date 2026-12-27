@@ -1,4 +1,4 @@
-"""After the in-app model download, speech works without restarting DisPatch (review F6).
+"""After the in-app model download, speech works without restarting DisPatch.
 
 Setup ran with the Chatterbox models absent, so nothing was registered. The files then land
 (the download job), and the next ``tts.build_engine`` / ``tts.shared_engine`` / ``resolve_profile``

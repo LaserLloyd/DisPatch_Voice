@@ -1,11 +1,11 @@
-"""Session hub, slice 3 (SPEC §14 T3 (3)): the realtime turn through the session —
+"""Session hub: the realtime turn through the session —
 TurnPolicy at every probed pause (end / hold + `eot_soft` / reprobe / listen),
 StreamingSTT partials (`partial` frames) and `final()`, the Speculator (advisor
 only by default, caps, the thread-head stale rule, DisPatch refusing adoption),
 the "oh, and…" addendum merge, the word-gated barge-in (echo / backchannel / stop /
 real; `resume {gen, rewind}`; the false-interruption timeout), the phone-voice rules
 (an informational duck, 0.6 s of speech, never a rewind), learned endpointing,
-backchannels, `quiet_check`, the idle-touch policy, and the review-T3s2 fixes
+backchannels, `quiet_check`, the idle-touch policy, and regressions
 (#1 hang-up during the heard wait, #2 stale `heard`, #3 heard across the id switch,
 #4 the exact `heard` after the fallback, #5 earcon vs skip, #6 text-mode ack,
 #9 `interrupt_to_submit_ms`) — all with fakes (no models, no DisPatch)."""
@@ -152,7 +152,7 @@ class FakeStreamingSTT:
 
 
 class Run:
-    """A SpeculativeRun double (C-§B.1): ``stale`` is what DisPatch sets when it
+    """A SpeculativeRun double: ``stale`` is what DisPatch sets when it
     refuses adoption."""
 
     def __init__(self, text: str, head_id: str | None):
@@ -302,7 +302,7 @@ async def play(s, ws, text=REPLY, mid="m1", prov="run:1", wait=40):
 
 
 # --------------------------------------------------------------------------- #
-# the decision table at a probed pause (SPEC §4.3)
+# the decision table at a probed pause
 # --------------------------------------------------------------------------- #
 
 async def test_confident_end_speculates_for_the_advisor_and_adopts_the_run():
@@ -312,7 +312,7 @@ async def test_confident_end_speculates_for_the_advisor_and_adopts_the_run():
     assert det.ended == [("p_end", 0.95)]
     assert "eot_soft" not in types(ws) and ws.json_of("eot")
     # The speculative run started with the partial (abort/merge before it: none), then the
-    # final text matched and the submit ADOPTED it (C-§B.1 rule 4 is DisPatch's).
+    # final text matched and the submit ADOPTED it (that rule is DisPatch's).
     assert host.names()[:2] == ["speculate", "submit"]
     assert host.of("speculate")[0][1] == QUESTION
     submit = host.of("submit")[0]
@@ -420,7 +420,7 @@ async def test_learned_values_travel_in_ready_a_false_end_raises_them_and_reset_
     await settle(3)
     r0 = ws.json_of("ready")[0]["rt"]["learned"]
     # Nothing learned for this device on this server yet: null, so the client keeps its
-    # own blob (review-T3s3 #6 — the defaults used to overwrite it after every restart).
+    # own blob (the defaults used to overwrite it after every restart).
     assert r0 is None
     ws.push_json({"type": "start", "acks": "off"}); await settle(5)
     await speak(ws, 2, wait=40)
@@ -455,7 +455,7 @@ async def test_the_device_blob_applies_only_when_the_server_has_no_learned_value
 
 
 # --------------------------------------------------------------------------- #
-# speculation (SPEC §4.4)
+# speculation
 # --------------------------------------------------------------------------- #
 
 async def test_a_final_text_that_differs_discards_the_run_and_submits_normally():
@@ -478,7 +478,7 @@ async def test_a_thread_head_that_moved_under_the_speculation_makes_it_stale():
     task = await start(s, ws)
     ws.push_audio(); await settle(3)
     ws.push_audio()
-    # A typed message lands while final() is still running (hardening M1).
+    # A typed message lands while final() is still running.
     await asyncio.to_thread(sstt.final_started.wait, 2)
     s.on_app_frame(frame(type="message", message={"id": "typed-1", "role": "user", "content": "hi"}))
     await settle(60)
@@ -501,7 +501,7 @@ async def test_dispatch_refusing_adoption_is_counted_stale_not_a_hit():
 
 @pytest.mark.parametrize(("backend", "mode", "device", "expect"), [
     ("advisor", "advisor", True, True),
-    ("api", "advisor", True, False),          # metered API bots are opt-in (§15 #2)
+    ("api", "advisor", True, False),          # metered API bots are opt-in
     ("api", "all", True, True),
     ("gateway", "all", True, False),          # tools and memory: never a shadow run
     ("advisor", "off", True, False),
@@ -535,7 +535,7 @@ async def test_abort_runs_before_the_speculative_start_on_a_real_interruption():
 
 
 # --------------------------------------------------------------------------- #
-# the "oh, and…" addendum (SPEC §4.3, experience H1)
+# the "oh, and…" addendum
 # --------------------------------------------------------------------------- #
 
 def addendum_session(*, tts=None, clock=None):
@@ -619,7 +619,7 @@ async def test_once_a_sentence_was_said_more_speech_is_an_interruption_not_an_ad
 
 
 # --------------------------------------------------------------------------- #
-# word-gated barge-in (SPEC §4.6)
+# word-gated barge-in
 # --------------------------------------------------------------------------- #
 
 async def over_reply(script, *, words, p=(0.95,), clock=None, mode="audio", sstt=None, **kw):
@@ -697,7 +697,7 @@ async def test_a_real_interruption_cuts_notes_and_becomes_the_next_turn():
     submit = host.of("submit")[0]
     assert submit[1] == "Wait, which dentist was that?" and submit[2]["interrupted"]["unheard"]
     m = next(x for x in ws.json_of("metrics") if "eot_to_transcript_ms" in x)
-    assert isinstance(m["interrupt_to_submit_ms"], int) and m["interrupt_to_submit_ms"] >= 0   # review-T3s2 #9
+    assert isinstance(m["interrupt_to_submit_ms"], int) and m["interrupt_to_submit_ms"] >= 0
     ws.hang_up(); await task
 
 
@@ -746,7 +746,7 @@ async def test_words_over_a_reply_nobody_heard_yet_replace_it_without_a_partial_
 
 
 # --------------------------------------------------------------------------- #
-# the phone's voice (text mode): VAD alone never cancels, nothing re-spoken (H4)
+# the phone's voice (text mode): VAD alone never cancels, nothing re-spoken
 # --------------------------------------------------------------------------- #
 
 async def test_phone_voice_duck_is_informational_holds_nothing_and_never_rewinds():
@@ -816,7 +816,7 @@ async def test_the_local_speaking_flag_means_the_phone_voice_threshold():
 
 
 # --------------------------------------------------------------------------- #
-# backchannels (SPEC §4.7)
+# backchannels
 # --------------------------------------------------------------------------- #
 
 def bc_session(*, bot_backchannel=True, clock=None):
@@ -860,7 +860,7 @@ async def test_no_backchannel_unless_the_bot_the_device_and_barge_in_all_say_so(
 
 
 # --------------------------------------------------------------------------- #
-# quiet_check, idle touch (C.3, SPEC §5.6)
+# quiet_check, idle touch (C.3)
 # --------------------------------------------------------------------------- #
 
 async def test_quiet_check_speaks_still_there_as_a_notice_once_a_minute():
@@ -914,7 +914,7 @@ async def test_a_gated_listener_stays_unlocked_but_a_silent_socket_extends_nothi
 
 
 # --------------------------------------------------------------------------- #
-# review-T3s2 fixes
+# regressions
 # --------------------------------------------------------------------------- #
 
 async def test_hang_up_during_the_heard_wait_ends_the_session_and_submits_nothing():
@@ -941,7 +941,7 @@ async def test_a_stale_heard_of_the_previous_reply_never_annotates_the_next():
     task = await start(s, ws)
     s._current = vs._Turn(msg_id="u0", text="before", at=s.clock())
     s._owner = s._current
-    await play(s, ws, "Alpha one. Alpha two.", mid="a1", prov="run:a")
+    await play(s, ws, "Orchard one. Orchard two.", mid="a1", prov="run:a")
     ws.push_json({"type": "heard", "gen": s.gen, "seq": 1, "played_ms": 300}); await settle(3)
     ws.push_json({"type": "playback_done", "gen": s.gen, "seq": 2}); await settle(5)
     await play(s, ws, "Bravo one. Bravo two.", mid="b1", prov="run:b")
@@ -949,7 +949,7 @@ async def test_a_stale_heard_of_the_previous_reply_never_annotates_the_next():
     await speak(ws, 2, wait=60)                                          # cut B: no exact heard comes
     assert await wait_until(lambda: host.of("note_heard"))
     notes = host.of("note_heard")
-    assert notes and all("Alpha" not in n[3] and "Alpha" not in n[4] for n in notes)
+    assert notes and all("Orchard" not in n[3] and "Orchard" not in n[4] for n in notes)
     assert "Bravo" in notes[-1][4]
     ws.hang_up(); await task
 
@@ -1150,7 +1150,7 @@ async def test_undo_answers_at_once_and_retracts_after_the_abort():
 async def test_hang_up_during_the_heard_wait_on_the_whole_utterance_path_never_leaves_a_zombie():
     """#1 on the 2.1 whole-utterance path (no streaming STT): the interruption runs
     inside the audio worker; a swallowed CancelledError left it alive forever, so
-    run() never returned (the review's probe_zombie)."""
+    run() never returned (a zombie session)."""
     from fakes import ScriptedDetector, utterance
     host = Host()
     ws = FakeWS()
@@ -1202,7 +1202,7 @@ async def test_backchannels_are_capped_per_utterance_and_the_cap_resets_with_the
         ws.push_audio(); await settle(20)
         clock.t += 7.0
     bcs = lambda: [m for m in ws.json_of("say") if m["kind"] == "backchannel"]
-    assert len(bcs()) == 3                                 # ≤ 3 per utterance (SPEC §4.7)
+    assert len(bcs()) == 3                                 # ≤ 3 per utterance
     ws.push_audio(); await settle(5)                       # that utterance ends (noise)
     ws.push_audio(); await settle(5)                       # a new one starts ...
     clock.t += 4.5
@@ -1212,7 +1212,7 @@ async def test_backchannels_are_capped_per_utterance_and_the_cap_resets_with_the
 
 
 async def test_say_end_follows_the_last_sentences_audio_even_when_stream_done_lands_mid_sentence():
-    """Amendment T8-1: `say_end` only after the reply's last audio message."""
+    """`say_end` only after the reply's last audio message."""
     tts = GatedTTS(chunks=3)
     s, ws, tts, _host, _det = make([], tts=tts)
     task = await start(s, ws)
@@ -1359,7 +1359,7 @@ async def test_first_audio_metrics_carry_the_platform_facts(monkeypatch):
 
 
 # --------------------------------------------------------------------------- #
-# reconnect races (review T7b-fix notes for the hub)
+# reconnect races
 # --------------------------------------------------------------------------- #
 
 async def test_a_reply_cut_under_its_provisional_id_resumes_from_the_stored_row_without_repeats():
@@ -1532,7 +1532,7 @@ async def test_speech_begun_after_the_reply_became_audible_is_an_interruption():
 
 
 async def test_a_chat_nobody_speaks_in_is_ended_by_the_server_and_stops_touching():
-    """FR-hardening L3: the client's "Hang up when quiet" is a device setting
+    """the client's "Hang up when quiet" is a device setting
     ("Never" is a choice), so the server bounds an idle chat itself: with no
     utterance and no reply sentence for rt.quiet_max_s it stops sliding the unlocked
     session and ends the chat (4002 "quiet"). Speech resets the clock."""

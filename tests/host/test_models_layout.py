@@ -84,7 +84,7 @@ def test_an_explicit_env_folder_is_honoured_and_never_moved(layout, monkeypatch,
     assert (layout / "silero_vad.onnx").exists()
 
 
-# ---- review F8: DisPatch 3.0 renamed its folder to <data>/models ------------------------------ #
+# ---- DisPatch 3.0 renamed its folder to <data>/models ------------------------------ #
 
 def test_the_default_folder_is_named_models_and_the_old_host_name_is_still_read(layout):
     assert layout.name == "models"

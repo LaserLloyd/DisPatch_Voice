@@ -1,7 +1,7 @@
 """The settings/preview/status routes, the per-bot voice validator and the
-engine-side rules (opt-in disk cache, M2, L6, H5), ported from DisPatch's
+engine-side rules (opt-in disk cache), ported from DisPatch's
 test_voice_drive_v2_app.py onto the FakeContext. The abort hook and the
-gateway seat belong to DisPatch (T1/T2) and stay there."""
+gateway seat belong to DisPatch and stay there."""
 from __future__ import annotations
 
 import io
@@ -31,7 +31,7 @@ RIG_OUT = {"enabled": False, "url": "", "stt_final_deadline_ms": 350, "tts_start
 
 
 def rt_settings_out(**over):
-    """The ``rt`` tree GET/PATCH /api/voice/settings returns: every C-§F.1 key (defaults)
+    """The ``rt`` tree GET/PATCH /api/voice/settings returns: every key (defaults)
     plus the hold, with ``over`` applied."""
     from dispatch_voice.rt.settings import RtSettings
     d = RtSettings().to_dict()
@@ -42,7 +42,7 @@ def rt_settings_out(**over):
 
 
 def rt_status_out(power_hold="performance"):
-    """The ``rt`` block of /api/voice/status (C-§D)."""
+    """The ``rt`` block of /api/voice/status."""
     from dispatch_voice.rt.settings import RtSettings
     r = RtSettings()
     return {"stt": r.stt_engine, "speculate": r.speculate, "decoder_prompt_s": r.decoder_prompt_s,
@@ -84,7 +84,7 @@ def test_settings_round_trip_persist_and_apply_live(app_voice):
                      "bots": {"nova": {"backchannel": False, "follow_up": True},
                               "sage": {"backchannel": False, "follow_up": False},
                               "swift": {"backchannel": False, "follow_up": True},
-                              "alpha": {"backchannel": False, "follow_up": True}},
+                              "milo": {"backchannel": False, "follow_up": True}},
                      "rig": RIG_OUT}
     r = c.patch("/api/voice/settings", json={"speed": 1.2, "voice_turn_thinking": "low",
                                              "default_voice": "builtin:am_michael"})
@@ -98,7 +98,7 @@ def test_settings_round_trip_persist_and_apply_live(app_voice):
                      "bots": {"nova": {"backchannel": False, "follow_up": True},
                               "sage": {"backchannel": False, "follow_up": False},
                               "swift": {"backchannel": False, "follow_up": True},
-                              "alpha": {"backchannel": False, "follow_up": True}},
+                              "milo": {"backchannel": False, "follow_up": True}},
                      "rig": RIG_OUT}
     f = ctx.paths.voice_yaml
     assert f.exists()
@@ -217,7 +217,7 @@ def test_a_bots_builtin_voice_resolves_without_a_profile_store(app_voice, monkey
 
 
 # --------------------------------------------------------------------------- #
-# Engines: downloader, background renders yield (M2), opt-in cache, L6, H5
+# Engines: downloader, background renders yield, opt-in cache
 # --------------------------------------------------------------------------- #
 
 def test_downloader_no_longer_fetches_kokoro():
@@ -292,7 +292,7 @@ def test_engines_without_cache_tag_are_not_cached(host_env):
 
 
 def test_fallback_with_builtin_or_unknown_voice_has_no_cooldown():
-    """L6: a voice the cloned engine does not know is not an engine failure."""
+    """a voice the cloned engine does not know is not an engine failure."""
     class Primary:
         sample_rate = 24000
         streaming = True
@@ -349,7 +349,7 @@ def test_prewarm_loads_engines_and_runs_a_warm_synthesis(host_env, monkeypatch):
 
 def test_profile_to_warm_reads_the_bots_through_the_context(host_env, monkeypatch):
     """The bot roster comes from ctx.bots (never app.config); a safe bot counts too (1.3.1)."""
-    host_env.bots._bots["alpha"] = BotView("alpha", "Alpha", safe=True, voice="", backend="gateway")
+    host_env.bots._bots["milo"] = BotView("milo", "Milo", safe=True, voice="", backend="gateway")
     host_env.bots._bots["nova"] = BotView("nova", "Nova", voice="nova-voice", backend="gateway")
     monkeypatch.setattr(registry, "_profile_resolver",
                         lambda bot_id: {"nova": "nova-voice"}.get(bot_id))
@@ -385,7 +385,7 @@ def test_slice2_settings_round_trip_and_validation(app_voice):
     status = c.get("/api/voice/status").json()
     assert status["rp_speech"] == "dialogue_narrator" and status["narrator_voice"] == ""
     assert status["expressive_tags"] is False and status["bots"]["nova"]["backchannel"] is True
-    assert "alpha" in status["bots"] and isinstance(status["acks"], dict)   # a safe bot has voice settings too (1.3.1)
+    assert "milo" in status["bots"] and isinstance(status["acks"], dict)   # a safe bot has voice settings too (1.3.1)
 
 
 @pytest.mark.parametrize("body", [

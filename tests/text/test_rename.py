@@ -1,10 +1,10 @@
-"""Rename: "Drive mode" is "Voice chat" everywhere a person reads it (SPEC §6.4).
+"""Rename: "Drive mode" is "Voice chat" everywhere a person reads it.
 
 Internal identifiers keep their names (``drive.js``, ``drive.*`` keys,
 ``.drive-*``, ``dispatch-drive``, ``/ws/voice``), so they are skipped: a match
 glued to ``. - _ /`` or inside backticks is an identifier, not the noun. The
 pre-split document under ``docs/voice-chat/legacy/`` is deleted before 1.0.0
-(T3) and is not scanned; a CHANGELOG line announcing the rename is allowed."""
+and is not scanned; a CHANGELOG line announcing the rename is allowed."""
 from __future__ import annotations
 
 import re

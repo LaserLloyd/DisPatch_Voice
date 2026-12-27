@@ -1,8 +1,8 @@
-"""Session hub, slice 4 (SPEC §14 T3 (4), §12.1 T3 rows): resuming a voice chat —
-the late joiner (hardening H4: `test_late_joiner_speaks_full_reply_once`), a reconnect's
+"""Session hub: resuming a voice chat —
+the late joiner (`test_late_joiner_speaks_full_reply_once`), a reconnect's
 new `sid` and seq 1, a restart between `transcript` and `pong` (one row, C.5 #8 — the
 cursor answer and the server's belt for replayed audio), `replay_last` ("Tap to
-continue" after a cut, "say that again" after a finished reply; SPEC §4.6 item 4, C.3),
+continue" after a cut, "say that again" after a finished reply, C.3),
 and the merge-hold fixes an uplink reset needs (an open utterance dropped by
 `GapTooLarge`, a hold no speech is left for). All with fakes: no models, no DisPatch."""
 from __future__ import annotations
@@ -30,7 +30,7 @@ from session.test_session_v3_wire import (
     up_pcm,
 )
 
-# the late-joiner case from the hardening review (H4), as the session speaks it
+# the late-joiner case from the hardening review, as the session speaks it
 FULL = "The dentist is at three on Tuesday. Bring the insurance card. Park on the left side."
 SENTENCES = ["The dentist is at three on Tuesday.", "Bring the insurance card.", "Park on the left side."]
 REPLY = "You have two things this afternoon. A dentist appointment at three. Want a reminder?"
@@ -82,7 +82,7 @@ def as_turn(s) -> None:
 
 
 # --------------------------------------------------------------------------- #
-# the late joiner (hardening H4, C.5 #11)
+# the late joiner (C.5 #11)
 # --------------------------------------------------------------------------- #
 
 async def test_late_joiner_speaks_full_reply_once():
@@ -130,7 +130,7 @@ async def test_a_late_joiner_skips_the_sentences_the_old_socket_heard():
 # --------------------------------------------------------------------------- #
 
 async def test_a_reconnect_is_a_new_sid_and_its_first_sentence_is_seq_1():
-    """C.5 #9 / hardening M2: the old session got to seq 3; the new one starts at seq 1
+    """C.5 #9: the old session got to seq 3; the new one starts at seq 1
     under a NEW sid, so the client's `(sid, seq)` claims never drop its first sentence."""
     s1, ws1, _tts1, _ = make()
     t1 = await start(s1, ws1)
@@ -226,7 +226,7 @@ async def test_live_audio_below_the_committed_offset_is_still_a_turn(tmp_path):
 
 
 # --------------------------------------------------------------------------- #
-# replay_last (SPEC §4.6 item 4, C.3): "Tap to continue" and "say that again"
+# replay_last (C.3): "Tap to continue" and "say that again"
 # --------------------------------------------------------------------------- #
 
 async def _played(s, ws, *, frames=None):
@@ -563,7 +563,7 @@ async def test_a_drained_client_restarts_the_pacing_clock_and_v2_is_never_paced(
 
 
 async def test_a_replay_burst_is_fed_to_the_detector_a_second_at_a_time():
-    """review-T3s3 #13: the detector holds its lock for a whole feed call, and the session's
+    """the detector holds its lock for a whole feed call, and the session's
     decision calls take it on the event loop — a coalesced replay burst is fed ≤ 1 s a call."""
     class SizedDetector(RecordingDetector):
         def __init__(self, script):

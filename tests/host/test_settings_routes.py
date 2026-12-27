@@ -542,7 +542,7 @@ def test_the_environment_wins_over_a_saved_key_and_is_not_bound(voice_app, keys_
 
 @pytest.mark.parametrize("kind", ["stt", "tts"])
 def test_a_saved_key_never_follows_the_address_to_another_server(voice_app, keys_file, kind):
-    """Review M1: save K for A, an Admin changes the address to B: K is not sent to B, the status
+    """save K for A, an Admin changes the address to B: K is not sent to B, the status
     says the key was saved for a different server; saving it again for B binds it to B only."""
     from dispatch_voice.host import providers as P
     c, _ = voice_app
@@ -590,7 +590,7 @@ def test_a_failed_address_save_puts_the_old_key_back(voice_app, keys_file, monke
 
 
 class _Store:
-    """A host credential store; ``broken`` makes set/delete raise (the review's m6 case)."""
+    """A host credential store; ``broken`` makes set/delete raise (a failing store)."""
 
     def __init__(self, broken=False):
         self.data, self.broken = {}, broken

@@ -235,7 +235,7 @@ def test_a_refused_key_never_shows_in_the_error_the_log_or_the_health(saved_keys
 
 @pytest.mark.parametrize("kind", ["stt", "tts"])
 def test_a_key_saved_for_one_server_is_never_sent_to_another(saved_keys, kind):
-    """Review M1: the address moved from SERVER to OTHER after the key was saved."""
+    """the address moved from SERVER to OTHER after the key was saved."""
     saved_keys(kind, SAVED, SERVER)
     body = b'{"text": "x"}' if kind == "stt" else b"\x00\x00"
     rec = _Recorder(content=body)

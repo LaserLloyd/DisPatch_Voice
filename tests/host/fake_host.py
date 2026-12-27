@@ -39,11 +39,11 @@ def build_app(data_dir: Path):
     voice = os.environ.get("FAKE_HOST_VOICE", "")
     ctx = FakeContext(data_dir, bots=[
         BotView("voicetest", "Voice Test", backend="api", voice=voice),
-        BotView("alpha", "Alpha", safe=True, backend="gateway"),
+        BotView("milo", "Milo", safe=True, backend="gateway"),
     ])
     ctx.reply_for = lambda text: REPLY
     # A direct bot: abort_turn(keep_partial=True) persists the spoken prefix as the
-    # assistant row (hardening H3), which the session then annotates with `voice_heard`.
+    # assistant row, which the session then annotates with `voice_heard`.
     ctx.partial_on_abort = REPLY.split(". ")[0] + "."
     setup(ctx)
     app = ctx.app

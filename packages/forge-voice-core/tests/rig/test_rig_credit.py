@@ -4,7 +4,7 @@ The rig freezes ``played_ms`` at the last ``credit`` and counts produced audio i
 40 ms tokens (lookahead included); a unit's first audio waits for a whole chunk. The
 box must (a) keep the rig's copy fresh (every 250 ms while a context is open) and
 (b) never run the 400 ms late clock while the rig, by that rule, may be holding back.
-Mirrors the rig-compat review's S5x(b)/(d): a 4 s first sentence, a phone that
+The case: 4 s first sentence, a phone that
 reports once per second at (or behind) real time -> the reply stays on the rig.
 """
 from __future__ import annotations

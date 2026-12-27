@@ -555,7 +555,7 @@ test('ui-kit: the shell\'s builders when complete, the local copies otherwise, w
   });
 });
 
-// ------------------------------------------------- stored secrets (review) --
+// ------------------------------------------------- stored secrets --
 
 const OPENAI_STT = (keys, url = 'http://127.0.0.1:8000') => STATUS({
   providers: { ...PROVIDERS, selected: { ...PROVIDERS.selected, stt: 'openai' } },

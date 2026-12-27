@@ -264,7 +264,7 @@ def test_crossfade_is_equal_power():
     assert to_int16(np.array([2.0, -2.0, 0.5])).tolist() == [32767, -32767, 16383]
 
 
-# ---- review T4 #2: a live decoder_sessions change never breaks a decode in flight ------ #
+# ---- a live decoder_sessions change never breaks a decode in flight ------ #
 
 class SlowSess:
     """A fake ORT session: ``run`` takes ``delay`` and returns 960 samples per token."""

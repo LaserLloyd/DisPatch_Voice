@@ -1,4 +1,4 @@
-"""Stress: Transport.close() racing a worker-thread Opus encode / decode (review-T6 H1).
+"""Stress: Transport.close() racing a worker-thread Opus encode / decode.
 
 Run as a child process by ``test_lifetime.py`` so that a heap corruption (glibc
 abort) or a SIGSEGV fails the test instead of killing pytest. Before the fix,

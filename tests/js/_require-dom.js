@@ -5,7 +5,7 @@
 // wrong one for CI: the workflow ran `node --test` with no install step, so
 // 60 tests — every render-path assertion, the modal focus traps,
 // the whole sanitizer suite — reported as skips inside a green run. "333
-// passing" was a number that only existed on the maintainer's box.
+// passing" was a number that only existed on one developer's machine.
 //
 // Set CI_REQUIRE_DOM=1 (see package.json's `test:ci`) and a missing jsdom
 // becomes a hard failure instead. The skip reason is kept verbatim in the

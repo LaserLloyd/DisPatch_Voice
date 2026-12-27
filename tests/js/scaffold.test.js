@@ -1,4 +1,4 @@
-// Day-0 scaffold checks (owner: T0). Cheap guards every track benefits from:
+// Day-0 scaffold checks. Cheap guards every track benefits from:
 // the extension entry's handshake shape, every static module parses as ESM,
 // static/ holds only the asset types DisPatch's /ext/ route serves, the
 // locale bundles share en's key set, and the shared fixtures load.
@@ -15,7 +15,7 @@ const ROOT = join(HERE, '..', '..');
 const STATIC = join(ROOT, 'src', 'dispatch_voice', 'static');
 const FIXTURES = join(ROOT, 'tests', 'fixtures');
 
-// v3 contracts §B.1 rule 7: anything else answers 404 under /ext/.
+// anything else answers 404 under /ext/.
 const SERVED = new Set(['js', 'mjs', 'css', 'json', 'map', 'wasm', 'onnx', 'wav', 'mp3', 'ogg',
   'png', 'jpg', 'webp', 'woff2']);
 

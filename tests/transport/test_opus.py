@@ -1,4 +1,4 @@
-"""ctypes libopus binding: round trips, bitrate rungs, fail-soft (C-§B.3; SPEC §5.1)."""
+"""ctypes libopus binding: round trips, bitrate rungs, fail-soft."""
 import ctypes
 import ctypes.util
 

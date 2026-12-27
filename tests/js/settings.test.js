@@ -1,7 +1,7 @@
-// Voice chat settings (owner: track T7): the device blob and its migration
-// (C-§F.3), the `start` frame (C-§C.3), Settings → Voice (SPEC §7.1: 19 rows
-// in 6 groups + a collapsed Status), the quick sheet (§7.3), the Bots-tab
-// Bots-tab pill (§7.4, a link to Voices per character since 1.6.0) and the add-on's locale bundles (C-§E.3, the rename).
+// Voice chat settings: the device blob and its migration,
+// the `start` frame, Settings → Voice (19 rows
+// in 6 groups + a collapsed Status), the quick sheet, the Bots-tab
+// Bots-tab pill (a link to Voices per character since 1.6.0) and the add-on's locale bundles (the rename).
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -138,7 +138,7 @@ test('start: carries exactly the C.3 fields; follow_up only when this device cho
   assert.equal(startPayload({}, null, Array.from({ length: 12 }, (_, i) => `m${i}`)).after_ids.length, 8);
 });
 
-test('start: the learned pause seeds the server; the lab\'s Reset is a one-shot learned_reset (T7a-6, T3s3-1)', () => {
+test('start: the learned pause seeds the server; the lab\'s Reset is a one-shot learned_reset ', () => {
   assert.equal('learned' in startPayload({}).rt, false, 'nothing learned: nothing sent');
   assert.deepEqual(startPayload({ learned: { probeMs: 300, holdMs: 750 } }).rt.learned, { probe_ms: 300, hold_ms: 750 });
   const r = startPayload({ learned: { probeMs: 300, holdMs: 750 }, learnedReset: true }).rt;
@@ -240,7 +240,7 @@ test('rename: no en value says "Drive mode" or uses "drive" as a noun; namespace
   assert.equal(en.drive.button_aria, 'Voice chat (hands-free)');
 });
 
-test('rename: no locale keeps the old localised mode names (C-§E.3)', () => {
+test('rename: no locale keeps the old localised mode names ', () => {
   const OLD = {
     de: /Fahrmodus|Fahrt|Fahrbildschirm|Fahreinstellung/, es: /conducción|trayecto/i, fr: /conduite|trajet/i,
     pt: /condução|viagem/i, ja: /ドライブ/, zh: /驾驶/, ar: /القيادة/,
@@ -336,7 +336,7 @@ test('Settings → Voice (1.7.0): intro, band, the Voice chat card, then the dro
     }
     assert.equal(host.querySelector('#drive-group-status').querySelectorAll('input, select, button').length, 0, 'Status is read-only');
     assert.match(host.querySelector('#drive-sessions').textContent, /1 of 3 open/);
-    // The section hint says the engines are English-only (H3); titles carry no numbering.
+    // The section hint says the engines are English-only; titles carry no numbering.
     assert.match(host.querySelector('#drive-group-switch > .dev-group-hint').textContent, /English only/);
     assert.equal(host.querySelector('#drive-group-switch > .dev-group-title').textContent, 'Voice chat');
     for (const s of host.querySelectorAll('summary > span:first-child')) assert.doesNotMatch(s.textContent, /^\d\./);
@@ -386,7 +386,7 @@ test('Settings → Voice: the Phone voice row follows the slow-link choice; Andr
     mountDriveSettings(host, { admin: true, status: ON_STATUS(), bots: () => [], voices: desk, android: false });
     assert.ok(host.querySelector('#drive-phone-voice select'), 'desktop: a picker');
     assert.equal(host.querySelector('#drive-phone-voice select option[value="alex"]').textContent,
-      'Alex — English (United States)', 'no nested parentheses (review-T7b L2)');
+      'Alex — English (United States)', 'no nested parentheses ');
     pick(host.querySelector('#drive-slow select'), 'wait');
     assert.equal(host.querySelector('#drive-phone-voice'), null, 'Wait: no phone voice row');
     pick(host.querySelector('#drive-slow select'), 'always_phone');
@@ -494,7 +494,7 @@ test('quick sheet on a locked device (1.3.3): device settings only — no bot vo
   const { shell } = fakeShell({ locked: true });
   const prev = bindShell(shell);
   try {
-    const bot = { id: 'alpha', name: 'Alpha', voice: '', safe: true };
+    const bot = { id: 'milo', name: 'Milo', voice: '', safe: true };
     const sheet = buildQuickSheet({ status: ON_STATUS(), bot, voices: [], android: false, lang: 'en',
       locked: true, onAllSettings: () => {} });
     assert.equal(sheet.querySelector('#drive-sheet-voice'), null, 'the bot voice writes server state');
@@ -732,7 +732,7 @@ test('Voices per character: a saved locked voice is shown selected; focusCharact
 const EN = loadBundle('en');
 const EN_LOCKED_SAME = 'Same as standard';
 
-test('Settings → Voice: Follow-up is three-state — the bot\'s default, On, Off (review L4)', dom, () => withDom(async () => {
+test('Settings → Voice: Follow-up is three-state — the bot\'s default, On, Off ', dom, () => withDom(async () => {
   const { shell } = fakeShell();
   const prev = bindShell(shell);
   try {
@@ -754,7 +754,7 @@ test('Settings → Voice: Follow-up is three-state — the bot\'s default, On, O
   } finally { bindShell(prev); }
 }));
 
-test('Settings → Voice: a save merges only what was sent into the status (deep), then asks for a re-read (review L3)', dom, async () => {
+test('Settings → Voice: a save merges only what was sent into the status (deep), then asks for a re-read ', dom, async () => {
   // The real PATCH answers with the settings view, not the status shape.
   const fetch = fakeFetch({ 'PATCH /api/voice/settings': () => ({ enabled: true, rt: { power_hold: 'performance' }, opus: 'auto', rp_speech: 'dialogue_narrator' }) });
   await withDom(async () => {
@@ -780,7 +780,7 @@ test('Settings → Voice: a save merges only what was sent into the status (deep
   assert.deepEqual(t, { rt: { stt: 'parakeet', decoder_prompt_s: 6, stt_engine: 'moonshine' }, a: 1, b: [1] });
 });
 
-test('save errors name the server\'s reason for a refusal, cut to length (review L7)', dom, () => withDom(async () => {
+test('save errors name the server\'s reason for a refusal, cut to length ', dom, () => withDom(async () => {
   const { shell } = fakeShell();
   const prev = bindShell(shell);
   try {
@@ -793,21 +793,21 @@ test('save errors name the server\'s reason for a refusal, cut to length (review
   } finally { bindShell(prev); }
 }));
 
-test('phone voice labels spell the region out: "English (United States)" (SPEC §5.4)', async () => {
+test('phone voice labels spell the region out: "English (United States)" ', async () => {
   const { langLabel } = await import('../../src/dispatch_voice/static/drive-settings.js');
   assert.equal(langLabel('en_US', 'en'), 'English (United States)');
   assert.equal(langLabel('en-GB', 'en'), 'English (United Kingdom)');
 });
 
-// ------------------------------------------------ final-review fixes ---
+// ------------------------------------------------ regressions ---
 
-test('engine line: short sentences, a named engine, no middle dots (FR-ux L6)', () => {
+test('engine line: short sentences, a named engine, no middle dots ', () => {
   const line = engineLine({ tts: 'auto', stock_voice: 's', smart_turn: true, rt: { stt: 'parakeet' } });
   assert.doesNotMatch(line, /·/);
   assert.match(line, /drive\.engine_turn_on drive\.engine_stt/);
 });
 
-test('Settings → Voice: every control is named and described by its hint; server-wide rows say so (FR-ux L7, L8)', dom, () => withDom(async () => {
+test('Settings → Voice: every control is named and described by its hint; server-wide rows say so ', dom, () => withDom(async () => {
   const { shell } = fakeShell();
   const prev = bindShell(shell);
   try {
@@ -829,7 +829,7 @@ test('Settings → Voice: every control is named and described by its hint; serv
   } finally { bindShell(prev); }
 }));
 
-test('quick sheet: without a phone voice the slow-link row shows what will really happen (FR-ux L4)', dom, () => withDom(async () => {
+test('quick sheet: without a phone voice the slow-link row shows what will really happen ', dom, () => withDom(async () => {
   const { shell } = fakeShell();
   const prev = bindShell(shell);
   try {

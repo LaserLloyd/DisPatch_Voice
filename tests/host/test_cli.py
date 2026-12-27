@@ -21,7 +21,7 @@ NOT_REACHABLE = {"url": "http://127.0.0.1:1", "reachable": False, "detail": "Con
 
 def _without_dispatch(monkeypatch):
     """Answer as an environment without DisPatch, wherever the suite runs: from
-    DisPatch's backend env (the way the runbook runs the doctor) ``app.extensions``
+    DisPatch's backend env (the way the doctor is run) ``app.extensions``
     IS importable and the "file" / "not importable" branches were never reached."""
     import importlib.util
     real = importlib.util.find_spec
@@ -251,7 +251,7 @@ def test_doctor_counts_a_failed_plugin(env, monkeypatch, capsys):
 
 
 # --------------------------------------------------------------------------- #
-# Review fixes (review-T3s1 findings 6 and 9)
+# Regressions
 # --------------------------------------------------------------------------- #
 
 def test_doctor_loads_a_plugin_that_mounts_routes(env, monkeypatch, capsys, tmp_path):
@@ -278,7 +278,7 @@ def test_doctor_loads_a_plugin_that_mounts_routes(env, monkeypatch, capsys, tmp_
 
 
 def test_doctor_hint_fits_the_overlay_deployment(env, monkeypatch, capsys):
-    """Finding 9: on an overlay deployment (`--with-editable`, not installed in
+    """On an overlay deployment (`--with-editable`, not installed in
     the venv) the "re-run the install line" advice is wrong; say what is true."""
     def fake_run(argv, cwd, timeout):
         return (0, "1.0.0\n") if "--with-editable" in argv else (1, "No module named dispatch_voice")
@@ -297,7 +297,7 @@ def test_doctor_hint_fits_the_overlay_deployment(env, monkeypatch, capsys):
 
 
 # --------------------------------------------------------------------------- #
-# doctor --unit (V1 #5) and the standalone serve page (FR-hardening L6)
+# doctor --unit (V1 #5) and the standalone serve page
 # --------------------------------------------------------------------------- #
 
 def test_doctor_reads_only_the_voice_settings_from_the_unit(env, monkeypatch, capsys):

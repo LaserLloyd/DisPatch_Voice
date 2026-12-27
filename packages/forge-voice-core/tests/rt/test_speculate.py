@@ -140,7 +140,7 @@ def test_similar_measured_churn_cases():
     assert 0.0 < similar("one two three", "four five six") < 0.1 or similar("one two three", "four five six") == 0.0
 
 
-# ---- review T4 #8: start() is fail-soft and bounded -------------------------------- #
+# ---- start() is fail-soft and bounded -------------------------------- #
 
 async def test_start_is_fail_soft_when_the_host_raises_or_hangs(clock):
     import asyncio

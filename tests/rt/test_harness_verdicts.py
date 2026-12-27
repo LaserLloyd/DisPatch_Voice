@@ -1,4 +1,4 @@
-"""The latency harness scores every row against the §4.9 column it RAN in (review T4 #6):
+"""The latency harness scores every row against the column it RAN in:
 a pass whose profile flipped midway is flagged MIXED and each part gets its own verdict."""
 import sys
 from pathlib import Path

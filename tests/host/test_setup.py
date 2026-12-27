@@ -1,5 +1,5 @@
 """``host.setup(ctx)``: the add-on wires itself into DisPatch in the order the
-contract fixes (§B.4), with the right arguments, and nothing else."""
+contract fixes, with the right arguments, and nothing else."""
 from __future__ import annotations
 
 import sys
@@ -19,7 +19,7 @@ from dispatch_voice.host.tools import VOICE_TOOLS
 
 
 def rt_settings_out(**over):
-    """The ``rt`` tree GET/PATCH /api/voice/settings returns: every C-§F.1 key (defaults)
+    """The ``rt`` tree GET/PATCH /api/voice/settings returns: every key (defaults)
     plus the hold, with ``over`` applied."""
     from dispatch_voice.rt.settings import RtSettings
     d = RtSettings().to_dict()
@@ -30,7 +30,7 @@ def rt_settings_out(**over):
 
 
 def rt_status_out(power_hold="performance"):
-    """The ``rt`` block of /api/voice/status (C-§D)."""
+    """The ``rt`` block of /api/voice/status."""
     from dispatch_voice.rt.settings import RtSettings
     r = RtSettings()
     return {"stt": r.stt_engine, "speculate": r.speculate, "decoder_prompt_s": r.decoder_prompt_s,
@@ -118,7 +118,7 @@ def test_setup_mounts_the_profiles_router_when_the_chatterbox_models_are_present
     r = c.get("/api/voice/profiles")
     assert r.status_code == 200 and r.json()["voices"] == [] and r.json()["default"] is None
     assert c.get("/api/voice/profiles/consent-kinds").status_code == 200
-    # Contracts §D / A12: no HTML under /api/voice; the page lives in `dispatch-voice serve`.
+    # No HTML under /api/voice; the page lives in `dispatch-voice serve`.
     assert c.get("/api/voice/profiles/ui").status_code == 404
     assert c.get("/api/voice/profiles/ui/voices.js").status_code == 404
     # /api/voices is gone, no alias (C11).
@@ -245,7 +245,7 @@ def test_tool_specs_follow_the_contract_shape():
 
 
 def test_the_client_entry_reports_the_package_version():
-    """The client's `EXT.version` (static/index.js) is the package's version (T7b note: it
+    """The client's `EXT.version` (static/index.js) is the package's version (note: it
     still said 0.1.0 at 1.0.0); a release bumps both, this keeps them together."""
     import re
     src = (STATIC_DIR / "index.js").read_text(encoding="utf-8")

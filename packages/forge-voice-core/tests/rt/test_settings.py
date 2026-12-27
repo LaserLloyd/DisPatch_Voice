@@ -1,4 +1,4 @@
-"""RtSettings: C-§F.1 defaults, ranges, validation."""
+"""RtSettings: defaults, ranges, validation."""
 from forge_voice_core.rt import RtSettings
 
 

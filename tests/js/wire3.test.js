@@ -1,6 +1,6 @@
-// T8: the v3 binary frames in JS (contracts C.2, §G). The hand-built vectors below are
+// the v3 binary frames in JS (protocol.md C.2). The hand-built vectors below are
 // read straight off the C.2 byte layout; the shared fixture (tests/fixtures/wire3.json,
-// owned by T6) is round-tripped too, so Python and JS are held to the same bytes.
+// written by gen_wire3.py) is round-tripped too, so Python and JS are held to the same bytes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -112,7 +112,7 @@ const fixtureFilled = FIXTURE.status !== 'placeholder'
   && ['up', 'down', 'bad_up', 'bad_down'].some((k) => (FIXTURE[k] || []).length);
 
 test('shared fixture wire3.json: JS packs the same bytes and round-trips them', {
-  skip: !fixtureFilled && 'tests/fixtures/wire3.json is still the day-0 placeholder (T6 fills it)',
+  skip: !fixtureFilled && 'tests/fixtures/wire3.json is still the day-0 placeholder (gen_wire3.py fills it)',
 }, () => {
   for (const v of FIXTURE.up) {
     const f = packUp(v.codec, v.flags, v.off, v.packets.map(unhex));

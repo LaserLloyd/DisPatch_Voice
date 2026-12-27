@@ -1,4 +1,4 @@
-"""Fixtures for tests/host/ (owner: track T3). The shared doubles are in the root
+"""Fixtures for tests/host/. The shared doubles are in the root
 conftest (fake_ctx, fake_engines, b1a_frames, fixtures_dir) and tests/fakes.py.
 
 * ``host_env``: the host wired to ``fake_ctx`` (context set, every registry and

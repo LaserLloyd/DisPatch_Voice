@@ -1,4 +1,4 @@
-// T8: seq-claims.js — (sid, seq) keyed claims, reset on every `ready` (contracts C-§E.2, C.5 #1, #9).
+// seq-claims.js — (sid, seq) keyed claims, reset on every `ready` (C.5 #1, #9).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSeqClaims, CLAIM_PATHS } from '../../src/dispatch_voice/static/seq-claims.js';
@@ -21,7 +21,7 @@ test('claims are keyed (sid, seq): a new session\'s seq 1 is not the old session
   assert.equal(c.claim('old-sid', 2, 'server'), true);
   assert.equal(c.claim('old-sid', 3, 'server'), true);
   // Reconnect after seq 3: the server's new VoiceSession starts at seq 1 with a new sid.
-  // Even without the reset the key differs, so the new first sentence plays (hardening M2).
+  // Even without the reset the key differs, so the new first sentence plays.
   assert.equal(c.claim('new-sid', 1, 'phone'), true);
   assert.equal(c.owner('old-sid', 1), 'server');
 });

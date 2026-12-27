@@ -122,7 +122,7 @@ INTENT_TABLE = [
     ("yes please", "none"),
     ("Thanks!", "none"),
     ("", "none"),
-    # review-T5 #2: greetings, thanks, goodbyes, affection and small talk get no
+    # greetings, thanks, goodbyes, affection and small talk get no
     # listening noise ("I see." after "I love you." is the misfit to avoid)
     ("Thanks a lot.", "none"),
     ("Thanks Mom.", "none"),
@@ -158,7 +158,7 @@ INTENT_TABLE = [
     ("Would you mind grabbing the milk?", "request"),
     ("Can you remember to buy milk?", "request"),
     ("Would you be able to book a table?", "request"),
-    # review-T5 #3: a negated or outweighed trigger is not a hard feeling
+    # a negated or outweighed trigger is not a hard feeling
     ("No pain today, the knee is fine!", "statement"),
     ("I'm not tired at all, I slept great.", "statement"),
     ("I miss you too, but I'm happy.", "statement"),
@@ -176,7 +176,7 @@ INTENT_TABLE = [
     ("I didn't pass!", "statement"),                     # negated
     ("I made a mistake!", "statement"),                  # bad news
     ("I got fired!", "emotional"),
-    # review-T5 #15: a lower-case name after a greeting
+    # a lower-case name after a greeting
     ("hey nova tell me a joke", "request"),
     ("hey tell me a joke", "request"),
 ]
@@ -322,7 +322,7 @@ def test_pick_with_fits_only_returns_fitting_lines():
 @pytest.mark.parametrize("pool", [["Right.", "Okay.", "I see."], ["Right.", "Okay."]])
 @pytest.mark.parametrize("seed", range(4))
 def test_a_small_pool_never_starves_and_never_repeats_back_to_back(tmp_path, pool, seed):
-    """review-T5 #6: the no-repeat window shrinks for a small pool instead of
+    """the no-repeat window shrinks for a small pool instead of
     silencing it for good once every line has been said."""
     f = tmp_path / "voice-acks.yaml"
     f.write_text("default:\n  statement: [" + ", ".join(f'"{x}"' for x in pool) + "]\n", encoding="utf-8")
@@ -375,8 +375,8 @@ def test_tool_status_lines(name, line):
 
 
 def test_operator_tool_rules_come_first_and_stay_out_of_the_shipped_table(tmp_path):
-    """An install's own tool prefixes are voice-acks.yaml rules, never shipped code
-    (FR-hardening M1): the rule wins over the generic table, a bad rule is skipped."""
+    """An install's own tool prefixes are voice-acks.yaml rules, never shipped code:
+    the rule wins over the generic table, a bad rule is skipped."""
     f = tmp_path / "voice-acks.yaml"
     f.write_text(
         "tools:\n"
@@ -747,7 +747,7 @@ def test_prune_deletes_unnamed_files_keeps_named_and_caps_the_tag(tmp_path):
 
 
 def test_prune_before_ensure_is_a_no_op_and_spares_fresh_tmp_files(tmp_path, caplog):
-    """review-T5 #9: pruning a voice nobody has named yet would wipe its tag;
+    """pruning a voice nobody has named yet would wipe its tag;
     another writer's in-flight ``*.tmp.npy`` is left alone, a stale one goes."""
     eng = FakeEngine()
     rq, root = queue(tmp_path, eng)
@@ -769,7 +769,7 @@ def test_prune_before_ensure_is_a_no_op_and_spares_fresh_tmp_files(tmp_path, cap
 
 
 def test_a_raising_busy_check_never_kills_the_render_thread(tmp_path, caplog):
-    """review-T5 #7: busy() closes over session state; one exception there must
+    """busy() closes over session state; one exception there must
     not leave the queue dead and full."""
     eng = FakeEngine()
     state = {"n": 0}
@@ -791,7 +791,7 @@ def test_a_raising_busy_check_never_kills_the_render_thread(tmp_path, caplog):
 
 
 def test_a_bad_cache_directory_marks_the_voice_failed_instead_of_raising(tmp_path, caplog):
-    """review-T5 #7: ensure() runs in the session's warm-up; a bad profile tag
+    """ensure() runs in the session's warm-up; a bad profile tag
     must not raise into it."""
     eng = FakeEngine()
 
@@ -850,7 +850,7 @@ def test_no_host_imports_anywhere_in_text():
 @pytest.mark.parametrize("text", ["Thanks, that helps.", "That helps, thanks.", "That helped a lot.",
                                   "Thanks, that really helps.", "That is helpful."])
 def test_thanks_that_helps_is_phatic(text):
-    """FR-works 4: "Thanks, that helps." left "that helps" as a statement and got
+    """"Thanks, that helps." left "that helps" as a statement and got
     "Huh, okay." back; it is social, so no reaction line."""
     assert intent_of(text) == "none"
 

@@ -1,10 +1,10 @@
-"""Model-backed realtime tests (T4): Parakeet tail mode, Smart Turn on partials, the
+"""Model-backed realtime tests: Parakeet tail mode, Smart Turn on partials, the
 pipelined Chatterbox decoder. Marker ``models``; skipped when the speech models are not
 on disk. Run them under the box-wide lock — they load ≈ 1.4 GB of models:
 
     flock "$VOICE_LOCK" uv run --with onnx-asr pytest tests/test_models_rt.py
 
-Every threshold here is the measured one from SPEC §4 / design-realtime §2, taken at the
+Every threshold here is the measured one on this pipeline, taken at the
 2 GHz power-saver car state; a faster profile only makes them easier.
 """
 from __future__ import annotations
@@ -159,7 +159,7 @@ def test_long_monologue_commits_and_bounds_the_tail(recognizer, silero):
 
 @need_stt
 def test_tail_cap_bounds_every_call_when_the_vad_never_sees_silence(recognizer):
-    """Review T4 #3: with Silero held up (road noise, a radio) no ≥ 0.3 s silence ever
+    """With Silero held up (road noise, a radio) no ≥ 0.3 s silence ever
     qualifies, so the 15 s clip reaches the first probe as one tail. The cap closes it at
     its quietest old frame: no recogniser call sees more than tail_max_s (10 s) and the
     words survive the forced cut."""
@@ -274,7 +274,7 @@ def test_prime_at_015s_of_silence_is_reused_at_the_probe(recognizer, silero):
 
 @need_stt
 def test_8khz_band_limited_clips_wer(recognizer):
-    """Feasibility M3: the worklet survives an 8 kHz capture; WER vs the 16 kHz transcripts
+    """The worklet survives an 8 kHz capture; WER vs the 16 kHz transcripts
     (threshold from the first run: identical except the 0.87 s backchannel)."""
     rows = {}
     for name in ("short", "medium", "long", "pause", "interrupt", "driver1b", "driver2", "addendum"):
@@ -291,7 +291,7 @@ def test_spinning_is_off_on_the_loaded_recogniser(recognizer):
 
 
 # --------------------------------------------------------------------------- #
-# Smart Turn on partial audio (design-realtime §2.1 table, ± 0.1)
+# Smart Turn on partial audio (± 0.1)
 # --------------------------------------------------------------------------- #
 
 #: (clip, cut at s, P(done) on onnxruntime 1.29, P(done) on onnxruntime 1.31). The design's

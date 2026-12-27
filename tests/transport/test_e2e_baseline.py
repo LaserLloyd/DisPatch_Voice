@@ -1,4 +1,4 @@
-"""The low-bandwidth e2e on the `baseline` profile, as CI runs it (SPEC §12: "the baseline shaper
+"""The low-bandwidth e2e on the `baseline` profile, as CI runs it ("the baseline shaper
 profile"): reference v3 server + shaper + the modelled phone client, Opus both ways, a short
 reply. The full seven-profile matrix is `tests/e2e_lowbw.py` (about 15 minutes)."""
 import e2e_lowbw as E

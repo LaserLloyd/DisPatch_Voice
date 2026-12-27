@@ -1,5 +1,5 @@
-// T8: uplink-ring.js — 30 s replay ring, replay from an offset, the stale rule, cursorFrom()
-// (SPEC §5.5, contracts C-§E.2, C.2, C.5 #10).
+// uplink-ring.js — 30 s replay ring, replay from an offset, the stale rule, cursorFrom()
+// (C.2, C.5 #10).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -41,7 +41,7 @@ test('keeps 30 s of Opus and evicts the oldest', () => {
   assert.ok(ring.seconds <= 30 && ring.seconds >= 29.9, `held ${ring.seconds} s`);
   assert.equal(ring.newest(), end);
   assert.equal(ring.oldest(), end - 30 * 16000);
-  // ≈ 59 KB for 30 s at 16 kbps in the SPEC; these test packets are tiny, so just bounded.
+  // ≈ 59 KB for 30 s at 16 kbps nominally; these test packets are tiny, so just bounded.
   assert.ok(ring.bytes > 0);
 });
 
@@ -107,7 +107,7 @@ test('a burst that ended more than 20 s ago is not replayed: cutOff says so', ()
   assert.equal(ring.cutOff, false, 'nothing stale after the cursor');
 });
 
-test('a burst is judged by its LAST sample and never cut in half (amendment T6-1)', () => {
+test('a burst is judged by its LAST sample and never cut in half ', () => {
   const ring = createUplinkRing();
   // One utterance from 0 to 8 s; the mic clock is at 25 s: its head is 25 s old, its end 17 s.
   const end = fill(ring, 8);
@@ -122,7 +122,7 @@ test('a burst is judged by its LAST sample and never cut in half (amendment T6-1
   assert.equal(ring.cutOff, true);
 });
 
-test('the server may answer a cursor BELOW the client\'s own from: replay from the answer (T6-1)', () => {
+test('the server may answer a cursor BELOW the client\'s own from: replay from the answer ', () => {
   const ring = createUplinkRing();
   fill(ring, 2.4); // one utterance, 0–2.4 s; the old socket had received up to 1.2 s
   const clientFrom = cursorFrom({ lastRxOff: 19200 });

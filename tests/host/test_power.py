@@ -1,4 +1,4 @@
-"""The power-profile hold (SPEC §4.11, contracts §B.4 A13): the policy with a
+"""The power-profile hold: the policy with a
 fake bus (hold, external release → re-hold after the gap, refused →
 unavailable, a vanished hold noticed by the periodic check) and the real
 child-process pipe protocol under ``--fake-bus`` (held while stdin is open,
@@ -150,7 +150,7 @@ def test_platform_facts_shape():
 
 
 # --------------------------------------------------------------------------- #
-# Review fixes (review-T3s1 finding 4): the child's environment and stderr
+# The child's environment and stderr
 # --------------------------------------------------------------------------- #
 
 def test_holder_env_is_minimal_and_carries_no_secrets():

@@ -1,6 +1,6 @@
-"""Userspace link shaper: a TCP proxy that models a thin, slow, stalling pipe (owner: T6).
+"""Userspace link shaper: a TCP proxy that models a thin, slow, stalling pipe.
 
-The single source of the low-bandwidth e2e matrix (contracts §G): :data:`PROFILES`
+The single source of the low-bandwidth e2e matrix: :data:`PROFILES`
 names ``baseline, lte-edge, derp-busy, 3g-weak, edge, blackout-20s, stall-5s``.
 
 Root-free (no tc/netem): it runs in CI and on boxes where automation has no sudo.
@@ -130,7 +130,7 @@ class Link:
                 pass
             finally:
                 # Whatever never left is gone — its bytes AND the airtime it was booked for
-                # (review-T3s4 #6: left in the SHARED `queued`/`last_dep`, a connection the
+                # (left in the SHARED `queued`/`last_dep`, a connection the
                 # client aborted with a full queue starved the next one, its reconnect).
                 self.queued -= mine[0]
                 mine[0] = 0

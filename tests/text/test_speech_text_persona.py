@@ -12,7 +12,7 @@ def test_an_echoed_app_note_is_never_read_out():
 
 
 def test_an_echoed_interruption_note_with_brackets_inside_is_dropped_whole():
-    """review-T5 #14: the quoted heard text may itself contain ")"."""
+    """the quoted heard text may itself contain ")"."""
     from dispatch_voice.text.persona import build
     note = build(None, backend="gateway", profile_tags=False, style="normal", follow_up=True,
                  interrupted={"heard": "the plan (part one) is", "unheard": "then (maybe) we go"},

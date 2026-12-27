@@ -1,9 +1,9 @@
-// The voice chat's audio & link engine (owner: track T7, part 2): drive-audio.js
-// driving the REAL T8 modules — the player worklet's PlayerCore behind a fake
+// The voice chat's audio & link engine: drive-audio.js
+// driving the REAL audio modules — the player worklet's PlayerCore behind a fake
 // port pair, the link monitor, the downlink/uplink framing, the ring, the
-// claims, the phone voice — under node with T8's fake clock, codecs and
-// speechSynthesis. Contracts C-§C (the client half of the wire), C.5 #1/#4/
-// #9–#12, T6-1/T6-2, T8-1..T8-3, SPEC §4.6, §5.2–§5.6, §7.4.
+// claims, the phone voice — under node with a fake clock, codecs and
+// speechSynthesis. The client half of the wire: protocol.md C.5 #1/#4/
+// #9–#12.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -116,12 +116,12 @@ test('wireLink: Wait never asks the server for text — the lowest rung instead;
   assert.deepEqual(wireLink({ mode: 'audio', downKbps: 16, upKbps: 12, why: 'rtt' }, 'wait').frame,
     { type: 'link', mode: 'audio', why: 'rtt', down_kbps: 16, up_kbps: 12 });
   assert.equal(localPath({ slowLink: 'phone', phoneOk: true }), 'phone');
-  assert.equal(localPath({ slowLink: 'phone', phoneOk: false }), 'text', 'no phone voice → text (§5.4)');
+  assert.equal(localPath({ slowLink: 'phone', phoneOk: false }), 'text', 'no phone voice → text ');
   assert.equal(localPath({ slowLink: 'text', phoneOk: true }), 'text');
   assert.ok(genNewer(0, 65535) && !genNewer(65535, 0) && !genNewer(3, 3));
 });
 
-test('completeSentences (T6-2): leading complete, uncut sentences of the reply, on from a base', () => {
+test('completeSentences: leading complete, uncut sentences of the reply, on from a base', () => {
   const r = (seq, x) => ({ kind: 'reply', mid: 'm', seq, complete: true, cut: false, path: 'server', ...x });
   assert.equal(completeSentences([r(1), r(2), r(3, { complete: false })], 'm'), 2);
   assert.equal(completeSentences([r(1), r(2, { cut: true }), r(3)], 'm'), 1, 'a cut sentence stops the count');
@@ -176,7 +176,7 @@ test('v3 ready: gate from ready.gate, pre-ready frames go out as wire3 with thei
   w.micFrame(960, 100);
   assert.equal(unpackUp(w.bins.at(-1)).off, 960);
   assert.equal(unpackUp(w.bins.at(-1)).flags & UP_FLAGS.replay, 0, 'then live');
-  // The gate must not close while the server is still hearing (§5.6).
+  // The gate must not close while the server is still hearing.
   w.a.frame({ type: 'state', state: 'hearing' });
   assert.deepEqual(w.mic.at(-1), { hold: true });
   w.a.frame({ type: 'state', state: 'thinking' });
@@ -238,7 +238,7 @@ test('heard goes out alone every 1 s while a reply plays (C.3), from the worklet
   assert.ok(h.every((x) => x.source === 'server' && x.seq === 1 && x.gen === 0));
 });
 
-test('optimistic duck (§4.6 layer 1): a speech edge 1.5 s into a reply ducks to 0.15 and pauses, tells the server, restores after max(700, 400 + rtt)', () => {
+test('optimistic duck: a speech edge 1.5 s into a reply ducks to 0.15 and pauses, tells the server, restores after max(700, 400 + rtt)', () => {
   const w = world();
   w.open(); w.readyV3();
   w.a.frame({ type: 'say', gen: 0, seq: 1, text: 'Talk talk talk.', kind: 'reply', message_id: 'm1', t: 1 });
@@ -370,7 +370,7 @@ test('"Always use the phone\'s voice": pinned text from ready, every reply spoke
   assert.equal(w.ui.links.at(-1).path, 'phone');
 });
 
-test('no phone voice on this device: a degraded "Phone voice" link falls back to captions (§5.4)', () => {
+test('no phone voice on this device: a degraded "Phone voice" link falls back to captions ', () => {
   const w = world({ voices: [], synth: fakeSynth([]) });
   w.open(); w.readyV3();
   w.a.frame({ type: 'say', gen: 0, seq: 1, text: 'Nobody to read me.', kind: 'reply', message_id: 'm1', t: 1 });
@@ -379,7 +379,7 @@ test('no phone voice on this device: a degraded "Phone voice" link falls back to
   assert.deepEqual(w.ui.sentences, ['Nobody to read me.']);
 });
 
-test('the phone voice failing twice turns the voice chat to text with the notice (§5.4)', () => {
+test('the phone voice failing twice turns the voice chat to text with the notice ', () => {
   const w = world({ settings: { slowLink: 'always_phone' } });
   w.open(); w.readyV3();
   w.a.frame({ type: 'say', gen: 0, seq: 1, text: 'One.', kind: 'reply', message_id: 'm1', t: 1 });
@@ -393,7 +393,7 @@ test('the phone voice failing twice turns the voice chat to text with the notice
   assert.ok(w.ui.sentences.includes('Three.'));
 });
 
-test('server duck while the phone speaks is informational: the phone keeps speaking; only barge_in cancels (H4)', () => {
+test('server duck while the phone speaks is informational: the phone keeps speaking; only barge_in cancels ', () => {
   const w = world({ settings: { slowLink: 'always_phone' } });
   w.open(); w.readyV3();
   w.a.frame({ type: 'say', gen: 0, seq: 1, text: 'Keep going.', kind: 'reply', message_id: 'm1', t: 1 });
@@ -413,7 +413,7 @@ test('server duck while the phone speaks is informational: the phone keeps speak
   assert.ok(h.played_ms > 0);
 });
 
-test('echo: echo_ignored during local speech raises the gate bias; a clean turn lowers it (§5.4)', () => {
+test('echo: echo_ignored during local speech raises the gate bias; a clean turn lowers it ', () => {
   const w = world({ settings: { slowLink: 'always_phone' } });
   w.open(); w.readyV3();
   w.a.frame({ type: 'say', gen: 0, seq: 1, text: 'Echo me.', kind: 'reply', message_id: 'm1', t: 1 });
@@ -448,7 +448,7 @@ test('reconnect (v3): start.cursor = max(rx_off, transcript, eot); after_partial
   w.readyV3({ sid: 'sid-2' });
   w.micFrame(20 * 320, 500);
   assert.equal(w.bins.length, 0, 'live audio waits for the replay');
-  w.a.frame({ type: 'cursor', from: 2880 });               // below our own from (T6-1)
+  w.a.frame({ type: 'cursor', from: 2880 });               // below our own from
   w.clock.advance(2000);                                   // the pump paces it at 4× realtime
   const replayed = w.bins.map(unpackUp).filter((f) => f.flags & UP_FLAGS.replay);
   assert.ok(replayed.length >= 1);
@@ -474,7 +474,7 @@ test('reconnect: no cursor answer within 3 s → replay from our own cursor; spe
   assert.equal(w.a.live, true);
 });
 
-test('reconnect: the old session\'s complete audio keeps playing; the new session\'s waits behind it, then plays (T6-2)', () => {
+test('reconnect: the old session\'s complete audio keeps playing; the new session\'s waits behind it, then plays ', () => {
   const w = world();
   w.open(); w.readyV3();
   w.a.frame({ type: 'say', gen: 3, seq: 4, text: 'Old tail.', kind: 'reply', message_id: 'm1', t: 1 });
@@ -668,7 +668,7 @@ test('heard goes to a `say`-capable v2 server after a barge-in, never to a plain
   }
 });
 
-// ------------------------------------------------- review T7b: reply lifetime ---
+// ------------------------------------------------- reply lifetime ---
 
 const sayR = (w, seq, text, mid = 'm1', gen = 0) =>
   w.a.frame({ type: 'say', gen, seq, text, kind: 'reply', message_id: mid, t: 1 });
@@ -717,7 +717,7 @@ test('after_partial: a reply cut by barge_in, stopped by a tap, or followed by a
   assert.equal(w.open().after_partial, undefined, 'agent_failed');
 });
 
-test('a provisional id that becomes the row id mid-reply (T3s2-1) is ONE reply: after_partial counts every sentence and names the row; say_end under the row id ends it', () => {
+test('a provisional id that becomes the row id mid-reply is ONE reply: after_partial counts every sentence and names the row; say_end under the row id ends it', () => {
   const w = world();
   w.open(); w.readyV3();
   sayR(w, 1, 'A.', 'run:abc'); audioFor(w, 1);
@@ -826,13 +826,13 @@ test('a sentence that ran dry mid-way (a drop mid-reply) is not "playing" for th
   assert.equal(w.a.replyPlaying, false, 'ended');
 });
 
-// ---------------------------------------- review T7b round 2: across sessions ---
+// ---------------------------------------- across sessions ---
 
 const { startPayload } = await import('../../src/dispatch_voice/static/drive-settings.js');
 const sayG = (w, seq, text, { gen = 0, mid = 'm1', kind = 'reply' } = {}) =>
   w.a.frame({ type: 'say', gen, seq, text, kind, message_id: mid, t: 1 });
 
-test('H1: a reconnect mid-reply anchors `after` on the user row the reply answers, never on the cut reply (the session speaks only replies stored AFTER `after`)', () => {
+test('a reconnect mid-reply anchors `after` on the user row the reply answers, never on the cut reply (the session speaks only replies stored AFTER `after`)', () => {
   const w = world();
   w.open(); w.readyV3();
   w.a.frame({ type: 'transcript', text: 'Tell me a story', merged: false, message_id: 'u7', upto: 3200 });
@@ -860,7 +860,7 @@ test('H1: a reconnect mid-reply anchors `after` on the user row the reply answer
   assert.equal(startPayload({}, 'r7', ['r7'], w.a.startExtra()).after, 'r7');
 });
 
-test('H1: a reply whose say_end came but whose last sentence was cut by the drop is still resumed; one whose audio all arrived is not', () => {
+test('a reply whose say_end came but whose last sentence was cut by the drop is still resumed; one whose audio all arrived is not', () => {
   let w = world();
   w.open(); w.readyV3();
   w.a.frame({ type: 'transcript', text: 'q', merged: false, message_id: 'u1', upto: 3200 });
@@ -881,7 +881,7 @@ test('H1: a reply whose say_end came but whose last sentence was cut by the drop
   assert.equal(extra.resume, undefined);
 });
 
-test('H1: a reply cut while still under its provisional id goes on under its row id in the next session; a second drop counts on from the first', () => {
+test('a reply cut while still under its provisional id goes on under its row id in the next session; a second drop counts on from the first', () => {
   const w = world();
   w.open(); w.readyV3();
   w.a.frame({ type: 'transcript', text: 'q', merged: false, message_id: 'u1', upto: 3200 });
@@ -917,7 +917,7 @@ function afterTwoBargeIns(opts) {
   return w;
 }
 
-test('H3: a new session restarts gen at 0 — its `resume {gen 0, rewind}` rewinds the sentence', () => {
+test('a new session restarts gen at 0 — its `resume {gen 0, rewind}` rewinds the sentence', () => {
   const w = afterTwoBargeIns();
   sayG(w, 1, 'New session sentence.', { mid: 'm3' });
   for (let i = 0; i < 50; i++) w.a.binary(down(1));
@@ -930,7 +930,7 @@ test('H3: a new session restarts gen at 0 — its `resume {gen 0, rewind}` rewin
   assert.equal(w.core.items[0].read, 0, 'the sentence restarts from its first sample');
 });
 
-test('H3: after a reconnect, a tap-stop in phone-voice mode does not mute the phone for the rest of the chat', () => {
+test('after a reconnect, a tap-stop in phone-voice mode does not mute the phone for the rest of the chat', () => {
   const w = afterTwoBargeIns({ settings: { slowLink: 'always_phone' } });
   sayG(w, 1, 'Phone one.', { mid: 'm3' });
   w.clock.advance(100);
@@ -946,7 +946,7 @@ test('H3: after a reconnect, a tap-stop in phone-voice mode does not mute the ph
   assert.equal(w.a.records.find((r) => r.text === 'Phone two, after the stop.').path, 'phone');
 });
 
-test('H2: Undo (barge_in {g} then `undone`) leaves gen at g: the next reply, sent at g, plays', () => {
+test('Undo (barge_in {g} then `undone`) leaves gen at g: the next reply, sent at g, plays', () => {
   const w = world();
   w.open(); w.readyV3();
   w.a.frame({ type: 'transcript', text: 'Wrong question', merged: false, message_id: 'u1', upto: 3200 });
@@ -1026,7 +1026,7 @@ test('M3: during the deferred reset no `heard` names the old session\'s (gen, se
   assert.equal(w.frames('heard').length, n0);
 });
 
-test('L1: the uplink ring is byte-capped (10 s of PCM16) and the encoder starts at the server\'s uplink rung', async () => {
+test('the uplink ring is byte-capped (10 s of PCM16) and the encoder starts at the server\'s uplink rung', async () => {
   assert.equal(RING_MAX_BYTES, 320000);
   const w = world();
   w.open(); w.readyV3();

@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Low-bandwidth end-to-end harness (owner: T6; SPEC §12 "Simulated bad networks").
+"""Low-bandwidth end-to-end harness (simulated bad networks).
 
 A wire client that behaves like the v3 phone client — gated mic with sample
 offsets, Opus or PCM16 uplink in 100 ms messages, a 30 s uplink ring with
@@ -12,7 +12,7 @@ pongs or 8 s; 4x RTT above 1.5 s), reconnect with backoff plus an immediate try 
 `online`, and `start.after_partial` — talks through ``tests/shaper.py`` to a server.
 
 Profiles (tests/shaper.py PROFILES): baseline, lte-edge, derp-busy, 3g-weak, edge,
-blackout-20s, stall-5s; each over permessage-deflate and raw. Assertions (§12):
+blackout-20s, stall-5s; each over permessage-deflate and raw. Assertions:
 
 * every run: exactly one user row, carrying the whole utterance (voiced length
   within 10 % of the clip's); every reply sentence fully heard exactly once, in
@@ -26,12 +26,12 @@ blackout-20s, stall-5s; each over permessage-deflate and raw. Assertions (§12):
   LONG reply was still streaming (the server says so), and only unplayed sentences
   followed, none twice.
 
-A sentence counts as complete when its ``audio_end`` (Amendment T6-2) or a later
+A sentence counts as complete when its ``audio_end`` or a later
 ``say``/``say_end`` arrived; ``after_partial.sentences`` counts the leading complete
 sentences of the reply (the player keeps playing them across a reconnect), so a
 sentence cut by a drop comes again from its start and is heard in full once.
 
-Two judges read the outcome (review-T6 M1):
+Two judges read the outcome:
 
 * ``ref`` (the default with the reference server): its ``/rows/{thread}`` debug view
   (voiced length of the row, the reply's sentence list, the server's resume log).
@@ -43,7 +43,7 @@ Two judges read the outcome (review-T6 M1):
   ``full_sentence`` = the user row's text against the clip's known words
   (``fixtures/transcripts.json``: WER <= 0.15 and the first word present, which is
   what a cut-off head loses); ``reply_complete_once_in_order`` = the heard ``say``
-  texts, in order, spell exactly the assistant row's words after T5's sentence
+  texts, in order, spell exactly the assistant row's words after the sentence
   splitter and ``normalise`` (the ``say`` text is the speakable text, C.4); and
   ``rejoined_mid_reply`` is judged by the client (the drop came mid-reply and the
   reply's heard sentences came from two sessions) because a real server keeps no
@@ -59,7 +59,7 @@ Servers:
   running DisPatch with the add-on, ``dispatch`` judge.
 * ``--start-dispatch DIR``: start DisPatch from that backend checkout on
   ``--server-port`` (scratch data, one API bot on the stub LLM's long reply, a PIN set
-  through ``/api/auth/setup``), ``dispatch`` judge. Needs T3 slice 4 for the v3 wire.
+  through ``/api/auth/setup``), ``dispatch`` judge. Needs the v3 wire.
 
     uv run python tests/e2e_lowbw.py                      # the full matrix, ~15 min
     uv run python tests/e2e_lowbw.py baseline --codecs opus --compression deflate
@@ -104,13 +104,13 @@ LEAD_S = 0.02
 RING_S = 30.0
 STALE_S = 20.0
 PHONE_CHARS_PER_S = 15.0
-DEFAULT_PORTS = (19055, 19056)                 # reference server, shaper (T6 range 19055-19064)
+DEFAULT_PORTS = (19055, 19056)                 # reference server, shaper (range 19055-19064)
 CLIP = HERE / "fixtures" / "clips" / "driver1b.wav"
 TRANSCRIPTS = HERE / "fixtures" / "transcripts.json"
 WER_MAX = 0.15
 #: ``--fixed-reply split``: a reply whose FIRST sentence is long with a comma after 20
 #: characters — the splitter cuts it there while it streams (the first words matter for
-#: latency). A rejoin must still skip exactly the pieces heard (review-T3s4 #1: 3 of 3
+#: latency). A rejoin must still skip exactly the pieces heard (3 of 3
 #: such stall-5s runs lost "It should arrive on Thursday before noon.").
 SPLIT_REPLY = ("The dentist is at three this afternoon, and the school call is at four thirty. "
                "Traffic looks light on the way there. I can remind you ten minutes before each one. "
@@ -120,7 +120,7 @@ SPLIT_REPLY = ("The dentist is at three this afternoon, and the school call is a
                "grocery list to the shared note. The garage quote came in a little under budget. "
                "The electrician can start the week after next. Nothing else needs your attention today.")
 
-# link-monitor thresholds (a subset of LINK_THRESHOLDS in link-monitor.js, SPEC §5.3)
+# link-monitor thresholds (a subset of LINK_THRESHOLDS in link-monitor.js)
 RTT_EWMA_BAD_MS = 1000
 RTT_BAD_COUNT = 3
 PONG_LATE_S = 5.0
@@ -135,7 +135,7 @@ def fetch_json(url: str) -> dict:
 
 
 # --------------------------------------------------------------------------- #
-# the DisPatch judge (review-T6 M1)
+# the DisPatch judge
 # --------------------------------------------------------------------------- #
 _WORD = re.compile(r"[a-z0-9]+(?:'[a-z0-9]+)*")
 
@@ -161,7 +161,7 @@ def known_text(clip: Path = CLIP) -> str:
 
 
 def spoken_words(content: str) -> list[str]:
-    """The words a reply row is spoken as: T5's splitter + normalise (what `say.text` carries)."""
+    """The words a reply row is spoken as: the splitter + normalise (what `say.text` carries)."""
     try:
         from dispatch_voice.text.speech_text import SentenceSplitter, normalise
     except ImportError:                               # pragma: no cover - the add-on is in-tree
@@ -443,7 +443,7 @@ class WireClient:
                  slow_link: str = "phone", headers: dict | None = None, send_after: bool = True) -> None:
         self.ws_base = ws_base
         # drive.js anchors a reconnect's `after` on the user row the cut reply answers
-        # (Amendment T7b-3 / review-T7b H1); `send_after=False` models a client without it
+        # `send_after=False` models a client without it
         self.send_after = send_after
         self.turn_id: str | None = None
         self.headers = dict(headers or {})
@@ -598,7 +598,7 @@ class WireClient:
             if got_ready:
                 backoff = 0.5
             else:
-                # No `ready` (review-T3s4 #6: the socket opened but the session never came,
+                # No `ready` (the socket opened but the session never came,
                 # on a link still choked by the dropped one): a failed connection — back off
                 # and try again, like a refused one; never the end of the client.
                 self.refused += 1
@@ -745,7 +745,7 @@ class WireClient:
                 if s.kind == "reply" and s.mid:
                     self.current_mid = s.mid
                 asyncio.create_task(self.deadline(s))
-            elif typ == "audio_end":           # Amendment T6-2: this sentence's audio is complete
+            elif typ == "audio_end":           # this sentence's audio is complete
                 s = self.dl.by_key.get((self.sid, f.get("seq")))
                 if s is not None:
                     s.complete = True
@@ -755,8 +755,8 @@ class WireClient:
                         s.complete = True
                 self.say_end[f.get("message_id")] = now
                 # The real session's `say_end.message_id` is the ROW id once the stream is
-                # done, while its `say` frames carried the stream's provisional id (C.4,
-                # Amendment T3s2-1): the reply it closes is the one its `last_seq` belongs
+                # done, while its `say` frames carried the stream's provisional id (C.4):
+                # the reply it closes is the one its `last_seq` belongs
                 # to (or, when every sentence was heard before a reconnect, the current one).
                 last = self.dl.by_key.get((self.sid, f.get("last_seq")))
                 if last is not None and last.mid:
@@ -1080,7 +1080,7 @@ def check(r: dict) -> dict:
         if r["drops_mid_reply"] < 1:
             # The whole reply arrived before the stall (the client was on the phone voice, or
             # the reply was short): the rejoin was not exercised. Reported, never a pass and
-            # never a failure (review-T3s4 #6) — the summary says so and the run is counted apart.
+            # never a failure — the summary says so and the run is counted apart.
             r["not_exercised"] = ["rejoined_mid_reply"]
         elif r.get("judge") == "dispatch":
             # judged by the client (a real server keeps no resume log): the drop came
@@ -1157,7 +1157,7 @@ def settle_scratch(base: str, pin: str, timeout_s: float = 240.0) -> dict:
     the acknowledgement renders it queues (every ``acks`` row ``ready + failed >= total``).
     Without this the first run of a matrix shares the CPU (and the GIL: the phonemizer
     is Python) with that work, its pongs come back ~2 s late, the client's link monitor
-    goes to text mode, and the run is "not exercised" (V1). The live unit prewarms at
+    goes to text mode, and the run is "not exercised" (V1). A running install prewarms at
     boot, long before anyone talks to it, so this is the realistic state."""
     j = DispatchJudge(base, pin=pin)
     j.login()
@@ -1298,7 +1298,7 @@ def parse_args(argv=None):
     ap.add_argument("--start-dispatch", type=Path, metavar="BACKEND",
                     help="start DisPatch from this backend checkout (scratch data, stub LLM, PIN) and judge it")
     ap.add_argument("--kokoro", type=Path, help="--start-dispatch: also overlay this Kokoro plugin checkout "
-                                               "(the planned live unit, SPEC §11 step 2)")
+                                               "(as a running install does)")
     ap.add_argument("--online", action="store_true", help="--start-dispatch: let uv reach the network")
     ap.add_argument("--power-hold", default="off", choices=["off", "performance"],
                     help="--start-dispatch: the scratch server's rt.power_hold (off: a network run must "
@@ -1316,14 +1316,14 @@ def parse_args(argv=None):
                     help="--start-dispatch: the stub LLM answers with this reply (after its "
                          "\"Answer N.\"), e.g. one whose first sentence is clause-cut while it "
                          "streams — the resume must still skip exactly what was heard "
-                         "(review-T3s4 #1); `split` = SPLIT_REPLY")
+                         "; `split` = SPLIT_REPLY")
     ap.add_argument("--server-port", type=int, default=DEFAULT_PORTS[0])
     ap.add_argument("--proxy-port", type=int, default=DEFAULT_PORTS[1])
     ap.add_argument("--reply", default="long", choices=["short", "long"])
     ap.add_argument("--stt", default="fake", choices=["fake", "parakeet"])
     ap.add_argument("--timeout", type=float, default=120.0)
     ap.add_argument("--no-open-mark", action="store_true",
-                    help="reference server without Amendment T6-1 (shows the half-sentence row)")
+                    help="reference server without the open mark (shows the half-sentence row)")
     ap.add_argument("--out", type=Path, default=Path(__file__).resolve().parent.parent / ".e2e-out" / "lowbw")
     a = ap.parse_args(argv)
     bad = [p for p in a.profiles if p not in shaper.PROFILES]

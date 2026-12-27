@@ -227,7 +227,7 @@ def test_commit_after_default_is_five_seconds():
     assert COMMIT_AFTER_S == 5.0
 
 
-# ---- review T4 #1: reset() during an in-flight call never leaks into the next turn ---- #
+# ---- reset() during an in-flight call never leaks into the next turn ---- #
 
 class GatedRecognizer:
     """The first call blocks on ``gate`` (a 'slow' recogniser), later ones answer at once;
@@ -311,7 +311,7 @@ def test_reset_during_tick_and_final_is_discarded(clock):
     assert out["v"] == "" and stt2.last_partial is None     # nobody's words
 
 
-# ---- review T4 #3: the tail is capped even without a qualifying silence ------------ #
+# ---- the tail is capped even without a qualifying silence ------------ #
 
 def _sizes_recognizer():
     sizes: list[float] = []
@@ -365,7 +365,7 @@ def test_tail_max_default_and_floor():
     assert ParakeetTailSTT(ScriptedRecognizer(), commit_after_s=5.0, tail_max_s=2.0).tail_max_s == 5.0
 
 
-# ---- review T4 #11: final() can be bounded ------------------------------------------ #
+# ---- final() can be bounded ------------------------------------------ #
 
 def test_final_with_a_timeout_returns_the_best_known_text():
     rec = ScriptedRecognizer(delay_s=0.4)
@@ -381,7 +381,7 @@ def test_final_with_a_timeout_returns_the_best_known_text():
     assert stt.final(timeout_s=1.0) == "3.0s"           # the finished call is reused
 
 
-# ---- review T4 #7: Moonshine push() never waits on the transcriber ------------------ #
+# ---- Moonshine push() never waits on the transcriber ------------------ #
 
 def test_moonshine_push_does_not_block_on_update_transcription(monkeypatch):
     import sys

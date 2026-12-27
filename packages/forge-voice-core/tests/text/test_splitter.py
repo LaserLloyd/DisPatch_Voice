@@ -58,7 +58,7 @@ def test_abbreviations_and_initials_do_not_end_a_sentence():
 
 
 def test_a_quoted_no_ends_a_sentence_but_no_dot_number_does_not():
-    """review-T5 #12: "No." closed by a quotation mark is a word, not "No. 5"."""
+    """"No." closed by a quotation mark is a word, not "No. 5"."""
     text = 'She said: "Yes." Then: "No." Then nothing happened. See No. 5 please. And no. Okay.'
     want = ['She said: "Yes."', 'Then: "No."', "Then nothing happened.", "See No. 5 please.",
             "And no.", "Okay."]
@@ -168,7 +168,7 @@ def test_an_unclosed_quote_holds_up_to_800_chars():
     assert more and more[0].text.startswith('"One more line')
 
 
-# ---- source spans (A7) ----------------------------------------------------- #
+# ---- source spans ----------------------------------------------------- #
 
 SOURCES = [
     "**Two** things: see [the guide](https://example.com/x). Then rest, and a **bold** close.",

@@ -36,7 +36,7 @@ THREAD = "t-voice-1"
 
 
 def rt_settings_out(**over):
-    """The ``rt`` tree GET/PATCH /api/voice/settings returns: every C-§F.1 key (defaults)
+    """The ``rt`` tree GET/PATCH /api/voice/settings returns: every key (defaults)
     plus the hold, with ``over`` applied."""
     from dispatch_voice.rt.settings import RtSettings
     d = RtSettings().to_dict()
@@ -47,7 +47,7 @@ def rt_settings_out(**over):
 
 
 def rt_status_out(power_hold="performance"):
-    """The ``rt`` block of /api/voice/status (C-§D)."""
+    """The ``rt`` block of /api/voice/status."""
     from dispatch_voice.rt.settings import RtSettings
     r = RtSettings()
     return {"stt": r.stt_engine, "speculate": r.speculate, "decoder_prompt_s": r.decoder_prompt_s,
@@ -102,7 +102,7 @@ def test_switch_on_but_not_ready_is_not_enabled(host_env, monkeypatch):
 
 
 def test_existing_install_migrates_by_adding_enabled_true(host_env, no_models):
-    """The live box's voice.yaml predates the switch (2.1 names). Adding one
+    """An existing install's voice.yaml predates the switch (2.1 names). Adding one
     line turns voice back on and keeps the old preference."""
     write_yaml(host_env, "kokoro_speed: 1.3\n")
     assert vconfig.load_settings().enabled is False
@@ -204,7 +204,7 @@ def test_ws_serves_a_safe_bot_since_1_3_1(voice_app, no_models):
     longer refused (voice is unlocked-only, decided by the session): with the
     models missing the add-on's own refusal (1013) is what this socket gets."""
     c, ctx = voice_app
-    ctx.add_thread("t-safe", "alpha")
+    ctx.add_thread("t-safe", "milo")
     assert _close(c, "/ws/voice/t-safe").code == 1013
 
 
@@ -513,7 +513,7 @@ def test_voice_for_bot_is_the_resolved_profile_and_renders_nothing_itself(host_e
 
 
 def test_a_hand_edited_switch_applies_live(host_env, monkeypatch):
-    """Review M4: editing `enabled` in voice.yaml must have the same live
+    """editing `enabled` in voice.yaml must have the same live
     effect as the app's switch (chats end + models released / prewarm)."""
     import asyncio
     seen = []
@@ -541,7 +541,7 @@ def test_the_status_route_starts_the_switch_watch(voice_app):
 
 
 def test_a_builtin_provider_describes_itself_and_releases(host_env, monkeypatch):
-    """Review L6/L7: the Built-in voices tool shows the provider's own name,
+    """the Built-in voices tool shows the provider's own name,
     licence and steps (a permissive provider is never labelled GPL), and
     switching voice off reaches the plugin's own model cache."""
     st = routes._plugins(VoiceSettings())["builtin"]

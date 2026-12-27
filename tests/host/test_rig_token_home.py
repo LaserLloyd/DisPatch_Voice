@@ -1,4 +1,4 @@
-"""Where the rig token lives (review F7c): the host credential store first, then a private file in
+"""Where the rig token lives: the host credential store first, then a private file in
 the add-on's state folder (<data>/ext/voice/, so it survives an image update and a read-only root),
 with the old home-folder file still read. The value is never logged."""
 from __future__ import annotations

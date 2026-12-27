@@ -1,4 +1,4 @@
-// Test doubles for the T8 client audio & link suites: an injectable clock with timers,
+// Test doubles for the client audio & link suites: an injectable clock with timers,
 // a worklet MessagePort stand-in, and fake WebCodecs / speechSynthesis classes.
 // Not a test file (no .test.js suffix); imported by the suites.
 

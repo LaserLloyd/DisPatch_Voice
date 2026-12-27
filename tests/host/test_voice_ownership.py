@@ -1,4 +1,4 @@
-"""Per-profile cloned voices (add-on 1.6.0, BUILD-PLAN-v2 1.12), against the fake 4.0 host.
+"""Per-profile cloned voices (add-on 1.6.0), against the fake 4.0 host.
 
 The rule table: who lists / creates / renames / deletes / tries / downloads / defaults /
 publishes which clone, who may speak with it, what the purge removes, and what a host
@@ -629,7 +629,7 @@ def test_legacy_host_is_single_tenant_as_in_1_5(legacy):
 def test_legacy_host_status_lists_every_bot(legacy, no_models, monkeypatch):
     monkeypatch.setenv("DISPATCH_VOICE", "1")
     st = legacy.client.get("/api/voice/status").json()
-    assert set(st["bots"]) == {"sage", "swift", "nova", "alpha"}
+    assert set(st["bots"]) == {"sage", "swift", "nova", "milo"}
     assert st["host_profiles"] is False
 
 

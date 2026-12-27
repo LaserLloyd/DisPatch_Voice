@@ -1,4 +1,4 @@
-// The GPU rig in the client (ADDON-ENGINE §5): Settings › Voice "Use the GPU rig
+// The GPU rig in the client: Settings › Voice "Use the GPU rig
 // when available" with its status line, and the Voice lab's rig line and fields.
 // Every state renders; the token never reaches the page (the server never sends it).
 

@@ -138,7 +138,7 @@ def test_profile_ack_and_persona_hooks_fail_soft():
     assert registry.resolve_profile("sage") == "host" and registry.resolve_profile("x") is None
     assert len(registry.acks_for("host")) == 1 and registry.acks_for(None) is None
     # An extension's persona is used verbatim as the system section, with the
-    # driver's length/follow-up choice appended (T5's builder).
+    # driver's length/follow-up choice appended (the builder).
     instr = persona.instructions_for("sage", "host", style="short", follow_up=False, backend="api", tags_ok=False)
     assert instr.system.startswith("Be brief.") and "two short sentences" in instr.system
     assert "Do not end with a question" in instr.system and instr.trailer == ""

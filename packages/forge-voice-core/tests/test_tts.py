@@ -17,7 +17,7 @@ def stream(text: str, step: int = 3) -> list[str]:
     return out + sp.flush()
 
 
-# ---- speakable (T5's normalise behind the host's name) -------------------- #
+# ---- speakable (the normalise behind the host's name) -------------------- #
 
 def test_plain_text_passes_through():
     assert speakable("Turn left in two hundred metres.") == "Turn left in two hundred metres."

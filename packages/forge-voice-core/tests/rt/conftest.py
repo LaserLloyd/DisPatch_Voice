@@ -1,4 +1,4 @@
-"""Fixtures for tests/rt/ (owner: track T4). The shared doubles are in the root
+"""Fixtures for tests/rt/. The shared doubles are in the root
 conftest (fake_ctx, fake_engines, b1a_frames, fixtures_dir) and tests/fakes.py.
 
 Here: a settable fake clock, a scripted recogniser for the tail STT, a fake

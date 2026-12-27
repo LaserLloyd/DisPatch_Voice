@@ -1,4 +1,4 @@
-"""CommitCursor: LRU/TTL, never backwards, persisted across a process restart (C-§B.3, A10)."""
+"""CommitCursor: LRU/TTL, never backwards, persisted across a process restart."""
 import os
 import stat
 import subprocess
@@ -166,7 +166,7 @@ def test_oversized_meta_is_dropped_not_fatal():
     assert e.upto == 5 and e.meta is None
 
 
-# --------------------------------------------------- unfinished utterances (T6-1) #
+# --------------------------------------------------- unfinished utterances #
 def test_open_utterance_rewinds_below_the_clients_rx_off():
     """Drop mid-utterance: the old session heard 0.5 s of it (rx_off past its start); the new
     session must hear it from its start, not from rx_off."""

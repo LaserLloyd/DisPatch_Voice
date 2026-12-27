@@ -1,4 +1,4 @@
-"""host/persona.py: the host's inputs to T5's builder — backend placement from
+"""host/persona.py: the host's inputs to the builder — backend placement from
 the context, the per-bot follow-up default, tag capability of the target
 voice, the extension persona seam, the interruption note."""
 from __future__ import annotations
@@ -83,7 +83,7 @@ def test_interruption_note_in_both_placements_and_caps(host_env):
     assert "previous reply was cut off" not in empty.system
 
 
-# ---- FR-works 3: the voice that actually speaks decides the tags -------------- #
+# ---- the voice that actually speaks decides the tags -------------- #
 
 class _Cloned:
     """The cloned-voice engine's shape: tags on."""
@@ -110,7 +110,7 @@ def _with_builtin_default(monkeypatch):
 
 
 def test_default_voice_on_a_kokoro_box_gets_no_tags(host_env, monkeypatch):
-    """The live box: Kokoro behind Chatterbox, no cloned default. "No voice" is spoken
+    """A Kokoro box: Kokoro behind Chatterbox, no cloned default. "No voice" is spoken
     by Kokoro af_heart, so the prompt must not invite [laugh] (it was read aloud)."""
     from dispatch_voice.host import routes
     _with_builtin_default(monkeypatch)
@@ -140,7 +140,7 @@ def test_a_declared_tagless_fallback_does_not_switch_tags_off_for_clones(host_en
 
 
 def test_owner_and_persona_flags_reach_the_builder(host_env, monkeypatch):
-    """FR-works 12: an advisor's voice section names its owner; an API bot with no
+    """an advisor's voice section names its owner; an API bot with no
     persona of its own gets the warm conversational manner, one with a persona keeps it."""
     from types import SimpleNamespace
 
@@ -165,7 +165,7 @@ def test_owner_and_persona_flags_reach_the_builder(host_env, monkeypatch):
 
 
 def test_spoken_rules_never_send_the_listener_to_the_chat(host_env):
-    """FR-works 11: "nothing you write is seen on a screen" and "say the details are
+    """"nothing you write is seen on a screen" and "say the details are
     in the chat" contradicted each other; a hands-free listener is never sent to a screen."""
     instr = persona.instructions_for("swift", None, tags_ok=False)
     assert "nothing you write is seen on a screen" in instr.system

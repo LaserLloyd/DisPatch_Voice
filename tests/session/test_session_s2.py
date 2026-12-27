@@ -1,4 +1,4 @@
-"""Session hub, slice 2 (SPEC §14 T3 (2)): `seq` at enqueue, `sid`, `say` /
+"""Session hub: `seq` at enqueue, `sid`, `say` /
 `say_end`, text mode, the acknowledgement timing gate and tool lines, the
 role-play rendering with the narrator voice, heard bookkeeping with the
 abort → `note_heard` order, the interruption note in the next instructions,
@@ -238,7 +238,7 @@ async def test_mode_change_applies_at_the_next_sentence():
         await pause(0.002)
     ws.push_json({"type": "link", "mode": "text", "why": "stall"})      # mid-sentence
     # (3000 chunks: on a loaded box sentence 1 takes a while to finish — wait for the
-    # result, not a fixed 0.6 s: review-T3s3 #13)
+    # result, not a fixed 0.6 s)
     assert await wait_until(lambda: len(ws.json_of("say")) >= 3 and s._say_q.empty() and not s._tts_busy)
     await settle(10)
     audio_seqs = {m["seq"] for m in ws.json_of("audio")}
@@ -455,7 +455,7 @@ async def test_interruption_runs_abort_then_the_exact_heard_then_note_heard():
 
 async def test_without_any_heard_frame_the_sentence_being_sent_is_the_cut():
     """A 2.1 client never sends `heard`: no wait, the piece being streamed is
-    assumed unheard (everything before it heard) — SPEC §10."""
+    assumed unheard (everything before it heard)."""
     host = Host(abort_row="a-partial")
     s, ws, _, _ = make([[SpeechStart()], [utterance()]], stt="stop, what about tomorrow",
                        host=host, tts=PacedTTS(chunks=200))
@@ -472,7 +472,7 @@ async def test_without_any_heard_frame_the_sentence_being_sent_is_the_cut():
 
 async def test_note_heard_is_deferred_until_the_row_has_an_id():
     """A gateway bot: abort returns None and the reply's id is provisional until
-    stream_done maps it (A7)."""
+    stream_done maps it."""
     host = Host(abort_row=None)
     s, ws, _, _ = make([[SpeechStart()], [utterance()]], stt="hold on, what about tomorrow",
                        host=host, tts=PacedTTS(chunks=200))
@@ -582,7 +582,6 @@ async def test_heard_frames_are_validated_and_do_not_crash():
 
 def test_the_heard_wait_is_the_contract_value():
     # The render queue's gate is "no voice chat open" (host/acks._busy reads
-    # ws._SESSIONS); the session's own is_busy() was dead code and is gone
-    # (review-T3s2 #8).
+    # ws._SESSIONS); the session's own is_busy() was dead code and is gone.
     assert vs.HEARD_WAIT_S == 1.5
     assert not hasattr(VoiceSession, "is_busy")

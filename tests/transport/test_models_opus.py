@@ -1,4 +1,4 @@
-"""Parakeet transcribes the Opus uplink like PCM (SPEC §5.1: WER 0.0 at 16 and 12 kbps).
+"""Parakeet transcribes the Opus uplink like PCM (WER 0.0 at 16 and 12 kbps).
 
 Model-backed: skips without ``onnx_asr`` or the Parakeet models. Run it under the
 box-wide models lock::

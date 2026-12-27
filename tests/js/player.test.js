@@ -1,7 +1,7 @@
-// T8: voice-player-worklet.js — the `drive-player` ring: resampling, sample-accurate
+// voice-player-worklet.js — the `drive-player` ring: resampling, sample-accurate
 // pause/resume/rewind, played/underrun/idle, the priority + ack-cut rule, gens, prebuffer,
-// and the main-thread helpers (optimistic duck restore, heard ms) (contracts C-§E.2, C.3,
-// C.4 `resume {rewind}`, SPEC §4.6, §6.2, §10; hardening L11, feasibility M2).
+// and the main-thread helpers (optimistic duck restore, heard ms) (C.3,
+// C.4 `resume {rewind}`).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -98,7 +98,7 @@ test('resume without a pause is ignored (never rewinds a sentence that is playin
   assert.equal(idx(render(core, 128)[0]), 4096);
 });
 
-test('a late resume {rewind} right after an in-place resume still rewinds; never later, never another seq (review M3)', () => {
+test('a late resume {rewind} right after an in-place resume still rewinds; never later, never another seq ', () => {
   // duck off (→ resume in place) then resume {rewind: true}
   const core = new PlayerCore(fakePort(), RATE);
   push(core, { pcm: ramp(96000) });
@@ -131,7 +131,7 @@ test('a late resume {rewind} right after an in-place resume still rewinds; never
   assert.ok(idx(render(next, 128)[0]) > 4000, 'seq 2 keeps playing');
 });
 
-test('end after a drain is the end, not a hole: no underrun, idle {ended: true} follows (review M2)', () => {
+test('end after a drain is the end, not a hole: no underrun, idle {ended: true} follows ', () => {
   const cases = [[24000, 48000], [48000, 44100], [48000, 48000]];
   for (const [inRate, ctxRate] of cases) {
     const port = fakePort();
@@ -155,7 +155,7 @@ test('end after a drain is the end, not a hole: no underrun, idle {ended: true} 
   assert.equal(port.of('underrun').length, 1);
 });
 
-test('end on audio_end and again on the next say: the second end is harmless (amendment T6-2)', () => {
+test('end on audio_end and again on the next say: the second end is harmless ', () => {
   const port = fakePort();
   const core = new PlayerCore(port, RATE);
   core.onMessage({ type: 'push', gen: 1, seq: 1, kind: 'reply', rate: 24000, pcm: new Float32Array(12000).fill(0.3) });
@@ -397,7 +397,7 @@ test('heard.played_ms subtracts outputLatency (fallback baseLatency) and clamps 
   assert.equal(heardPlayedMs(5000, { outputLatency: 0.1 }, 3000), 3000);
 });
 
-test('duck restore waits max(700, 400 + RTT EWMA) ms (hardening L11)', () => {
+test('duck restore waits max(700, 400 + RTT EWMA) ms ', () => {
   assert.equal(duckRestoreMs(0), 700);
   assert.equal(duckRestoreMs(214), 700);
   assert.equal(duckRestoreMs(566), 966);
@@ -420,7 +420,7 @@ test('optimistic duck: echo guard, restore timer from RTT, at most twice per rep
   assert.equal(d.state, 'local');
   clock.advance(1);
   assert.equal(d.state, 'none');
-  // 966 ms > 800 ms: the restore rewinds, like the server's `resume` would (review L4).
+  // 966 ms > 800 ms: the restore rewinds, like the server's `resume` would.
   assert.deepEqual(calls.splice(0), [['apply', false, { rewind: true, timeout: true }], ['notify', false]]);
   // Second duck; the server confirms with `duck {on}` → the timer no longer restores.
   assert.equal(d.onSpeech(true), true);
@@ -466,7 +466,7 @@ test('optimistic duck: two echo_ignored verdicts in a row turn it off; a real tu
   assert.deepEqual(calls, [true, false]);
 });
 
-test('optimistic duck: `duck off` then `resume {rewind}` still reaches the player with the rewind (review M3)', () => {
+test('optimistic duck: `duck off` then `resume {rewind}` still reaches the player with the rewind ', () => {
   const clock = fakeClock();
   const calls = [];
   const d = createOptimisticDuck({ apply: (on, info) => calls.push([on, info]), rtt: () => 300, now: clock.now, setTimer: clock.setTimer, clearTimer: clock.clearTimer });
@@ -478,7 +478,7 @@ test('optimistic duck: `duck off` then `resume {rewind}` still reaches the playe
   clock.advance(1200);
   d.onServerDuck(false);
   assert.equal(d.onResume(true), false, 'the duck was already over');
-  // This side paused 1.45 s ago (> 800 ms): `duck off` already rewinds (FR-works 9),
+  // This side paused 1.45 s ago (> 800 ms): `duck off` already rewinds,
   // and the server's late `resume {rewind}` is a no-op on top of it.
   assert.deepEqual(calls, [[true, {}], [false, { rewind: true }], [false, { rewind: true }]]);
   // Through the real player core: the late rewind restarts the sentence.
@@ -513,9 +513,9 @@ test('registers as drive-player and renders through process()', async () => {
   }
 });
 
-// ---- review T8 round 2
+// ---- queue edge cases
 
-test('the client passes an Int16Array through (the worklet scales it); end to end it plays at ±0.5 (review r2 L1)', () => {
+test('the client passes an Int16Array through (the worklet scales it); end to end it plays at ±0.5 ', () => {
   const sent = [];
   const port = { postMessage: (m, tr) => sent.push([m, tr]), onmessage: null };
   const client = createPlayerClient(port);
@@ -538,7 +538,7 @@ test('the client passes an Int16Array through (the worklet scales it); end to en
   assert.deepEqual(Array.from(sent[2][0].pcm), [0.25, -0.25]);
 });
 
-test('a zero-length push creates nothing and never wedges the queue (review r2 L2)', () => {
+test('a zero-length push creates nothing and never wedges the queue ', () => {
   const port = fakePort();
   const core = new PlayerCore(port, RATE);
   push(core, { seq: 1, pcm: new Float32Array(0) });
@@ -552,7 +552,7 @@ test('a zero-length push creates nothing and never wedges the queue (review r2 L
   assert.equal(core.items.length, 0);
 });
 
-test('an ended item that never got a sample is finished, not waited on (review r2 L2)', () => {
+test('an ended item that never got a sample is finished, not waited on ', () => {
   const port = fakePort();
   const core = new PlayerCore(port, RATE);
   // Build the state directly: same-rate items have no resampler tail, so `end` adds nothing.
@@ -568,7 +568,7 @@ test('an ended item that never got a sample is finished, not waited on (review r
   assert.deepEqual(port.of('idle').map((i) => [i.seq, i.ended]), [[2, true]]);
 });
 
-test('a straggler chunk for a finished or fading sentence is dropped, never played after the next one (review r2 L5)', () => {
+test('a straggler chunk for a finished or fading sentence is dropped, never played after the next one ', () => {
   const port = fakePort();
   const core = new PlayerCore(port, RATE);
   push(core, { seq: 1, pcm: new Float32Array(9600).fill(0.3) });
@@ -592,7 +592,7 @@ test('a straggler chunk for a finished or fading sentence is dropped, never play
   assert.deepEqual(c2.items.map((i) => i.seq), [6]);
 });
 
-test('the finished-sentence memory is bounded, forgets older gens, and clears on reset (review r2 L5)', () => {
+test('the finished-sentence memory is bounded, forgets older gens, and clears on reset ', () => {
   const core = new PlayerCore(fakePort(), RATE);
   for (let s = 1; s <= 100; s++) {
     push(core, { seq: s, pcm: new Float32Array(16).fill(0.1) });
@@ -611,7 +611,7 @@ test('the finished-sentence memory is bounded, forgets older gens, and clears on
   assert.equal(core.items.length, 1);
 });
 
-test('optimistic duck: reset() on a new socket ends a server duck, restores the gain, keeps the echo verdicts (review r2 M3)', () => {
+test('optimistic duck: reset() on a new socket ends a server duck, restores the gain, keeps the echo verdicts ', () => {
   const clock = fakeClock();
   const calls = [];
   const d = createOptimisticDuck({ apply: (on, info) => calls.push([on, info]), notify: (on) => calls.push(['notify', on]), rtt: () => 200, now: clock.now, setTimer: clock.setTimer, clearTimer: clock.clearTimer });
@@ -638,7 +638,7 @@ test('optimistic duck: reset() on a new socket ends a server duck, restores the 
   assert.equal(d.disabled, true);
 });
 
-test('optimistic duck: the rewind follows THIS side\'s pause, not the server\'s later duck (FR-works 9)', () => {
+test('optimistic duck: the rewind follows THIS side\'s pause, not the server\'s later duck ', () => {
   // "Uh-huh" over a reply: the phone paused at +185 ms, the server's duck came at
   // +500 ms, and the server resumed at +1269 ms with rewind false (it saw 0.77 s).
   // The listener's player was paused 1.08 s, over the 800 ms rule: restart the sentence.

@@ -182,7 +182,7 @@ async def test_other_threads_users_and_sub_rows_are_not_spoken():
 
 async def test_progress_frames_are_ignored_for_now():
     """B.1a passes `progress` through the tap; until the tool-status lines
-    (slice 2) it is neither spoken nor an error."""
+    it is neither spoken nor an error."""
     s, ws, tts, _ = make_session([])
     task = asyncio.create_task(s.run())
     ws.push_json({"type": "start"})
@@ -208,7 +208,7 @@ async def test_replace_chunks_do_not_duplicate_speech():
 
 
 async def test_user_speech_while_speaking_ducks_then_barges_in_once_words_are_real():
-    """H3: speech over the reply only DUCKS it; the reply is cut (and the run
+    """speech over the reply only DUCKS it; the reply is cut (and the run
     aborted) once the transcript proves it is the driver, not our echo."""
     aborted = []
 
@@ -245,7 +245,7 @@ async def test_user_speech_while_speaking_ducks_then_barges_in_once_words_are_re
 
 
 async def test_echo_over_the_reply_unducks_and_never_aborts():
-    """H3: our own voice leaking into the mic must not kill the reply."""
+    """our own voice leaking into the mic must not kill the reply."""
     aborted = []
 
     async def abort(tid):
@@ -415,7 +415,7 @@ async def test_resume_within_window_merges_into_one_message():
     s.on_app_frame({"type": "message", "thread_id": THREAD,
                     "message": {"id": "a2", "role": "assistant", "content": "Done, brakes it is."}})
     await asyncio.sleep(1.2); await settle()
-    # (M1 may have STARTED synthesising the early reply during the hold; it
+    # (the session may have STARTED synthesising the early reply during the hold; it
     # must never have been sent.)
     assert [m["text"] for m in ws.json_of("audio") if m["kind"] == "reply" and m["chunk"] == 0] \
         == ["Done, brakes it is."]
@@ -429,7 +429,7 @@ async def test_reply_is_held_during_merge_window_then_spoken():
     s.on_app_frame({"type": "message", "thread_id": THREAD,
                     "message": {"id": "a1", "role": "assistant", "content": "It is three o'clock."}})
     await settle()
-    # M1: synthesis starts at once, but nothing is SENT inside the 1 s window.
+    # synthesis starts at once, but nothing is SENT inside the 1 s window.
     assert tts.said == ["It is three o'clock."]
     assert not [m for m in ws.json_of("audio") if m["kind"] == "reply"]
     await asyncio.sleep(1.1); await settle()
@@ -509,7 +509,7 @@ async def test_reply_audio_streams_in_chunks_with_one_seq():
 # --------------------------------------------------------------------------- #
 
 async def test_audio_and_control_frames_slide_the_session_idle_window():
-    """H1: a chat longer than the idle lock must not lock mid-sentence."""
+    """a chat longer than the idle lock must not lock mid-sentence."""
     touches = []
     clock = {"t": 0.0}
     s, ws, tts, _ = make_session([], touch=lambda: touches.append(clock["t"]))
@@ -530,7 +530,7 @@ async def test_audio_and_control_frames_slide_the_session_idle_window():
 
 
 async def test_speaking_survives_playback_done_while_next_sentence_synthesises():
-    """M6: the client drains sentence 1 while sentence 2 is still streaming in.
+    """the client drains sentence 1 while sentence 2 is still streaming in.
     `speaking` must stay on, or our own voice counts as a barge-in."""
     s, ws, tts, _ = make_session([])
     task = asyncio.create_task(s.run())
@@ -556,7 +556,7 @@ async def test_speaking_survives_playback_done_while_next_sentence_synthesises()
 
 
 async def test_crashed_worker_sends_error_and_ends_session():
-    """M7: a worker exception must not leave a zombie "Listening" session."""
+    """a worker exception must not leave a zombie "Listening" session."""
     class Boom(ScriptedDetector):
         def feed(self, pcm):
             raise RuntimeError("detector exploded")

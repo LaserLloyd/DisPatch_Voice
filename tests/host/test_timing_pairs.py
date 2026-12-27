@@ -3,7 +3,7 @@
 The acknowledgement line (server, ``ack_after_s`` after ``eot``) has to reach the
 phone INSIDE the client's turn-end tone hold (``drive.js EOT_TONE_HOLD_MS``), or
 every acknowledged turn makes two sounds — the tone, then the line. At 0.7 s
-against a 650 ms hold both played, 50 ms apart, on every acked turn (FR-works 5).
+against a 650 ms hold both played, 50 ms apart, on every acked turn.
 The pair is pinned here with 100 ms of network headroom.
 """
 import re

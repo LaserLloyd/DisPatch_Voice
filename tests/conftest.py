@@ -105,8 +105,8 @@ def store(tmp_path, engine):
 
 
 # --------------------------------------------------------------------------- #
-# v3 shared fixtures (C-§G; owned by T0 — tracks add their own tests/<area>/conftest.py
-# and never edit this file without a note to T0). The doubles live in tests/fakes.py.
+# v3 shared fixtures (each area adds its own tests/<area>/conftest.py
+# for anything local). The doubles live in tests/fakes.py.
 # --------------------------------------------------------------------------- #
 
 # Each track's legacy copies (byte-identical from DisPatch @ e8a5f75, still importing
@@ -117,7 +117,7 @@ collect_ignore_glob = ["*/legacy/*"]
 @pytest.fixture
 def fake_ctx(tmp_path):
     """A FakeContext (ExtensionContext stand-in) over tmp_path, with four bots:
-    sage (advisor), swift (api), nova (gateway), alpha (safe) and thread `t-voice-1` on sage."""
+    sage (advisor), swift (api), nova (gateway), milo (safe) and thread `t-voice-1` on sage."""
     from fakes import FakeContext
 
     ctx = FakeContext(tmp_path / "data")

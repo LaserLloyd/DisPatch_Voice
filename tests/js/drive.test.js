@@ -1,6 +1,6 @@
-// The voice chat screen (owner: track T7): the pure half of drive.js (ported
+// The voice chat screen: the pure half of drive.js (ported
 // from the pre-split suite, DisPatch e8a5f75 frontend/tests/drive.test.js) plus the v3
-// behaviours of SPEC §7.4 driven through the real overlay under jsdom with a
+// behaviours driven through the real overlay under jsdom with a
 // fake AudioContext, microphone and WebSocket:
 //   Pause pauses only the mic ("Paused — still speaking"), one sound per turn
 //   end (800 ms), first-run hint ×3 / English-only, "Got it — go on?" ≥ 600 ms,
@@ -67,7 +67,7 @@ test('driveAllowed on a locked device (1.3.3): a safe bot yes, anything else no'
   assert.equal(driveAllowed({ locked: true, voiceOff: true, thread, bot: { safe: true }, secure: true }).whyKey, 'drive.button_voice_off');
 });
 
-test('backoff: 0.5 s doubling to 8 s, then every 15 s once waiting; give up after 15 min (§5.5)', () => {
+test('backoff: 0.5 s doubling to 8 s, then every 15 s once waiting; give up after 15 min ', () => {
   const seq = [];
   let b = 0;
   for (let i = 0; i < 7; i++) { b = nextBackoff(b); seq.push(b); }
@@ -126,7 +126,7 @@ test('heartbeat: a ping every 2 s; dead after 8 s, or 4 × the RTT once it is ab
   assert.equal(dead, 1, 'not dead at 9 s on a 3 s RTT');
 });
 
-test('heartbeat: before `ready` the server is loading models — no drop until PRE_READY_MS (review L2)', () => {
+test('heartbeat: before `ready` the server is loading models — no drop until PRE_READY_MS ', () => {
   let now = 0;
   const sent = [];
   let dead = 0;
@@ -193,7 +193,7 @@ test('first-run tip: three opens per device; the first open in another UI langua
   assert.equal(firstRunTipKey(0, 'en-GB'), 'drive.first_run_hint');
 });
 
-test('link notice: which voice replies come in while degraded (§7.4)', () => {
+test('link notice: which voice replies come in while degraded ', () => {
   assert.equal(linkNoticeKey(false, 'phone'), null);
   assert.equal(linkNoticeKey(true, 'phone', true), 'drive.link_phone');
   assert.equal(linkNoticeKey(true, 'phone', false), 'drive.link_text');
@@ -201,7 +201,7 @@ test('link notice: which voice replies come in while degraded (§7.4)', () => {
   assert.equal(linkNoticeKey(true, 'text'), 'drive.link_text');
 });
 
-test('one sound per turn end: the eot tone waits 800 ms and an ack or first sentence drops it (M1, FR-works 5)', () => {
+test('one sound per turn end: the eot tone waits 800 ms and an ack or first sentence drops it ', () => {
   const timers = new Map();
   let id = 0;
   const setT = (fn, ms) => { timers.set(++id, { fn, ms }); return id; };
@@ -219,7 +219,7 @@ test('one sound per turn end: the eot tone waits 800 ms and an ack or first sent
   assert.equal(played, 1);
 });
 
-test('hang up when quiet: quiet_check after N minutes, hang-up 20 s later unless someone speaks (A9)', () => {
+test('hang up when quiet: quiet_check after N minutes, hang-up 20 s later unless someone speaks ', () => {
   let now = 0;
   const events = [];
   const q = createQuietTimer({ minutes: 5, now: () => now, onCheck: () => events.push('check'), onHangup: () => events.push('hangup') });
@@ -228,7 +228,7 @@ test('hang up when quiet: quiet_check after N minutes, hang-up 20 s later unless
   now = 300000; assert.equal(q.tick(), 'check');
   now = 310000; assert.equal(q.tick(), null);
   q.activity();                                    // the server speaking "Still there?" itself
-  assert.equal(q.checking, true, 'bot-side activity never answers the check (review M3)');
+  assert.equal(q.checking, true, 'bot-side activity never answers the check ');
   q.heard();                                       // "Still there?" — "Yes."
   assert.equal(q.checking, false);
   now = 330000; assert.equal(q.tick(), null);
@@ -242,7 +242,7 @@ test('hang up when quiet: quiet_check after N minutes, hang-up 20 s later unless
   assert.equal(never.tick(), null);
 });
 
-test('hang up when quiet: with the microphone paused it hangs up without asking (review L5)', () => {
+test('hang up when quiet: with the microphone paused it hangs up without asking ', () => {
   let now = 0;
   const events = [];
   const q = createQuietTimer({ minutes: 5, now: () => now, onCheck: () => events.push('check'), onHangup: () => events.push('hangup') });
@@ -271,7 +271,7 @@ test('error words: turn errors, codes, and 2.1.0 English messages', () => {
   assert.equal(errorFrameKey({ message: 'Speech synthesis failed.' }), 'drive.err_tts');
 });
 
-test('timings line reads as sentences in the UI language, no middle dots (1.0.1, audit L12)', dom, () => withDom(async () => {
+test('timings line reads as sentences in the UI language, no middle dots (1.0.1)', dom, () => withDom(async () => {
   const times = { heard: 420, first: 1600, link: { rtt_ms: 420.4, down_kbps: 31, mode: 'phone' } };
   for (const [lang, want] of [
     ['en', 'Heard in 420 ms. Reply started in 1.6 s. 420 ms, 31 kbps, phone voice.'],
@@ -288,7 +288,7 @@ test('timings line reads as sentences in the UI language, no middle dots (1.0.1,
   }
 }));
 
-test('locales: the stock voice and the default voice are two different words in every language (1.0.1, audit L14)', () => {
+test('locales: the stock voice and the default voice are two different words in every language (1.0.1)', () => {
   for (const lang of ['en', 'de', 'es', 'fr', 'pt', 'ja', 'zh', 'ar']) {
     const b = loadBundle(lang);
     assert.notEqual(b.drive.default_voice, b.drive.voice_stock, `${lang}: drive.default_voice vs drive.voice_stock`);
@@ -316,7 +316,7 @@ test('timings line: heard / first audio, plus the link line when the server sent
   assert.equal(getLastMetrics().speculation.started, 2, 'merged, not replaced');
 });
 
-test('history: the shell\'s history.push when present (C-§E.1), else the browser\'s', () => {
+test('history: the shell\'s history.push when present, else the browser\'s', () => {
   const calls = [];
   const pop = pushHistory({ push: (tag, onBack) => { calls.push(tag); return () => calls.push('pop'); } }, () => {});
   assert.deepEqual(calls, ['voice']);
@@ -602,7 +602,7 @@ test('overlay: the Type button still switches the mic off at once and tells the 
   }, world.globals);
 });
 
-test('overlay: Pause sends ONLY `pause`; a playing reply finishes under "Paused — still speaking"; the tap interrupts (M7)', dom, async () => {
+test('overlay: Pause sends ONLY `pause`; a playing reply finishes under "Paused — still speaking"; the tap interrupts ', dom, async () => {
   const world = fakeAudioWorld();
   await withDom(async () => {
     const o = await openOverlay(world);
@@ -707,7 +707,7 @@ test('overlay: "Got it — go on?" only for holds ≥ 600 ms; live captions dim 
   }, world.globals);
 });
 
-test('overlay: All settings… opens Settings over the voice chat with the mic paused — the socket stays (L8)', dom, async () => {
+test('overlay: All settings… opens Settings over the voice chat with the mic paused — the socket stays ', dom, async () => {
   const world = fakeAudioWorld();
   await withDom(async () => {
     let opened = 0;
@@ -763,7 +763,7 @@ test('overlay: speaking after "Still there?" keeps the voice chat open', dom, as
   }, world.globals);
 });
 
-test('overlay: the server speaking "Still there?" does not cancel its own check (review M3)', dom, async (t) => {
+test('overlay: the server speaking "Still there?" does not cancel its own check ', dom, async (t) => {
   const world = fakeAudioWorld();
   await withDom(async () => {
     localStorage.setItem('dispatch-drive', JSON.stringify({ v: 3, hangupQuietMin: 5, firstRunOpens: 3 }));
@@ -786,7 +786,7 @@ test('overlay: the server speaking "Still there?" does not cancel its own check 
   }, world.globals);
 });
 
-test('overlay: with the microphone paused, Hang up when quiet ends the chat without asking (review L5)', dom, async (t) => {
+test('overlay: with the microphone paused, Hang up when quiet ends the chat without asking ', dom, async (t) => {
   const world = fakeAudioWorld();
   await withDom(async () => {
     localStorage.setItem('dispatch-drive', JSON.stringify({ v: 3, hangupQuietMin: 5, firstRunOpens: 3 }));
@@ -806,7 +806,7 @@ test('overlay: with the microphone paused, Hang up when quiet ends the chat with
   }, world.globals);
 });
 
-test('overlay: a reply after a reconnect shows its captions although its seq repeats (review L1)', dom, async (t) => {
+test('overlay: a reply after a reconnect shows its captions although its seq repeats ', dom, async (t) => {
   const world = fakeAudioWorld();
   await withDom(async () => {
     localStorage.setItem('dispatch-drive', JSON.stringify({ v: 3, firstRunOpens: 3 }));
@@ -814,7 +814,7 @@ test('overlay: a reply after a reconnect shows its captions although its seq rep
     const o = await openOverlay(world);
     try {
       o.ws.msg({ type: 'ready', proto: 3, sid: 'aaaa', sample_rate_in: 16000 });
-      sayWithAudio(o.ws, { seq: 1, text: 'Alpha one.', mid: 'm1' });
+      sayWithAudio(o.ws, { seq: 1, text: 'First line.', mid: 'm1' });
       o.ws.msg({ type: 'say_end', gen: 0, message_id: 'm1', last_seq: 1 });
       world.render(300);
       o.ws.drop(1006);
@@ -823,18 +823,18 @@ test('overlay: a reply after a reconnect shows its captions although its seq rep
       assert.notEqual(ws, o.ws, 'reconnected');
       ws.open();
       ws.msg({ type: 'ready', proto: 3, sid: 'bbbb', sample_rate_in: 16000 });
-      sayWithAudio(ws, { seq: 1, text: 'Beta two.', mid: 'm2' });
+      sayWithAudio(ws, { seq: 1, text: 'Second line.', mid: 'm2' });
       world.render(150);
       const lines = [...document.querySelectorAll('.drive-sentence')].map((n) => n.textContent.trim());
-      assert.deepEqual(lines, ['Alpha one.', 'Beta two.']);
+      assert.deepEqual(lines, ['First line.', 'Second line.']);
       // The same session re-sending a sentence is still shown once.
-      ws.msg({ type: 'say', gen: 0, seq: 1, text: 'Beta two.', kind: 'reply', message_id: 'm2', t: 1 });
+      ws.msg({ type: 'say', gen: 0, seq: 1, text: 'Second line.', kind: 'reply', message_id: 'm2', t: 1 });
       assert.equal(document.querySelectorAll('.drive-sentence').length, 2);
     } finally { t.mock.timers.reset(); o.d.close({ quiet: true }); o.restore(); }
   }, world.globals);
 });
 
-test('overlay: a reply resumed after a drop restarts the cut sentence on the SAME caption line (§5.5, no repeat on screen)', dom, async (t) => {
+test('overlay: a reply resumed after a drop restarts the cut sentence on the SAME caption line (no repeat on screen)', dom, async (t) => {
   const world = fakeAudioWorld();
   await withDom(async () => {
     localStorage.setItem('dispatch-drive', JSON.stringify({ v: 3, firstRunOpens: 3 }));
@@ -870,7 +870,7 @@ test('overlay: a reply resumed after a drop restarts the cut sentence on the SAM
   }, world.globals);
 });
 
-test('overlay: a slow model load (no `ready` for 12 s) is not a dead link (review L2)', dom, async (t) => {
+test('overlay: a slow model load (no `ready` for 12 s) is not a dead link ', dom, async (t) => {
   const world = fakeAudioWorld();
   await withDom(async () => {
     t.mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'], now: 4_000_000 });
@@ -908,7 +908,7 @@ test('overlay: a slow model load (no `ready` for 12 s) is not a dead link (revie
   }, world.globals);
 });
 
-test('overlay: Follow-up back to "the bot\'s default" tells the open session with null, once (review L4, Amendment T7a-7)', dom, async () => {
+test('overlay: Follow-up back to "the bot\'s default" tells the open session with null, once ', dom, async () => {
   const world = fakeAudioWorld();
   await withDom(async () => {
     localStorage.setItem('dispatch-drive', JSON.stringify({ v: 3, firstRunOpens: 3 }));
@@ -925,7 +925,7 @@ test('overlay: Follow-up back to "the bot\'s default" tells the open session wit
   }, world.globals);
 });
 
-test('overlay: the Voice lab\'s Reset reaches the open session once as start.rt.learned_reset (T7a-6)', dom, async () => {
+test('overlay: the Voice lab\'s Reset reaches the open session once as start.rt.learned_reset ', dom, async () => {
   const world = fakeAudioWorld();
   await withDom(async () => {
     localStorage.setItem('dispatch-drive', JSON.stringify({ v: 3, firstRunOpens: 3, learned: { probeMs: 300, holdMs: 700 } }));
@@ -942,7 +942,7 @@ test('overlay: the Voice lab\'s Reset reaches the open session once as start.rt.
   }, world.globals);
 });
 
-test('overlay: the quick sheet re-reads the roster before it shows "{Bot}\'s voice" (review L6)', dom, async () => {
+test('overlay: the quick sheet re-reads the roster before it shows "{Bot}\'s voice" ', dom, async () => {
   const world = fakeAudioWorld();
   await withDom(async () => {
     localStorage.setItem('dispatch-drive', JSON.stringify({ v: 3, firstRunOpens: 3 }));
@@ -962,7 +962,7 @@ test('overlay: the quick sheet re-reads the roster before it shows "{Bot}\'s voi
   }, world.globals);
 });
 
-test('overlay: a dropped link retries, says "Waiting for signal" after 60 s, and gets back to listening (§5.5)', dom, async (t) => {
+test('overlay: a dropped link retries, says "Waiting for signal" after 60 s, and gets back to listening ', dom, async (t) => {
   const world = fakeAudioWorld();
   await withDom(async () => {
     t.mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'], now: 2_000_000 });
@@ -1123,7 +1123,7 @@ test('overlay: the socket negotiates v3 (C.1): v=3, the voice chat\'s stream id,
   }, world.globals);
 });
 
-test('overlay: a slow link hands the reply to the phone voice and says so on the screen (§5.4, §7.4)', dom, async (t) => {
+test('overlay: a slow link hands the reply to the phone voice and says so on the screen ', dom, async (t) => {
   const world = fakeAudioWorld();
   const synth = fakeSynth([{ voiceURI: 'v-en', name: 'English', lang: 'en-US', localService: true, default: true }]);
   await withDom(async () => {
@@ -1156,7 +1156,7 @@ test('overlay: a slow link hands the reply to the phone voice and says so on the
   }, { ...world.globals, speechSynthesis: synth, SpeechSynthesisUtterance: FakeUtterance, performance: mockPerf() });
 });
 
-test('overlay: a duck shows "Hearing you" over a held reply; resume brings "Speaking" back (§4.6)', dom, async () => {
+test('overlay: a duck shows "Hearing you" over a held reply; resume brings "Speaking" back ', dom, async () => {
   const world = fakeAudioWorld();
   await withDom(async () => {
     const o = await openOverlay(world);
@@ -1195,7 +1195,7 @@ test('overlay: the picture tap stops a playing reply and the frame carries what 
   }, world.globals);
 });
 
-test('overlay: speech while waiting for signal gets "No signal. I\'ll send that…"; the reconnect start carries the cursor (§5.5)', dom, async (t) => {
+test('overlay: speech while waiting for signal gets "No signal. I\'ll send that…"; the reconnect start carries the cursor ', dom, async (t) => {
   const world = fakeAudioWorld();
   await withDom(async () => {
     localStorage.setItem('dispatch-drive', JSON.stringify({ v: 3, firstRunOpens: 3 }));
@@ -1276,10 +1276,10 @@ test('prefetchAudioWorklets: both worklet modules once, with the entry\'s ?v= (w
   assert.deepEqual(urls.map((u) => u.split('/').pop().split('?')[0]), ['voice-worklet.js', 'voice-player-worklet.js']);
 });
 
-// ------------------------------------------ review T7b round 2: overlay regressions ---
+// ------------------------------------------ overlay regressions ---
 
 for (const variant of ['v3', 'v2']) {
-  test(`overlay (${variant}): after an Undo the next reply plays, is captioned and reports playback_done (review-T7b H2)`, dom, async (t) => {
+  test(`overlay (${variant}): after an Undo the next reply plays, is captioned and reports playback_done `, dom, async (t) => {
     const world = fakeAudioWorld();
     await withDom(async () => {
       localStorage.setItem('dispatch-drive', JSON.stringify({ v: 3, firstRunOpens: 3 }));
@@ -1317,7 +1317,7 @@ for (const variant of ['v3', 'v2']) {
   });
 }
 
-test('overlay: "Tap to continue" only when the server says it answers replay_last (review-T7b M1, Amendment T7a-6)', dom, async (t) => {
+test('overlay: "Tap to continue" only when the server says it answers replay_last ', dom, async (t) => {
   for (const cap of [false, true]) {
     const world = fakeAudioWorld();
     await withDom(async () => {
@@ -1352,13 +1352,13 @@ test('overlay: "Tap to continue" only when the server says it answers replay_las
 });
 
 
-// ------------------------------------------------ final-review fixes ---
+// ------------------------------------------------ overlay regressions ---
 
-test('pure: the server ending an idle chat (4002) hangs up without a retry (FR-hardening L3)', () => {
+test('pure: the server ending an idle chat (4002) hangs up without a retry ', () => {
   assert.deepEqual(reconnectDecision(4002, 'quiet'), { retry: false, reason: 'quiet' });
 });
 
-test('pure: hints follow the device settings (FR-ux L2) and the pinned-without-voice notice (L3)', () => {
+test('pure: hints follow the device settings and the pinned-without-voice notice ', () => {
   assert.equal(hintKey('connecting', {}), 'drive.hint_wait_tone');
   assert.equal(hintKey('connecting', { sounds: false }), 'drive.hint_wait_listening');
   assert.equal(firstRunTipKey(0, 'en'), 'drive.first_run_hint');
@@ -1370,7 +1370,7 @@ test('pure: hints follow the device settings (FR-ux L2) and the pinned-without-v
     'drive.button_voice_off', 'voice switched off says so, not "unlock DisPatch" (V3 #6)');
 });
 
-test('overlay: named "Voice chat with <bot>"; Mute / Unmute with no pressed state (FR-ux L8, M5)', dom, async () => {
+test('overlay: named "Voice chat with <bot>"; Mute / Unmute with no pressed state ', dom, async () => {
   const world = fakeAudioWorld();
   await withDom(async () => {
     const o = await openOverlay(world);
@@ -1390,7 +1390,7 @@ test('overlay: named "Voice chat with <bot>"; Mute / Unmute with no pressed stat
   }, world.globals);
 });
 
-test('overlay: with Captions off Undo is still on screen, under the state word (FR-ux M3)', dom, async () => {
+test('overlay: with Captions off Undo is still on screen, under the state word ', dom, async () => {
   const world = fakeAudioWorld();
   await withDom(async () => {
     saveDriveSettings(globalThis.localStorage, { captions: false });
@@ -1409,7 +1409,7 @@ test('overlay: with Captions off Undo is still on screen, under the state word (
 });
 
 for (const ending of ['busy', 'locked']) {
-  test(`overlay: "Low signal" does not survive the end of the chat (${ending}) (1.0.1, audit M3)`, dom, async (t) => {
+  test(`overlay: "Low signal" does not survive the end of the chat (${ending}) (1.0.1)`, dom, async (t) => {
     const world = fakeAudioWorld();
     const synth = fakeSynth([{ voiceURI: 'v-en', name: 'English', lang: 'en-US', localService: true, default: true }]);
     await withDom(async () => {
@@ -1441,7 +1441,7 @@ for (const ending of ['busy', 'locked']) {
   });
 }
 
-test('overlay: Mute and Unmute are announced on the tap, once, without waiting for the server (1.0.1, audit L10)', dom, async (t) => {
+test('overlay: Mute and Unmute are announced on the tap, once, without waiting for the server (1.0.1)', dom, async (t) => {
   const world = fakeAudioWorld();
   await withDom(async () => {
     localStorage.setItem('dispatch-drive', JSON.stringify({ v: 3, firstRunOpens: 3 }));
@@ -1476,7 +1476,7 @@ test('overlay: Mute and Unmute are announced on the tap, once, without waiting f
   }, world.globals);
 });
 
-test('overlay: replies shown as text appear even with Captions off; no "Low signal" for a pinned phone voice (FR-ux M2, L3)', dom, async () => {
+test('overlay: replies shown as text appear even with Captions off; no "Low signal" for a pinned phone voice ', dom, async () => {
   const world = fakeAudioWorld();
   await withDom(async () => {
     // "Always use the phone's voice" on a device that has none: every reply is text.
@@ -1498,7 +1498,7 @@ test('overlay: replies shown as text appear even with Captions off; no "Low sign
   }, world.globals);
 });
 
-test('overlay: a voice chat is activity for DisPatch\'s idle lock, plumbing is not (FR-works 1)', dom, async (t) => {
+test('overlay: a voice chat is activity for DisPatch\'s idle lock, plumbing is not ', dom, async (t) => {
   const world = fakeAudioWorld();
   t.mock.timers.enable({ apis: ['setInterval'] });
   await withDom(async () => {
@@ -1520,7 +1520,7 @@ test('overlay: a voice chat is activity for DisPatch\'s idle lock, plumbing is n
   }, world.globals);
 });
 
-test('overlay: the server ending a quiet chat (4002) hangs up with "Voice chat ended" (FR-hardening L3)', dom, async () => {
+test('overlay: the server ending a quiet chat (4002) hangs up with "Voice chat ended" ', dom, async () => {
   const world = fakeAudioWorld();
   await withDom(async () => {
     const toast = [];
@@ -1536,7 +1536,7 @@ test('overlay: the server ending a quiet chat (4002) hangs up with "Voice chat e
   }, world.globals);
 });
 
-test('overlay: the captions follow the sentence being spoken and pause after a manual scroll (FR-ux H1)', dom, async () => {
+test('overlay: the captions follow the sentence being spoken and pause after a manual scroll ', dom, async () => {
   const world = fakeAudioWorld();
   await withDom(async () => {
     const proto = window.HTMLElement.prototype;
@@ -1712,9 +1712,9 @@ test('overlay: a typed message over TYPED_MAX_CHARS is not sent and not lost —
 
 test('outputRoute / outputMenuModel: labels become routes; the saved sink is current, a gone one falls back to the first', () => {
   assert.equal(outputRoute('Headphones (Bluetooth)'), 'bluetooth');
-  assert.equal(outputRoute('AirPods Pro'), 'bluetooth');
+  assert.equal(outputRoute('Wireless Earbuds'), 'bluetooth');
   assert.equal(outputRoute('USB Headset'), 'headset');
-  assert.equal(outputRoute('Speakers (Realtek)'), 'speaker');
+  assert.equal(outputRoute('USB Speakers'), 'speaker');
   const opts = [{ value: '', label: 'System default' }, { value: 'bt1', label: 'Buds' }, { value: 'sp', label: 'Speakers' }];
   const rows = outputMenuModel(opts, 'bt1');
   assert.deepEqual(rows.map((r) => [r.route, r.current]), [['default', false], ['bluetooth', true], ['speaker', false]]);
@@ -1760,7 +1760,7 @@ test('overlay: with setSinkId the Output button lists the outputs; picking one s
     navigator.mediaDevices.enumerateDevices = async () => [
       { kind: 'audiooutput', deviceId: 'default', label: 'Default' },
       { kind: 'audiooutput', deviceId: 'bt1', label: 'Headphones (Bluetooth)' },
-      { kind: 'audiooutput', deviceId: 'sp1', label: 'Speakers (Realtek)' },
+      { kind: 'audiooutput', deviceId: 'sp1', label: 'USB Speakers' },
       { kind: 'audioinput', deviceId: 'm1', label: 'Mic' },
     ];
     try {
@@ -1770,7 +1770,7 @@ test('overlay: with setSinkId the Output button lists the outputs; picking one s
       openMenu(btn);
       await settle();
       const items = [...o.overlay.querySelectorAll('[role="menuitemradio"]')];
-      assert.deepEqual(items.map((b) => b.textContent.replace('✓', '').trim()), [EN.drive.device_default, 'Headphones (Bluetooth)', 'Speakers (Realtek)']);
+      assert.deepEqual(items.map((b) => b.textContent.replace('✓', '').trim()), [EN.drive.device_default, 'Headphones (Bluetooth)', 'USB Speakers']);
       assert.equal(items[0].getAttribute('aria-checked'), 'true');
       items[1].click();
       await settle();
@@ -2017,7 +2017,7 @@ test('overlay: with an output choice the menu lists Mute speaker first, then the
   const world = fakeAudioWorld();
   world.globals.AudioContext.prototype.setSinkId = async () => {};
   await withDom(async () => {
-    const o = await openOverlay(world, { devices: [{ kind: 'audiooutput', deviceId: 'default', label: 'Default' }, { kind: 'audiooutput', deviceId: 'sp1', label: 'Speakers (Realtek)' }] });
+    const o = await openOverlay(world, { devices: [{ kind: 'audiooutput', deviceId: 'default', label: 'Default' }, { kind: 'audiooutput', deviceId: 'sp1', label: 'USB Speakers' }] });
     try {
       const btn = o.overlay.querySelector('.drive-output');
       openMenu(btn); await settle();
@@ -2167,7 +2167,7 @@ test('overlay: T opens and closes the text box (muting first), O the Output menu
   await withDom(async () => {
     const o = await openOverlay(world, { devices: [
       { kind: 'audiooutput', deviceId: 'default', label: 'Default' },
-      { kind: 'audiooutput', deviceId: 'sp1', label: 'Speakers (Realtek)' },
+      { kind: 'audiooutput', deviceId: 'sp1', label: 'USB Speakers' },
     ] });
     try {
       const q = (s) => o.overlay.querySelector(s);

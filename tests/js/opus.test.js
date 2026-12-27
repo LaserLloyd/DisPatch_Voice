@@ -1,4 +1,4 @@
-// T8: opus-codec.js — WebCodecs Opus up/down with the PCM fallback (contracts C-§E.2, C.1, C.2).
+// opus-codec.js — WebCodecs Opus up/down with the PCM fallback (C.1, C.2).
 // WebCodecs does not exist in node; these fakes behave like Chrome's (asynchronous outputs, one
 // packet per 20 ms frame, 48 kHz decode). The real browser run is tests/js/browser/ (see
 // docs/voice-chat/audio-modules.md) against the server's libopus.
@@ -93,7 +93,7 @@ test('uplink: an encoder error falls back to PCM16 without losing a frame', asyn
   assert.equal(new Int16Array(sent[4].packets[0].buffer)[0], 6);
 });
 
-test('uplink: an encoder that goes silent (no output, no error) falls back to PCM within 2 s (review M6)', async () => {
+test('uplink: an encoder that goes silent (no output, no error) falls back to PCM within 2 s ', async () => {
   const { codecs } = fakeCodecs();
   class Mute extends codecs.AudioEncoder { encode() { if (this.state !== 'configured') throw new Error('nc'); } }
   const clock = fakeClock(0);
@@ -130,7 +130,7 @@ test('uplink: a main-thread hitch (a burst of queued frames) is not a stall', as
   assert.equal(sent.reduce((n, f) => n + f.packets.length, 0), 152);
 });
 
-test('uplink: flush() on an encoder whose flush never settles gives up after 2 s and sends PCM (review M6)', async () => {
+test('uplink: flush() on an encoder whose flush never settles gives up after 2 s and sends PCM ', async () => {
   const { codecs } = fakeCodecs();
   class Hang extends codecs.AudioEncoder { encode() {} flush() { return new Promise(() => {}); } }
   const clock = fakeClock(0);
@@ -253,9 +253,9 @@ test('downlink: reset() after a barge-in drops what the decoder still holds', as
   assert.deepEqual(pushes.map((p) => p.gen), [5]);
 });
 
-// ---- review T8 round 2
+// ---- decoder stalls
 
-test('downlink: a decoder that goes silent (no output, no error) is reported once within ~2.25 s (review r2 M2)', async () => {
+test('downlink: a decoder that goes silent (no output, no error) is reported once within ~2.25 s ', async () => {
   const { codecs } = fakeCodecs();
   class Mute extends codecs.AudioDecoder { decode() { if (this.state !== 'configured') throw new Error('nc'); } }
   const clock = fakeClock(0);
@@ -310,7 +310,7 @@ test('downlink: a burst bigger than the backstop, or a main-thread hitch, is not
   assert.equal(pushes.length, 632);
 });
 
-test('downlink: flush() on a decoder whose flush never settles gives up after 2 s (review r2 M2)', async () => {
+test('downlink: flush() on a decoder whose flush never settles gives up after 2 s ', async () => {
   const { codecs } = fakeCodecs();
   class Hang extends codecs.AudioDecoder { decode() {} flush() { return new Promise(() => {}); } }
   const clock = fakeClock(0);

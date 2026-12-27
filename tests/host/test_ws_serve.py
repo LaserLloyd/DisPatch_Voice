@@ -110,7 +110,7 @@ async def test_spoken_turn_lands_in_the_thread_and_the_reply_is_spoken(served, f
     ((tid, text), kw), = ctx.calls_to("submit_turn")
     assert (tid, text) == (THREAD, "what's the weather")
     assert kw["metadata"] == {"voice": True} and kw["thinking"] == "off"
-    # sage is the advisor: the instructions go in the system slot only (T5's wording).
+    # sage is the advisor: the instructions go in the system slot only (the wording).
     assert kw["instructions"].system.startswith("## Spoken replies") and kw["instructions"].trailer == ""
     assert "podcast host" not in kw["instructions"].system
     assert ws.json_of("ready")[0]["say"] is True and len(ws.json_of("ready")[0]["sid"]) == 16
@@ -225,11 +225,11 @@ async def test_voice_profile_lookup_failure_falls_back_to_the_default_voice(serv
 
 
 # --------------------------------------------------------------------------- #
-# Review fixes (review-T3s1 findings 1, 2, 3, 8)
+# Socket regressions
 # --------------------------------------------------------------------------- #
 
 async def test_ready_does_not_wait_for_the_power_hold(served, fake_engines, monkeypatch):
-    """Finding 1: the hold only makes the reply faster, so a slow (or wedged)
+    """The hold only makes the reply faster, so a slow (or wedged)
     power daemon must not delay `ready`. The acquire runs beside the session;
     the clean-up still waits for it before it releases, so the two never cross."""
     import threading
@@ -259,7 +259,7 @@ async def test_ready_does_not_wait_for_the_power_hold(served, fake_engines, monk
 
 
 async def test_a_raising_power_acquire_leaks_nothing(served, fake_engines, monkeypatch, caplog):
-    """Finding 2: an exploding holder must not take the subscription or the
+    """An exploding holder must not take the subscription or the
     session entry with it; the chat still runs and is cleaned up."""
     ctx, holds = served
 
@@ -294,7 +294,7 @@ async def test_a_failing_subscribe_runs_the_cleanup(served, fake_engines, monkey
 
 
 async def test_an_evicted_socket_ends_its_session_at_once(served, fake_engines):
-    """Finding 3 (amendment T1-1): when DisPatch's slot evicts this socket for
+    """When DisPatch's slot evicts this socket for
     a newer one of the same session, the add-on ends the session itself instead
     of waiting for a half-open phone's close handshake."""
     ctx, holds = served
@@ -313,7 +313,7 @@ async def test_a_socket_without_on_replaced_still_works(served, fake_engines):
     ctx, _ = served
     ws = fake_engines.FakeWS()
     sock = ctx.thread_socket(THREAD, ws=ws)
-    sock.on_replaced = None                         # a host that predates T1-1 (nothing callable)
+    sock.on_replaced = None                         # an older host without the callback (nothing callable)
     task = asyncio.create_task(ws_mod.serve(ws, sock))
     await settle(10)
     assert ws.json_of("ready")
@@ -323,7 +323,7 @@ async def test_a_socket_without_on_replaced_still_works(served, fake_engines):
 
 
 async def test_detector_load_failure_closes_1013_after_accept(served, fake_engines, monkeypatch):
-    """Finding 8: a corrupt VAD/Smart Turn model is the add-on's refusal
+    """A corrupt VAD/Smart Turn model is the add-on's refusal
     (1013 + reason), not a bare 1011 from DisPatch's handler guard."""
     ctx, holds = served
 
@@ -338,7 +338,7 @@ async def test_detector_load_failure_closes_1013_after_accept(served, fake_engin
 
 
 # --------------------------------------------------------------------------- #
-# review-T3s4 #4: a reconnect replaces the older session of the same voice chat
+# a reconnect replaces the older session of the same voice chat
 # --------------------------------------------------------------------------- #
 
 V3_QUERY = {"v": "3", "d": "dev-abcdef12", "s": "str-0123456789ab", "up": "pcm16", "down": "pcm16"}
