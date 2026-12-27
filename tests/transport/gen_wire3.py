@@ -1,4 +1,4 @@
-"""Regenerate tests/fixtures/wire3.json (owner: T6). Dev tool, not collected.
+"""Regenerate tests/fixtures/wire3.json. Dev tool, not collected.
 
     uv run python tests/transport/gen_wire3.py            # rewrite the fixture
     uv run python tests/transport/gen_wire3.py --check    # exit 1 if it would change
@@ -63,9 +63,9 @@ def build() -> dict:
     one_pkt = len(up_opus[0]).to_bytes(2, "little") + up_opus[0]
     down_hdr = bytes([3, 1, 0]) + (1).to_bytes(2, "little") + (1).to_bytes(4, "little") + (5).to_bytes(4, "little")
     return {
-        "$about": "Shared v3 binary-frame vectors (v3 contracts §C.2, §G), filled by T6 from "
-                  "dispatch_voice.transport.wire3 (tests/transport/gen_wire3.py). T6's Python tests and "
-                  "T8's JS tests read this same file. All integers little-endian. Uplink header 8 B: "
+        "$about": "Shared v3 binary-frame vectors, filled from "
+                  "dispatch_voice.transport.wire3 (tests/transport/gen_wire3.py). The Python tests and "
+                  "the JS tests read this same file. All integers little-endian. Uplink header 8 B: "
                   "0x03 codec flags off:u32 count; downlink header 14 B: 0x03 codec kind gen:u16 seq:u32 t:u32 "
                   "count; then count x (len:u16 + bytes). Packers mask off/seq/t to u32 and gen to u16.",
         "status": "filled",

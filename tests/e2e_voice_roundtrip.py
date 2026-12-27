@@ -12,7 +12,7 @@ Two hosts:
   ``setup(ctx)``, served by uvicorn from this environment. Everything on the
   add-on's side is real: the models, ``ws.serve``, the session, ``/api/voice``.
 * ``--host dispatch`` (``--backend DIR`` or ``DISPATCH_BACKEND``): the real
-  DisPatch (2.2.0+, with the extension host) started as the live unit starts
+  DisPatch (2.2.0+, with the extension host) started as a running install starts
   it — ``uv run --offline --with-editable <this checkout> uvicorn app.main:app``
   — with ONE API bot pointed at a stub LLM (tests/stub_llm.py) and
   ``DISPATCH_EXTENSIONS=dispatch_voice:EXTENSION``. No PIN is set, which
@@ -143,16 +143,16 @@ def start_fake_host(port: int, data: Path, *, power_hold: str | None = None) -> 
     return proc
 
 
-#: The live unit's uvicorn flags (SPEC §11 step 2): ``--ws-max-size`` and the ping
-#: timeout are load-bearing (hardening M5, the keepalive over a slow link).
+#: A running install's uvicorn flags: ``--ws-max-size`` and the ping
+#: timeout are load-bearing (the keepalive over a slow link).
 UNIT_UVICORN_FLAGS = ("--no-access-log", "--ws-ping-timeout", "60", "--ws-max-size", "262144")
 
 
 def start_dispatch(port: int, data: Path, backend: Path, llm_base_url: str, *, online: bool,
                    kokoro: Path | None = None, power_hold: str | None = None,
                    bot_kind: str = "api", rig_url: str | None = None) -> subprocess.Popen:
-    """The real DisPatch, started as the live unit starts it. With ``kokoro`` (the plugin
-    checkout) it is the planned SPEC §11 step 2 unit exactly: both overlays
+    """The real DisPatch, started as a running install starts it. With ``kokoro`` (the plugin
+    checkout) it matches that set-up exactly: both overlays
     ``--with-editable``, ``DISPATCH_VOICE_EXTENSIONS=dispatch_voice_kokoro:setup``, the add-on
     found through its entry point (no ``DISPATCH_EXTENSIONS``) and switched on by
     ``voice.yaml: enabled: true`` (step 3), not by the ``DISPATCH_VOICE`` override.
@@ -200,7 +200,7 @@ def start_dispatch(port: int, data: Path, backend: Path, llm_base_url: str, *, o
     if voice_yaml:
         (data / "voice.yaml").write_text(json.dumps(voice_yaml) + "\n", encoding="utf-8")     # JSON is YAML
         os.chmod(data / "voice.yaml", 0o600)
-    uv = shutil.which("uv") or os.path.expanduser("~/.local/bin/uv")
+    uv = shutil.which("uv") or "uv"
     argv = [uv, "run", "--quiet", "--no-sync", *([] if online else ["--offline"]),
             *overlays, "uvicorn", "app.main:app",
             "--host", "127.0.0.1", "--port", str(port), *UNIT_UVICORN_FLAGS]
@@ -277,7 +277,7 @@ async def wire_test(base: str, tid: str, speech1: np.ndarray, speech2: np.ndarra
         res["connect_to_ready_ms"] = ms(time.monotonic()) - res["connect_ms"]
         # The session is open now. The power hold is taken beside it, off the
         # ready path (~0.3 s on this box), so poll the status route for up to
-        # 2 s: what it says WHILE a chat is live is the §4.11 / §11 proof.
+        # 2 s: what it says WHILE a chat is live is the proof.
         import httpx
         st: dict = {}
         t_poll = time.monotonic()
@@ -406,7 +406,7 @@ async def wire_test(base: str, tid: str, speech1: np.ndarray, speech2: np.ndarra
         res["rig_metrics_main"] = ((await asyncio.to_thread(httpx.get, base + "/api/voice/status", timeout=5))
                                    .json().get("rig") or {}).get("metrics") or {}
 
-    # Late joiner / resume (T3 acceptance): a NEW socket, as after a drop mid-reply. The
+    # Late joiner / resume : a NEW socket, as after a drop mid-reply. The
     # client names the reply it was in (`after_partial`: the sentences whose audio was
     # complete) and the user row it answers (`after`); the server must say only the rest.
     rs = res["resume"]
@@ -468,7 +468,7 @@ async def wire_test(base: str, tid: str, speech1: np.ndarray, speech2: np.ndarra
 
 
 async def continue_test(base: str, tid: str, speech1: np.ndarray) -> dict:
-    """v3: "Tap to continue" (C.3 `replay_last`, review-T3s4 #1/#2). The driver asks, the
+    """v3: "Tap to continue" (C.3 `replay_last`). The driver asks, the
     reply plays; once its second piece is playing the listener taps (`stop_playback` with
     the exact `heard`), then taps "continue": the session must go on from the START of the
     piece they were in, with its audio at once (the send-ahead clock does not wait for the
@@ -552,7 +552,7 @@ async def continue_test(base: str, tid: str, speech1: np.ndarray) -> dict:
 async def twin_test(base: str, tid: str) -> dict:
     """v3: a reconnect of the SAME voice chat (device + stream ids) while the old socket is
     still open (half-open after a network change) replaces the old session at once — 4001
-    "replaced" on the old socket, one session counted (review-T3s4 #4)."""
+    "replaced" on the old socket, one session counted."""
     import httpx
     import websockets
     url = base.replace("http", "ws") + f"/ws/voice/{tid}" + v3_query(new_id("dev"), new_id("str"))
@@ -667,8 +667,8 @@ def main() -> int:
                     help="DisPatch's backend directory (implies --host dispatch)")
     ap.add_argument("--online", action="store_true", help="let uv reach the network for the overlay (default: --offline)")
     ap.add_argument("--kokoro", type=Path, default=None,
-                    help="dispatch host: also overlay this Kokoro plugin checkout, exactly like the planned "
-                         "live unit (SPEC §11 step 2: entry-point discovery, voice.yaml enabled)")
+                    help="dispatch host: also overlay this Kokoro plugin checkout, exactly like a "
+                         "running install (entry-point discovery, voice.yaml enabled)")
     ap.add_argument("--power-hold", choices=("off", "performance"), default=None,
                     help="the scratch server's rt.power_hold (default: the server's own, performance). "
                          "With off the hold checks expect 'off' during and after the chat (a run that is "
@@ -693,7 +693,7 @@ def main() -> int:
     ap.add_argument("--v3", action="store_true",
                     help="the wire test speaks protocol v3 (binary frames, offsets, `say`/`audio_end`, the "
                          "stream id) like the real client, and adds the \"Tap to continue\" and "
-                         "reconnect-replaces phases (review-T3s4 #11: v2 alone left them uncovered)")
+                         "reconnect-replaces phases (v2 alone left them uncovered)")
     ap.add_argument("--rig", default=None, metavar="WS_URL",
                     help="use a SpeechForge rig (ws://<rig>:1236/v1/realtime; --host dispatch); the token is "
                          "SPEECHFORGE_TOKEN in the environment")
@@ -775,7 +775,7 @@ def main() -> int:
             "barge_in_seen": "barge_in" in summary["wire"]["timeline_ms"],
             "instructions_sent": bool(summary["instructions_seen"]),
             "power_hold_released": summary["status_after"] in ("off", "unavailable"),
-            # Held while the chat was open (SPEC §4.11; runbook §11 step 6b). A box
+            # Held while the chat was open. A box
             # without power-profiles-daemon reads "unavailable": --allow-no-power-hold.
             "power_hold_held_during": (summary["status_during"].get("power_hold") == "off"
                                        if args.power_hold == "off" else
@@ -787,12 +787,12 @@ def main() -> int:
             "say_before_audio": summary["wire"]["say"]["count"] >= 1 and summary["wire"]["say"]["say_before_audio"],
             "sid_in_ready": isinstance(summary["wire"]["say"]["sid"], str) and len(summary["wire"]["say"]["sid"]) == 16,
             "heard_noted": any((m.get("metadata") or {}).get("voice_heard", {}).get("upto") is not None for m in bots),
-            # T3 acceptance: a new socket resumes the reply it was cut from with only the
+            # A new socket resumes the reply it was cut from with only the
             # sentences it had not heard, each once (the late-joiner / after_partial rules).
             "resume_rest_spoken": resume_ok(summary["wire"].get("resume") or {}, bots),
         }
         if args.rig:
-            # With the rig serving, the CPU power hold is not taken (ADDON-ENGINE §3).
+            # With the rig serving, the CPU power hold is not taken.
             checks["power_hold_held_during"] = True
             checks["rig_proven"] = (summary["wire"].get("rig_at_start") or {}).get("state") == "ready"
             checks["no_power_hold_while_on_rig"] = summary["wire"].get("power_hold_on_rig") in ("off", "unavailable")
@@ -802,7 +802,7 @@ def main() -> int:
             summary["continue"] = c = asyncio.run(continue_test(base, th3, s1))
             checks["continue_from_the_cut_piece"] = bool(c.get("continued_with")) and \
                 c["continued_with"][0] == c.get("cut_piece")
-            # the kept audio goes out at once (pacing, review-T3s4 #2): the client's 5 s
+            # the kept audio goes out at once (pacing): the client's 5 s
             # first-audio deadline would flip it to the phone voice
             checks["continue_audio_prompt"] = c.get("tap_to_first_audio_ms") is not None and \
                 c["tap_to_first_audio_ms"] <= 1500

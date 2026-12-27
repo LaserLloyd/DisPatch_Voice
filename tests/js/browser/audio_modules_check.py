@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Real-browser verification of the T8 client audio modules (not collected by pytest).
+"""Real-browser verification of the client audio modules (not collected by pytest).
 
 Runs the shipped ES modules from ``src/dispatch_voice/static/`` in headless Chromium and
 checks them against the server's own libopus (``dispatch_voice.transport.opus``) and
@@ -15,7 +15,7 @@ framing (``transport.wire3``):
   server's own 48 kHz decode;
 * pause / resume / pause / resume{rewind} on the real worklet, sample for sample.
 
-    cd ~/Projects/dispatch-voice
+    cd <this checkout>
     .venv/bin/python tests/js/browser/audio_modules_check.py --port 19080 \\
         --out .e2e-out/audio-modules [--stt] [--chrome PATH]
 

@@ -1,5 +1,5 @@
 {
- "$about": "Shared v3 binary-frame vectors (v3 contracts \u00a7C.2, \u00a7G), filled by T6 from dispatch_voice.transport.wire3 (tests/transport/gen_wire3.py). T6's Python tests and T8's JS tests read this same file. All integers little-endian. Uplink header 8 B: 0x03 codec flags off:u32 count; downlink header 14 B: 0x03 codec kind gen:u16 seq:u32 t:u32 count; then count x (len:u16 + bytes). Packers mask off/seq/t to u32 and gen to u16.",
+ "$about": "Shared v3 binary-frame vectors, filled from dispatch_voice.transport.wire3 (tests/transport/gen_wire3.py). The Python tests and the JS tests read this same file. All integers little-endian. Uplink header 8 B: 0x03 codec flags off:u32 count; downlink header 14 B: 0x03 codec kind gen:u16 seq:u32 t:u32 count; then count x (len:u16 + bytes). Packers mask off/seq/t to u32 and gen to u16.",
  "status": "filled",
  "libopus": "libopus 1.6",
  "schema": {

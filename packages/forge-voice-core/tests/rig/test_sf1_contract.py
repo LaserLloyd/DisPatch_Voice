@@ -16,7 +16,7 @@ from forge_voice_core import rig
 
 from .fake_sf1 import GOLDEN, check_client_frame
 
-SPEECHFORGE = Path(os.environ.get("SPEECHFORGE_CHECKOUT", Path.home() / "Projects" / "speechforge"))
+SPEECHFORGE = Path(os.environ.get("SPEECHFORGE_CHECKOUT", Path(__file__).resolve().parents[4].parent / "speechforge"))
 
 
 def test_proto_and_constants_are_pinned():

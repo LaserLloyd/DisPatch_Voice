@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Latency harness, ``ws`` mode on a SCRATCH DisPatch (SPEC §12 "Latency harness", §4.9).
+"""Latency harness, ``ws`` mode on a SCRATCH DisPatch (latency harness).
 
-T4's ``tests/latency_harness.py`` times the realtime engines directly; this drives the
+``tests/latency_harness.py`` times the realtime engines directly; this drives the
 REAL session hub end to end: a scratch DisPatch (never the live one) started like the
-live unit (``uv run --offline --with-editable <this checkout> uvicorn app.main:app``,
+running install (``uv run --offline --with-editable <this checkout> uvicorn app.main:app``,
 ``--ws-max-size 262144``), an advisor bot whose provider AND embeddings are the 1.2 s stub
 (``tests/stub_llm.py``), the real models (Silero, Smart Turn, Parakeet, Chatterbox or the
-Kokoro plugin), and a v3 client written to C-§C (PCM16 both ways, real-time uplink pacing,
+Kokoro plugin), and a v3 client written to protocol.md (PCM16 both ways, real-time uplink pacing,
 a modelled player that answers `barge_in` with the exact `heard`, sends one every second
 while a reply plays, and `playback_done` when it drains).
 
@@ -26,12 +26,12 @@ Scenarios (each on a fresh thread):
   one reply.
 
 Passes: idle, then under ``tests/load.py`` (``--load-n``, 8). Every row carries the
-platform profile and max MHz (the §4.9 column: the scratch server holds ``performance``
+platform profile and max MHz (the stage-table column: the scratch server holds ``performance``
 while the chat is open unless ``--power-hold off``; ``--hold power-saver`` pins the 2 GHz
 car state for the run — use the two together for the power-saver column).
 
     flock "$VOICE_LOCK" uv run python tests/latency_ws.py \\
-        --backend ~/Projects/dispatch-chat/backend --port 19032 --out <dir> [--kokoro <plugin>]
+        --backend <DisPatch checkout>/backend --port 19032 --out <dir> [--kokoro <plugin>]
 
 **The GPU rig** (``--rig ws://<rig-tailnet-ip>:1236/v1/realtime``, token from
 ``SPEECHFORGE_TOKEN`` in the environment, never on the command line): the scratch
@@ -52,7 +52,7 @@ harness at a time, ``--runs 1``.
     SPEECHFORGE_TOKEN=… uv run python tests/latency_ws.py --backend … --port 19300 --out <dir> \
         --rig ws://<rig-tailnet-ip>:1236/v1/realtime --scenarios turn,long,drop --passes idle --runs 3
 
-Thresholds (SPEC §12): speech end → first reply audio ≤ 3.8 s cloned / ≤ 2.8 s Kokoro in
+Thresholds: speech end → first reply audio ≤ 3.8 s cloned / ≤ 2.8 s Kokoro in
 power-saver, ≤ 3.0 / ≤ 2.3 s under the hold, idle and under load; onset → `barge_in` ≤ 1.0 s;
 false interruption resumed ≤ 2.0 s (rewound when the pause was > 0.8 s); the addendum → one
 row + one reply; ≤ 2 speculations per turn. (Onset → duck ≤ 0.3 s is the PHONE's optimistic
@@ -180,7 +180,7 @@ def start_scratch(port: int, data: Path, backend: Path, llm_base: str, *, kokoro
         overlays += ["--with-editable", str(kokoro)]
         env["DISPATCH_VOICE_EXTENSIONS"] = "dispatch_voice_kokoro:setup"
         env["DISPATCH_VOICE_TTS"] = "kokoro"
-    uv = shutil.which("uv") or os.path.expanduser("~/.local/bin/uv")
+    uv = shutil.which("uv") or "uv"
     argv = [uv, "run", "--quiet", "--offline", "--no-sync", *overlays, "uvicorn", "app.main:app",
             "--host", "127.0.0.1", "--port", str(port), "--no-access-log",
             "--ws-ping-timeout", "60", "--ws-max-size", "262144"]

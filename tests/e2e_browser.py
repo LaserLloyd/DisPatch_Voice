@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Headless Chromium end-to-end of the voice chat client on scratch instances (owner: T7).
+"""Headless Chromium end-to-end of the voice chat client on scratch instances.
 
 The REAL client — the add-on's static modules mounted by the REAL DisPatch shell — in
 headless Chromium (Playwright's own Chromium, or ``--chrome PATH`` / ``$DISPATCH_E2E_CHROME``), with a controllable fake
 microphone (clips from ``tests/fixtures/clips`` played into a Web Audio stream that replaces
 ``getUserMedia``) and a fake ``speechSynthesis`` (headless Chromium ships no voices). Two
-targets (SPEC §12, the "Headless Chromium e2e" row):
+targets:
 
 ``--target dispatch``  a scratch DisPatch with the add-on and one API bot on the stub LLM;
                        real speech models (Parakeet, Smart Turn, the TTS). Proves the whole
@@ -20,15 +20,15 @@ targets (SPEC §12, the "Headless Chromium e2e" row):
                                python tests/e2e_browser.py --target dispatch
 ``--target ref``       the v3 wire: the page is the real DisPatch shell (every HTTP request
                        fulfilled from the scratch DisPatch by a Playwright route) opened on
-                       the port of T6's shaper (``tests/shaper.py``), so ONLY the voice
-                       WebSocket goes through the shaped link — to T6's reference v3 server
+                       the port of the shaper (``tests/shaper.py``), so ONLY the voice
+                       WebSocket goes through the shaped link — to the reference v3 server
                        (``tests/transport/refserver.py``: the production transport modules,
                        an energy detector, fake STT, tone TTS) extended here with the server
-                       half of SPEC §4.6 (``duck`` on speech while speaking, ``duck off`` +
+                       half of the duck rules (``duck`` on speech while speaking, ``duck off`` +
                        ``resume {rewind}`` after a short sound, ``barge_in`` after 0.7 s of
                        voice or ``stop_playback``) and a log of every ``heard``/``link``/
                        ``duck_local`` frame it received. No speech models are loaded.
-                       Asserts the §12 rows: the optimistic duck within 200 ms of an injected
+                       Asserts: the optimistic duck within 200 ms of an injected
                        onset (the player worklet's ``pause``), resume after a short cough,
                        "Wait, stop" → ``barge_in`` ≤ 1.0 s with a ``heard`` frame, captions
                        only for what played, on 3g-weak (PCM down) the fake synth speaks every
@@ -37,7 +37,7 @@ targets (SPEC §12, the "Headless Chromium e2e" row):
                        after ``eot``, and a blackout → offline → waiting → listening with
                        exactly one transcript for speech made while offline.
 
-More scenarios (``--scenarios``; V2 verification):
+More scenarios (``--scenarios``):
 ``keys``      Space = the microphone (also with the focus on the picture while a reply plays:
               never the tap's interrupt), Tab trapped in the screen and in the quick sheet,
               Esc closes the sheet first and then hangs up, focus back to the mic button;
@@ -74,7 +74,7 @@ More scenarios (``--scenarios``; V2 verification):
               kitchen clatter and then a talker across the room (the ``medium`` clip 22 dB down)
               over a long reply neither pause nor cut it; the listener's own "Wait, stop…" at
               full level still cuts it with ``barge_in``.
-``livelike``  (dispatch target) its own scratch DisPatch set up like the live box: the add-on
+``livelike``  (dispatch target) its own scratch DisPatch set up like a running install: the add-on
               by its entry point, voice on by ``voice.yaml``, the Kokoro plugin overlaid when
               it is installed (``$DISPATCH_VOICE_KOKORO_SRC``, default the sibling
               ``dispatch-voice-kokoro``), a PIN and a 60 s idle lock. A page nobody touches
@@ -85,6 +85,8 @@ More scenarios (``--scenarios``; V2 verification):
 Results: ``<out>/e2e_browser.json`` (every check with its detail) and screenshots in
 ``--shots`` (default ``.e2e-out/browser/shots`` in the repository, git-ignored). Exit 1 when a
 check failed.
+Both targets need ``--backend DIR`` (or ``DISPATCH_E2E_BACKEND``), DisPatch's backend; the
+dispatch target also needs ``--speech-models DIR`` (or ``DISPATCH_SPEECH_MODELS``).
 Ports: ``--port-base`` (default 19075): +0 DisPatch, +1 stub LLM, +2 reference server,
 +3 shaper. Never the live app.
 """
@@ -115,8 +117,8 @@ sys.path.insert(0, str(ADDON / "src"))
 #: The browser: Playwright's own Chromium unless ``--chrome`` / ``$DISPATCH_E2E_CHROME`` names one.
 CHROME = os.environ.get("DISPATCH_E2E_CHROME", "").strip() or None
 CLIPS = HERE / "fixtures" / "clips"
-DEFAULT_BACKEND = Path.home() / "Projects/dispatch-chat/backend"
-SPEECH_MODELS = Path.home() / ".local/share/dispatch-voice-models"
+#: The speech models folder, set from ``--speech-models`` / ``$DISPATCH_SPEECH_MODELS``.
+SPEECH_MODELS: Path | None = None
 DEFAULT_OUT = ADDON / ".e2e-out" / "browser"
 DEFAULT_SHOTS = DEFAULT_OUT / "shots"
 EN = json.loads((ADDON / "src/dispatch_voice/static/locales/en.json").read_text(encoding="utf-8"))
@@ -400,8 +402,8 @@ def start_scratch_dispatch(port: int, llm_port: int, out: Path, backend: Path, *
     os.chmod(data / "config.yaml", 0o600)
     (data / "tools.yaml").write_text("tools:\n- {id: voice-cloning, kind: builtin, enabled: true}\n"
                                      "- {id: voice-lab, kind: builtin, enabled: true}\n", encoding="utf-8")
-    # A scratch run never holds the performance profile (BRIEF heat rules): that hold is
-    # for the live box and is verified by e2e_voice_roundtrip.py, not here.
+    # A scratch run never holds the performance profile (it heats the machine): that hold is
+    # for a running install and is verified by e2e_voice_roundtrip.py, not here.
     vy: dict = {"rt": {"power_hold": "off"}}
     if not forced:                       # the Settings switch decides, starting OFF
         vy["enabled"] = False
@@ -412,7 +414,7 @@ def start_scratch_dispatch(port: int, llm_port: int, out: Path, backend: Path, *
     env.update(DISPATCH_DATA_DIR=str(data), DISPATCH_EXTENSIONS="dispatch_voice:EXTENSION",
                DISPATCH_MIRROR="0", DISPATCH_GATEWAY_WS="0", OPENCLAW_BIN="/nonexistent/openclaw",
                DISPATCH_SPEECH_MODELS=str(SPEECH_MODELS), DISPATCH_VOICE_PREWARM="1" if prewarm else "0")
-    uv = shutil.which("uv") or os.path.expanduser("~/.local/bin/uv")
+    uv = shutil.which("uv") or "uv"
     argv = [uv, "run", "--quiet", "--no-sync", "--offline", "--with-editable", str(ADDON), "uvicorn",
             "app.main:app", "--host", "127.0.0.1", "--port", str(port), "--ws-max-size", "262144"]
     log = data / "server.log"
@@ -424,17 +426,17 @@ def start_scratch_dispatch(port: int, llm_port: int, out: Path, backend: Path, *
 
 #: The Kokoro plugin checkout the like-live scenario overlays when it is there (it is a
 #: separate GPL-3.0-or-later package: this harness only puts it on the scratch server's
-#: command line, as the live unit does; it never imports it).
+#: command line, as a running install does; it never imports it).
 KOKORO_SRC = Path(os.environ.get("DISPATCH_VOICE_KOKORO_SRC", "").strip() or ADDON.parent / "dispatch-voice-kokoro")
 #: The idle lock the like-live scenario sets (DisPatch's client never locks sooner than 30 s).
 LIVELIKE_LOCK_S = 60
 
 
 def start_livelike_dispatch(port: int, llm_port: int, out: Path, backend: Path, *, lock_s: int):
-    """A scratch DisPatch set up the way SPEC §11 sets up the live box (FR-works coverage
-    gap): the add-on found by its entry point (no ``DISPATCH_EXTENSIONS``), voice switched
+    """A scratch DisPatch set up the way a running install is:
+    the add-on found by its entry point (no ``DISPATCH_EXTENSIONS``), voice switched
     on by ``voice.yaml`` (not forced), the Kokoro plugin overlaid when its checkout and
-    models are there (the default voice is then a built-in one, as on the live box), a PIN
+    models are there (the default voice is then a built-in one, as on a running install), a PIN
     and a short idle lock. The PIN is made up here and never leaves the scratch data dir.
     Returns ``(proc, llm, data, pin, kokoro)``."""
     import shutil
@@ -468,7 +470,7 @@ def start_livelike_dispatch(port: int, llm_port: int, out: Path, backend: Path, 
         overlays += ["--with-editable", str(kokoro)]
         env["DISPATCH_VOICE_EXTENSIONS"] = "dispatch_voice_kokoro:setup"
         env["DISPATCH_VOICE_KOKORO_DIR"] = str(SPEECH_MODELS / "kokoro")
-    uv = shutil.which("uv") or os.path.expanduser("~/.local/bin/uv")
+    uv = shutil.which("uv") or "uv"
     argv = [uv, "run", "--quiet", "--no-sync", "--offline", *overlays, "uvicorn", "app.main:app",
             "--host", "127.0.0.1", "--port", str(port), "--ws-ping-timeout", "60", "--ws-max-size", "262144"]
     log = data / "server.log"
@@ -513,7 +515,7 @@ def new_thread(base: str) -> str:
 
 
 def make_ref_app(state: Path):
-    """T6's reference v3 server with the server half of SPEC §4.6 (a TEST DOUBLE)."""
+    """The reference v3 server with the server half of the duck rules (a TEST DOUBLE)."""
     import refserver
     from starlette.responses import FileResponse, PlainTextResponse
     from starlette.routing import Route, WebSocketRoute
@@ -521,8 +523,8 @@ def make_ref_app(state: Path):
     voiced_db = refserver.VOICED_DB
 
     class BrowserRefSession(refserver.RefSession):
-        # 0.5 s of voice while ducked → a real interruption. A stand-in for T3's word-gated
-        # rule (SPEC §4.6: duck at 0.25 s of VAD speech, barge-in once words confirm it).
+        # 0.5 s of voice while ducked → a real interruption. A stand-in for the word-gated
+        # rule (duck at 0.25 s of VAD speech, barge-in once words confirm it).
         BARGE_FRAMES = 25
 
         def __init__(self, *a, **k) -> None:
@@ -570,7 +572,7 @@ def make_ref_app(state: Path):
             pcm = (0.25 * np.sin(2 * np.pi * (180 + 7 * (seq % 9)) * t) * 32767).astype(np.int16)
             step = int(refserver.TTS_CHUNK_S * refserver.SR_OUT)
             for n, i in enumerate(range(0, total, step)):
-                await self.release.wait()          # held while ducked (§4.6 layer 2)
+                await self.release.wait()          # held while ducked
                 if self.gen != gen:
                     return
                 await asyncio.sleep(min(step, total - i) / refserver.SR_OUT * refserver.TTS_RTF)
@@ -1005,7 +1007,7 @@ def ref_conversation(pw, a, c: Checks, base: str, via: str, ref: RefTarget, widt
              {"in": ready.get("codec_in"), "out": ready.get("codec_out"), "url_up": q.get("up"), "url_down": q.get("down")})
         br.shot(a.shots, f"ref-{width}-listening")
         gate = [p for p in br.port() if p.get("mic") and "gate" in p["mic"]]
-        c.ok(f"{tag}: the gate from ready reached the mic worklet (§5.6)",
+        c.ok(f"{tag}: the gate from ready reached the mic worklet ",
              any(g["mic"]["gate"].get("on") for g in gate), gate[-1:] if gate else "none")
 
         # ---- one turn: speak, hear the reply, captions only as sentences play
@@ -1052,7 +1054,7 @@ def ref_conversation(pw, a, c: Checks, base: str, via: str, ref: RefTarget, widt
         pause = [p for p in br.port("pause")][pauses_before:]
         duck_ms = (pause[0]["t"] - t_on) if pause else None
         out["duck_ms"] = round(duck_ms) if duck_ms is not None else None
-        c.ok(f"{tag}: the optimistic duck pauses the reply within 200 ms of the speech onset (§4.6 layer 1)",
+        c.ok(f"{tag}: the optimistic duck pauses the reply within 200 ms of the speech onset ",
              duck_ms is not None and duck_ms <= 200, {"onset_to_pause_ms": out["duck_ms"]})
         dl = [f for f in br.frames("out", "duck_local") if f["t"] >= inj["at"]]
         c.ok(f"{tag}: the client tells the server it ducked (duck_local on)", dl and dl[0]["m"].get("on") is True, dl[:1])
@@ -1117,7 +1119,7 @@ def ref_conversation(pw, a, c: Checks, base: str, via: str, ref: RefTarget, widt
         gone = br.ev("() => ({ overlay: !!document.querySelector('.drive-overlay'), closed: window.__e2e.ws.filter((f) => f.dir === 'close').map((f) => f.code), active: document.activeElement && document.activeElement.className })")
         c.ok(f"{tag}: Esc hangs up and the voice socket closes", not gone["overlay"] and gone["closed"], gone)
         # The whole conversation's uplink (the server's audio queue holds 64,000 B, C.2). The
-        # pre-ready flush's pacing itself (T7b-2) is proven on PCM16 in drive-audio.test.js.
+        # pre-ready flush's pacing itself is proven on PCM16 in drive-audio.test.js.
         ups = [b for b in br.bins("out") if b.get("up")]
         worst = max((sum(x["bin"] for x in ups if 0 <= x["t"] - b["t"] < 250) for b in ups), default=0)
         c.ok(f"{tag}: the uplink never bursts ≥ 64,000 B in 250 ms", bool(ups) and worst < 64000,
@@ -1238,7 +1240,7 @@ def ref_blackout(pw, a, c: Checks, base: str, via: str, ref: RefTarget) -> dict:
         cur = [s.get("cursor") for s in starts if s.get("cursor")]
         c.ok(f"{tag}: the reconnect `start` carries the stream cursor (C.5 #10)", bool(cur), cur[-1:])
         br.wait("() => window.__e2e.ws.some((f) => f.dir === 'in' && f.m && f.m.type === 'cursor')", 10)
-        # The first socket's pre-ready audio is paced through the replay pump too (T7b-2):
+        # The first socket's pre-ready audio is paced through the replay pump too:
         # only a reconnect socket's replay-flagged messages are the offline ring replay.
         replay = [b for b in br.bins("out") if b.get("up") and b["up"]["flags"] & 2 and b.get("sock", 0) > 0]
         c.ok(f"{tag}: the ring replays what the mic heard while offline (replay flag)", bool(replay), len(replay))
@@ -1332,7 +1334,7 @@ def _failover_and_back(br: Browser, a, c: Checks, tag: str, ref: RefTarget | Non
 def ref_cdp(pw, a, c: Checks, base: str, ref: RefTarget) -> dict:
     """A CDP-throttled slow link: the page talks to the reference server DIRECTLY (no
     shaper) and `Network.emulateNetworkConditions` makes the link EDGE-like (120 kbps,
-    450 ms). Measured first: does it reach the WebSocket? (design-lowbw #5 found it did
+    450 ms). Measured first: does it reach the WebSocket? (an earlier run found it did
     not in an earlier run.) Then failover to the phone voice and back when CDP lets go."""
     tag = "ref/cdp-throttle (PCM down)"
     out: dict = {}
@@ -1409,7 +1411,7 @@ def _sentence_audio(br: Browser) -> list[dict]:
 
 
 def _check_resume_anchor(c: Checks, tag: str, starts: list[dict], ap) -> None:
-    """review-T7b H1: the session speaks only replies stored AFTER `start.after`, so the
+    """the session speaks only replies stored AFTER `start.after`, so the
     reconnect that resumes a cut reply must not name that reply as `after` (nor among
     `after_ids`); it names the user row the reply answers."""
     st = next((x for x in starts if x.get("after_partial")), None)
@@ -1542,7 +1544,7 @@ def ref_keys(pw, a, c: Checks, base: str, via: str, ref: RefTarget) -> dict:
         sent = [f["m"]["type"] for f in br.frames("out")[n:] if f["m"]["type"] not in ("ping", "heard")]
         c.ok(f"{tag}: Space again resumes listening", br.state() == "listening" and "start" in sent,
              {"sent": sent, "state": br.state()})
-        # Space while the reply plays: the mic only (experience M7), the reply goes on.
+        # Space while the reply plays: the mic only, the reply goes on.
         br.say("short")
         br.wait("() => window.__e2e.captions.length >= 1", 25)
         br.wait("() => document.querySelector('.drive-overlay').dataset.state === 'speaking'", 5)
@@ -1579,7 +1581,7 @@ def ref_keys(pw, a, c: Checks, base: str, via: str, ref: RefTarget) -> dict:
         c.ok(f"{tag}: Esc closes the quick sheet only; focus returns to its gear",
              br.ev("() => !document.querySelector('.drive-sheet') && !!document.querySelector('.drive-overlay')")
              and "drive-gear" in act["cls"], act)
-        # All settings… (SPEC §7.3): Settings opens OVER the screen, the microphone
+        # All settings…: Settings opens OVER the screen, the microphone
         # pauses, nothing hangs up; closing Settings (Esc) leaves the voice chat open.
         p.click(".drive-gear")
         p.wait_for_selector(".drive-sheet", timeout=5000)
@@ -1745,7 +1747,7 @@ RAW_KEY = re.compile(r"\b(?:drive|voice|voices|vtool|voice_tools|voice_absent)\.
 def locale_pages(pw, a, c: Checks, base: str, via: str, ref: RefTarget) -> dict:
     """The add-on in other UI languages at phone width: Settings › Voice and the voice chat
     screen with its quick sheet. No sideways scroll, no untranslated key showing, RTL for
-    Arabic, the English-only first-open line for a non-English UI (SPEC H3)."""
+    Arabic, the English-only first-open line for a non-English UI."""
     out: dict = {}
     for lang in ("de", "ar", "ja"):
         tag = f"locale/{lang}/390"
@@ -1884,7 +1886,7 @@ def dispatch_settings(pw, a, c: Checks, base: str, width: int, height: int) -> d
         flipped = False
         if br.ev("() => { const i = document.getElementById('drive-switch-input'); return !!i && !i.checked && !i.disabled; }"):
             # Voice off: switch it on here, then the Bots tab must show the pills in this
-            # same Settings session (review T7a M1).
+            # same Settings session.
             p.click("#drive-switch-input")
             flipped = True
         p.wait_for_selector("#drive-group-status", timeout=20000)
@@ -2058,10 +2060,10 @@ def dispatch_conversation(pw, a, c: Checks, base: str, llm) -> dict:
             c.ok(f"{tag}: v3 server: reply audio arrives as wire3 downlink ({ready.get('codec_out')})",
                  dn and not [b for b in br.bins("in") if not b.get("down")], {"down": len(dn)})
             ends = br.frames("in", "audio_end")
-            c.ok(f"{tag}: v3 server: each sentence's audio is closed by audio_end (T6-2)", bool(ends), len(ends))
+            c.ok(f"{tag}: v3 server: each sentence's audio is closed by audio_end ", bool(ends), len(ends))
         if proto < 3:
             c.skip(f"{tag}: v3 wire (wire3 Opus both ways, audio_end, link/probe, ring replay)",
-                   "the server sends no ready.proto yet (T3 slice 4 not landed); the same client paths are "
+                   "the server sends no ready.proto yet ; the same client paths are "
                    "proven against the v3 reference server (--target ref)")
             raw = [b for b in br.bins("out") if b.get("bin") == 640 and not b.get("up")]
             c.ok(f"{tag}: v2 server: the uplink is raw 20 ms PCM16 frames", len(raw) > 10, len(raw))
@@ -2139,7 +2141,7 @@ def dispatch_barge_in(pw, a, c: Checks, base: str) -> dict:
         else:
             c.skip(f"{tag}: the optimistic duck ≤ 200 ms",
                    f"the server speaks proto {out['proto']}: the client ducks optimistically only on v3 "
-                   f"(T7b-1); the server's own duck paused the reply after {out['duck_ms']} ms")
+                   f"; the server's own duck paused the reply after {out['duck_ms']} ms")
         c.ok(f"{tag}: the real session confirms the interruption with barge_in", got, out)
         if bi:
             gen = bi[0]["m"]["gen"]
@@ -2241,7 +2243,7 @@ def dispatch_noise(pw, a, c: Checks, base: str, llm) -> dict:
 
 
 class Shaper:
-    """T6's shaping proxy alone, in front of the scratch DisPatch (the real session)."""
+    """The shaping proxy alone, in front of the scratch DisPatch (the real session)."""
 
     def __init__(self, bg: Bg, listen: int, target: int) -> None:
         self.bg, self.listen, self.target, self.proxy = bg, listen, target, None
@@ -2400,7 +2402,7 @@ def dispatch_undo(pw, a, c: Checks, base: str, llm) -> dict:
     """Undo on the real session: the button right after a transcript, then the U key
     (with the focus where the screen puts it). The user's row leaves the chat and no reply
     follows. The stub LLM is slowed so the reply cannot start inside the Undo window. Then
-    a new question is answered aloud (review-T7b H2: Undo must not mute the next reply)."""
+    a new question is answered aloud (Undo must not mute the next reply)."""
     tag = "dispatch/390/undo"
     out: dict = {}
     tid = new_thread(base)
@@ -2448,7 +2450,7 @@ def dispatch_undo(pw, a, c: Checks, base: str, llm) -> dict:
                  not any(m.get("id") == mid for m in rows) and not [m for m in rows if m.get("role") == "assistant"] and not says,
                  {"rows": [[m.get("role"), (m.get("content") or "")[:30]] for m in rows], "says": len(says)})
             c.ok(f"{tag}/{how}: back to listening", br.state() == "listening", br.state())
-        # review-T7b H2: the next question after an Undo is answered ALOUD. The undo's
+        # the next question after an Undo is answered ALOUD. The undo's
         # barge_in moved gen on; the answer comes at that same gen and must play.
         llm.configure(delay_s=1.0)
         t2 = br.now()
@@ -2491,14 +2493,14 @@ def _page_json(br: Browser, path: str) -> dict:
 
 
 def dispatch_livelike(pw, a, c: Checks, out: Path) -> dict:
-    """The live box's set-up on a scratch DisPatch (FR-works findings 1, 3, 4 and the
-    coverage gap it named): the add-on by its entry point, voice on by ``voice.yaml``, the
+    """A running install's set-up on a scratch DisPatch:
+    the add-on by its entry point, voice on by ``voice.yaml``, the
     Kokoro plugin overlaid when it is installed (so the default voice is a built-in one), a
     PIN and a 60 s idle lock.
       * control: an unlocked page that nobody touches locks after the idle window;
       * a voice chat left listening for 1.5 × that window, with no input event at all, is
         still open, still listening and still unlocked (the add-on reports activity to the
-        shell, Amendment FINAL-FIX-3; the server slides the session on the socket);
+        shell; the server slides the session on the socket);
       * a question asked after that stretch still gets a spoken reply, and with a built-in
         default voice every acknowledgement is a word line (no "Mm-hm" for Kokoro to garble)
         and the acknowledgements are rendered for the resolved built-in voice."""
@@ -2558,7 +2560,7 @@ def dispatch_livelike(pw, a, c: Checks, out: Path) -> dict:
             res["voice"] = {"default_voice": default, "acks": ack_keys}
             if kokoro is not None:
                 c.ok(f"{tag}: with Kokoro installed and no default chosen, the default resolves to a built-in "
-                     "voice and the acknowledgements are rendered for it (FR-works 3/4)",
+                     "voice and the acknowledgements are rendered for it ",
                      default.startswith("builtin:") and default in ack_keys, res["voice"])
             idle_s = LIVELIKE_LOCK_S * 1.5 + 5
             t0 = time.monotonic()
@@ -2571,7 +2573,7 @@ def dispatch_livelike(pw, a, c: Checks, out: Path) -> dict:
             auth = _page_json(br, "/api/auth/status")
             res["idle"] = {"held_s": held, "state": state, "authenticated": auth.get("authenticated")}
             c.ok(f"{tag}: a voice chat left listening for {idle_s:.0f} s (1.5 × the idle lock) is still open, "
-                 "listening and unlocked (FR-works 1)",
+                 "listening and unlocked ",
                  held >= idle_s - 1 and state == "listening" and auth.get("authenticated") is True
                  and not br.ev(_LOCKED_JS), res["idle"])
             br.shot(a.shots, "livelike-390-after-idle")
@@ -2619,7 +2621,10 @@ def dispatch_livelike(pw, a, c: Checks, out: Path) -> dict:
 def parse_args(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--target", choices=["ref", "dispatch", "both"], default="ref")
-    ap.add_argument("--backend", type=Path, default=DEFAULT_BACKEND, help="DisPatch's backend/ (the scratch server)")
+    ap.add_argument("--backend", type=Path, default=os.environ.get("DISPATCH_E2E_BACKEND") or None,
+                    help="DisPatch's backend/ for the scratch server (default: $DISPATCH_E2E_BACKEND)")
+    ap.add_argument("--speech-models", type=Path, default=os.environ.get("DISPATCH_SPEECH_MODELS") or None,
+                    help="speech models folder, needed by --target dispatch/both (default: $DISPATCH_SPEECH_MODELS)")
     ap.add_argument("--port-base", type=int, default=19075)
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
     ap.add_argument("--shots", type=Path, default=DEFAULT_SHOTS)
@@ -2634,6 +2639,14 @@ def parse_args(argv=None):
     ap.add_argument("--drop-s", type=float, default=66.0, help="how long the signal stays away after the mid-reply drop")
     a = ap.parse_args(argv)
     a.scenarios = {x.strip() for x in a.scenarios.split(",") if x.strip()}
+    if not a.backend:
+        ap.error("--backend DIR (or DISPATCH_E2E_BACKEND) is required: DisPatch's backend/")
+    if a.target != "ref" and not a.speech_models:
+        ap.error("--speech-models DIR (or DISPATCH_SPEECH_MODELS) is required for --target dispatch/both")
+    a.backend = a.backend.expanduser()
+    global SPEECH_MODELS
+    # The reference target loads no speech models: without a folder it gets an empty one.
+    SPEECH_MODELS = a.speech_models.expanduser() if a.speech_models else a.out / "no-speech-models"
     if a.chrome:
         global CHROME
         CHROME = str(Path(a.chrome).expanduser())

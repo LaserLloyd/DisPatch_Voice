@@ -1,33 +1,34 @@
 #!/usr/bin/env python3
-"""Latency harness (T4): end of speech → first reply audio, stage by stage, idle and under load.
+"""Latency harness: end of speech → first reply audio, stage by stage, idle and under load.
 
 Two modes:
 
 * ``engines`` (default) drives the realtime engines directly — Silero → ParakeetTailSTT +
   Smart Turn in parallel at the pause → TurnPolicy → Speculator → the 1.2 s stub LLM →
   first sentence → PipelinedChatterbox (or Kokoro) → first 40 ms frame — on the fixture
-  clips, with the §4.9 stage table printed per clip and ``platform_profile`` + ``max_mhz``
+  clips, with the stage table printed per clip and ``platform_profile`` + ``max_mhz``
   on every run so the power-saver and performance-hold columns are never confused. It runs
   **twice** with ``--both``: idle and under ``tests/load.py 8``. ``--contention`` is the
   20-thread run (STT 4 + Smart Turn 2 + LM 4 + 2 × 5 decoder, all running) that gates
   ``rt.decoder_sessions: 2`` on this box. ``--embed-delays`` exercises the stub's
-  ``/v1/embeddings`` delay with the 0.3 s voice budget (a simulation of T2's rule, so the
+  ``/v1/embeddings`` delay with the 0.3 s voice budget (a simulation of the retrieval rule, so the
   stub knob is proven; the real advisor path is measured in ``ws`` mode).
 * ``ws`` drives a scratch DisPatch instance over ``/ws/voice/{thread}?v=3`` with the same
   clips and asserts the same thresholds from the frames the server sends (``eot``,
-  ``say``, first downlink audio, ``metrics``). It needs T3's session hub (slice 3) on the
-  other end; until then it is a protocol driver written to C-§C and unverified.
+  ``say``, first downlink audio, ``metrics``). It needs the session hub on the
+  other end; until then it is a protocol driver written to the protocol and unverified.
 
-Thresholds (SPEC §12): first audio ≤ 3.8 s cloned (one session, 4 s prompt) / ≤ 2.8 s
+Thresholds: first audio ≤ 3.8 s cloned (one session, 4 s prompt) / ≤ 2.8 s
 Kokoro in ``power-saver``; ≤ 3.0 s / ≤ 2.3 s under the ``performance`` hold; both in the
 idle and the load run; speculation ≤ 2 starts per turn; the addendum clip → one merged
 submit. ``--assert`` turns a miss into exit code 1. ``--hold`` takes the ``performance``
-hold through the add-on's own ``PowerHold`` (SPEC §4.11) for the run, which is how the
+hold through the add-on's own ``PowerHold`` for the run, which is how the
 performance column is measured (``--hold power-saver`` pins the 2 GHz car state on a box
 someone left in performance); ``--early-tail 0.15`` primes the tail transcript at the first
 0.15 s of silence (``ParakeetTailSTT.prime``), the default 0 is the probe-time call the
 session makes as specified.
 
+    export DISPATCH_SPEECH_MODELS=<speech models>
     flock "$VOICE_LOCK" uv run python tests/latency_harness.py --both --json out.json
     flock "$VOICE_LOCK" uv run python tests/latency_harness.py --both --hold --json hold.json
     flock "$VOICE_LOCK" uv run python tests/latency_harness.py --contention
@@ -55,7 +56,7 @@ FIXTURES = HERE / "fixtures"
 FRAME = 512
 SR = 16000
 PROBE_SILENCE_S = 0.25
-VOICE_EMBED_TIMEOUT_S = 0.3                       # EmbedConfig.voice_timeout_s (T2)
+VOICE_EMBED_TIMEOUT_S = 0.3                       # EmbedConfig.voice_timeout_s
 THRESHOLDS = {                                    # seconds, speech end → first reply audio
     ("chatterbox", "power-saver"): 3.8, ("kokoro", "power-saver"): 2.8,
     ("chatterbox", "performance"): 3.0, ("kokoro", "performance"): 2.3,
@@ -82,12 +83,12 @@ def max_mhz() -> int:
 
 
 def column_of(profile: str, mhz: int) -> str:
-    """Which §4.9 column a row measured at (``profile``, ``mhz``) belongs to."""
+    """Which stage-table column a row measured at (``profile``, ``mhz``) belongs to."""
     return "performance" if profile in ("performance", "balanced") and mhz > 3000 else "power-saver"
 
 
 def profile_column() -> str:
-    """Which §4.9 column this run belongs to (now)."""
+    """Which stage-table column this run belongs to (now)."""
     return column_of(platform_profile(), max_mhz())
 
 
@@ -100,7 +101,9 @@ def load1() -> str:
 
 def speech_models_dir() -> Path:
     env = os.environ.get("DISPATCH_SPEECH_MODELS")
-    return Path(env).expanduser() if env else Path.home() / ".local/share/dispatch-voice-models"
+    if not env:
+        raise SystemExit("set DISPATCH_SPEECH_MODELS to the speech models folder")
+    return Path(env).expanduser()
 
 
 # --------------------------------------------------------------------------- #
@@ -218,7 +221,7 @@ class LLMStream:
         self._th.start()
 
     def _retrieval(self) -> None:
-        """T2's rule, simulated: the query embedding gets 0.3 s, then keywords only."""
+        """The retrieval rule, simulated: the query embedding gets 0.3 s, then keywords only."""
         if self._embed_delay is None:
             return
         t0 = time.perf_counter()
@@ -535,10 +538,10 @@ def table(results: list[TurnResult], tts: str) -> str:
 
 
 def verdicts(results: list[TurnResult], tts: str) -> list[str]:
-    """One PASS/FAIL per (load pass, §4.9 column): every row is judged against the
+    """One PASS/FAIL per (load pass, column): every row is judged against the
     threshold of the profile it RAN in (``TurnResult.profile``/``max_mhz``), never the
     profile at the end of the run; a pass whose rows span two columns is flagged MIXED
-    and each part is scored on its own (review T4 #6)."""
+    and each part is scored on its own."""
     out = []
     by_load: dict[str, list[TurnResult]] = {}
     for r in results:
@@ -623,7 +626,7 @@ def contention_run(eng: Engines, *, llm_base: str) -> dict:
     col = profile_column()
     thr = THRESHOLDS[(eng.tts_name, col)]
     first_ms = round((first - t0) * 1000)
-    # The gate: first audio inside the §4.9 TTS-first-chunk share of the budget (first audio ≤
+    # The gate: first audio inside the TTS-first-chunk share of the budget (first audio ≤
     # threshold − (decision 0.8 + LLM 1.2)), no underrun, and final()-class STT calls ≤ 1.2 s.
     tts_budget_s = thr - 2.0
     stt_med = statistics.median(stt_ms) if stt_ms else 0
@@ -646,11 +649,11 @@ def contention_run(eng: Engines, *, llm_base: str) -> dict:
 
 
 # --------------------------------------------------------------------------- #
-# ws mode (protocol driver for a scratch instance; needs T3 slice 3)
+# ws mode (protocol driver for a scratch instance; needs the session hub)
 # --------------------------------------------------------------------------- #
 
 def pack_up(off: int, pcm16: bytes, flags: int = 0) -> bytes:
-    """C-§C.2 uplink frame, codec 0 (pcm16), one packet."""
+    """C.2 uplink frame, codec 0 (pcm16), one packet."""
     import struct
     return struct.pack("<BBBIB", 0x03, 0, flags, off & 0xFFFFFFFF, 1) + struct.pack("<H", len(pcm16)) + pcm16
 
@@ -720,7 +723,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--embed-delays", default="", help="e.g. 0,1.7,2.5: simulate the advisor retrieval budget")
     ap.add_argument("--contention", action="store_true")
     ap.add_argument("--hold", nargs="?", const="performance", default=None, choices=("performance", "power-saver"),
-                    help="hold this power profile for the run through the add-on's PowerHold (SPEC §4.11): "
+                    help="hold this power profile for the run through the add-on's PowerHold: "
                          "`--hold` = performance (the hold column); `--hold power-saver` pins the 2 GHz car "
                          "state on a box someone left in performance. Released at the end either way.")
     ap.add_argument("--early-tail", type=float, default=0.0,

@@ -1,7 +1,5 @@
 # Using voice chat
 
-<!-- Owner: track T7 (client app). -->
-
 Voice chat lets you talk with a bot hands-free: you speak, the bot answers in
 its own voice, and you can talk over it to interrupt. It works in any chat
 for a signed-in profile that has the voice permission (DisPatch 4.0 and later; there are no locked devices any more). On DisPatch 2.x and 3.x: on a device that is unlocked (since 1.3.1 with DisPatch 2.3.1 a Safe-Mode bot's thread too: the tier is the device's). The engines
@@ -171,7 +169,7 @@ a toast: "Voice is busy on this server" (too many voice chats are open),
 After the chosen time with nothing said (5, 15 or 30 minutes; 15 by
 default; or Never) the bot asks "Still there?". If you don't answer in the
 next 20 seconds, voice chat hangs up. Only you can answer it: talking, a tap,
-the Mute button or a steering-wheel play/pause press. The bot saying
+the Mute button or a play/pause press on the headset or car. The bot saying
 "Still there?" does not count. While the microphone is muted nobody can
 answer by voice, so after the same time with nothing said voice chat hangs up
 without asking.
@@ -300,8 +298,8 @@ hear-yourself-back test.
 | File | What |
 |---|---|
 | `index.js` | the entry DisPatch imports: `EXT`, `mount(shell, {assetsVersion})`; wires every shell slot and the voice status |
-| `shell.js` | the add-on's handle on DisPatch's frozen `shell` (C-§E.1): `t`, `el`, `railIcon`, toasts… with plain fallbacks |
-| `bridge.js` | the one seam to the audio & link modules (C-§E.2): real modules when they export the contract names, fallbacks otherwise |
+| `shell.js` | the add-on's handle on DisPatch's frozen `shell`: `t`, `el`, `railIcon`, toasts… with plain fallbacks |
+| `bridge.js` | the one seam to the audio & link modules: real modules when they export the contract names, fallbacks otherwise |
 | `drive.js` | the voice chat screen, the socket's life and the pure helpers behind it |
 | `drive-audio.js` | the audio & link engine (no DOM): wire v2/v3, player worklet, mic gate, Opus up/down, link monitor → phone voice / Wait / text, uplink ring + cursor replay, `after_partial`, claims, `heard`, the duck |
 | `drive-settings.js` | the device settings and their migration, the `start` frame, Settings › Voice, the quick sheet, the Bots pill |
@@ -318,7 +316,7 @@ server's assets hash (`?v=…`), and every module imports its siblings through
 its own `import.meta.url` query, so a cold open is one round of immutable
 fetches and no file is ever loaded twice under two URLs.
 
-### Device settings (`localStorage['dispatch-drive']`, C-§F.3)
+### Device settings (`localStorage['dispatch-drive']`)
 
 `v: 3` marks the current layout. Older blobs migrate on first read: `acks`
 becomes `reactions` (and `backchannels: true` with acks on becomes "often"),
@@ -328,7 +326,7 @@ default) becomes `null`, meaning "this bot's own default". `start` carries
 `rt.partials` = captions, `slow_link`, and `follow_up` only when the device
 chose. If the device goes back to "Bot's default" while a voice chat is open,
 the next `start` carries `follow_up: null` once, so the session drops the
-value it was told (Amendment T7a-7).
+value it was told.
 
 ### Connection details
 
@@ -349,7 +347,7 @@ value it was told (Amendment T7a-7).
 
 `drive.js` owns the screen and the socket's life; `createDriveAudio()` owns
 what moves through it, with every browser object and clock injected
-(`tests/js/drive-audio.test.js` runs it under node on the real T8 modules).
+(`tests/js/drive-audio.test.js` runs it under node on the real audio modules).
 
 - **Negotiation (C.1).** Every socket asks for `v=3` with the voice chat's
   stream id and the codec lists from `opusSupport()`. A server without
@@ -358,7 +356,7 @@ what moves through it, with every browser object and clock injected
   that came back as v2). If its `ready.say` is true (a server that announces
   sentences but still sends v2 audio), the client also routes `say`, sends
   `heard`, and honours "Always use the phone's voice"; link monitoring,
-  `link` and `probe` need `ready.proto >= 3` (Amendment T7b-1).
+  `link` and `probe` need `ready.proto >= 3`.
 - **Uplink.** Mic frames carry their 16 kHz offsets; before the first
   `ready` they are buffered (10 s), then go through `createUplink` (Opus
   from `ready.codec_in`, else PCM16) and out like a ring replay at 4×
@@ -367,7 +365,7 @@ what moves through it, with every browser object and clock injected
   on; `{hold}` follows `state` hearing/transcribing. The encoder starts at
   `ready.opus_up_kbps`; the link monitor's uplink rung (16/12 kbps)
   reconfigures it at once.
-- **Reconnect (C.5 #10, T6-1/T6-2).** Every uplink message is kept in the
+- **Reconnect (C.5 #10).** Every uplink message is kept in the
   ring (30 s, capped at 320 KB: 10 s of PCM16). The new socket's `start` carries `cursor {stream, from =
   max(rx_off, transcript upto, eot upto)}` and, mid-reply,
   `after_partial {message_id, sentences}` = the leading sentences whose audio
@@ -375,7 +373,7 @@ what moves through it, with every browser object and clock injected
   sentence's audio; the next `say`), that the phone voice holds (it keeps
   speaking across the drop), or that were captioned — counted on
   from earlier resumes and never twice for one session. A reply is one
-  reply across its provisional `run:…` id and its row id (T3s2-1; the frame
+  reply across its provisional `run:…` id and its row id (the frame
   names the newest, and a reply cut under its provisional id goes on under
   the row id the next session speaks). It is not resumed once it is
   settled: cut (`barge_in` — in a later session whatever its gen — or a
@@ -418,7 +416,7 @@ what moves through it, with every browser object and clock injected
   from `ready`. A decoder failure sends `link {why: "decoder", down_kbps:
   null}` (the server switches to PCM16 from the next sentence) and the next
   socket asks for `down=pcm16`; no forced reconnect.
-- **Talking over a reply (§4.6).** A mic speech edge during a reply ducks
+- **Talking over a reply.** A mic speech edge during a reply ducks
   the gain to 0.15 and pauses the player (the optimistic duck, not in the
   first 1.5 s), with `duck_local`; the server's `duck`, `resume {rewind}`
   and `barge_in` do the rest. When the phone paused first, the rewind rule
@@ -450,8 +448,8 @@ what moves through it, with every browser object and clock injected
 
 `npm run test:ci` (Node ≥ 20, jsdom): `drive.test.js` (the screen under
 jsdom with fake audio, socket and timers; the player node runs the real
-`PlayerCore`), `drive-audio.test.js` (the engine on the real T8 modules with
-T8's fake clock, codecs and speechSynthesis), `settings.test.js`,
+`PlayerCore`), `drive-audio.test.js` (the engine on the real audio modules with
+the audio tests' fake clock, codecs and speechSynthesis), `settings.test.js`,
 `voice-tab.test.js`, `index.test.js`, `absent-interplay.test.js`.
 `python3 scripts/check-locales.py --strict` checks the 8 bundles.
 
@@ -459,6 +457,8 @@ T8's fake clock, codecs and speechSynthesis), `settings.test.js`,
 Playwright, a controllable fake microphone and a fake `speechSynthesis`):
 
 ```
+export DISPATCH_E2E_BACKEND=<DisPatch checkout>/backend   # or --backend DIR
+export DISPATCH_SPEECH_MODELS=<speech models>             # or --speech-models DIR (dispatch target)
 # the v3 wire: the real DisPatch shell, the voice socket through tests/shaper.py
 # to the reference v3 server (no speech models)
 uv run --offline --with playwright python tests/e2e_browser.py --target ref
@@ -478,18 +478,18 @@ touches must lock (the control); a voice chat left listening for 95 s must
 still be open and unlocked; the next questions must be answered aloud, and with
 a built-in default voice every acknowledgement must be a word line.
 
-## Phone checklist (manual, on a Pixel in the car)
+## Phone checklist (manual, on a phone)
 
-Run before each release that changes the client (SPEC §12):
+Run before each release that changes the client:
 
 1. `speechSynthesis.getVoices()` dump on Chrome Android (expect one entry per
    locale, `localService` true); the Android hint shows instead of a list.
-2. `AudioContext.sampleRate` and `outputLatency` with the car kit connected
-   (Bluetooth SCO can force 8/16 kHz).
-3. Phone voice over car Bluetooth: no cancel-and-repeat loop; a word-confirmed
+2. `AudioContext.sampleRate` and `outputLatency` with a Bluetooth audio device
+   connected (Bluetooth SCO can force 8/16 kHz).
+3. Phone voice over Bluetooth: no cancel-and-repeat loop; a word-confirmed
    "stop" cancels and nothing is re-spoken.
 4. Echo level with the phone voice (sets the starting echo bias).
 5. Screen-on rule: locking the phone mutes; unlocking says so and listens.
-6. The steering-wheel play/pause buttons after a reply; `rate` honoured.
-7. Waiting for signal through a tunnel: one message, not two, when back.
+6. The play/pause buttons on the headset or car after a reply; `rate` honoured.
+7. Waiting for signal through a dead spot: one message, not two, when back.
 8. The relay indicator in the Voice lab after a voice chat on cellular.

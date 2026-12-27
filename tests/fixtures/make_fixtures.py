@@ -6,7 +6,7 @@
 
 `derive` is pure numpy and deterministic. It models the Bluetooth SCO/HFP path
 of a car kit: an 8 kHz capture (anti-alias low-pass at 3.6 kHz, decimate by 2),
-then the mic worklet's linear upsampling back to 16 kHz (v3 contracts §E.2: a
+then the mic worklet's linear upsampling back to 16 kHz (a
 context below 16 kHz is upsampled, never decimated). Output stays 16 kHz mono
 16-bit so every consumer reads one format.
 
