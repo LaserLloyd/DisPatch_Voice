@@ -6,7 +6,7 @@ Moved from the README. The speech engine choice and the optional GPU speech serv
 
 [Chatterbox-Turbo](https://huggingface.co/ResembleAI/chatterbox-turbo-ONNX) by Resemble AI, MIT licence, ungated, run through ONNX Runtime at q4 precision (~720 MB download). It was chosen on 2026-10-09 as the best MIT-licensed, ungated cloning model that runs on a CPU:
 
-| Candidate | Licence | Result on the test machine (Ryzen AI 9 365, CPU) |
+| Candidate | Licence | Result on the test machine (a laptop CPU) |
 |---|---|---|
 | **Chatterbox-Turbo ONNX q4** | MIT, ungated | profile build 0.7 s; RTF 0.7–0.9 on sentences; ~1.5–2 s to speak a short line; native `[laugh]`/`[chuckle]` tags; built-in Perth watermark |
 | Chatterbox-Nano (PyTorch) | MIT, ungated | RTF 1.0–1.6, slower than real time |

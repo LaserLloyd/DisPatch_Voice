@@ -4,7 +4,7 @@ A voice profile is the four tensors the speech encoder produces from a reference
 clip: build it once (under a second), save it, and every reply after that skips
 the encoder entirely. Those tensors are the "generation parameters".
 
-Measured on a Ryzen AI 9 365 laptop CPU (10 threads, q4): profile build ~0.7 s,
+Measured on a laptop CPU (10 threads, q4): profile build ~0.7 s,
 language model 14-19 ms per speech token (25 tokens = 1 s of audio), decoder
 ~1 s fixed + ~0.25 s per second of audio. Real-time factor ~0.7 on a long
 sentence, about 1.7 s to the first audio for a short one.

@@ -40,7 +40,7 @@ voice. No real person's voice.
 Timothy B. Terriberry, CSIRO, Gregory Maxwell, Mark Borgerding, Erik de Castro
 Lopo, Mozilla, Amazon; Copyright 2001-2023), BSD-3-Clause. Not bundled:
 `dispatch_voice.transport.opus` loads the system library at run time through
-ctypes (`libopus.so.0`; opus 1.6 on Fedora 44). Without it, voice chat uses PCM.
+ctypes (`libopus.so.0`; opus 1.6). Without it, voice chat uses PCM.
 
 ## Optional streaming recogniser (Moonshine, not installed by default)
 

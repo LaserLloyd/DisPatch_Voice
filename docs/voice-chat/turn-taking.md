@@ -7,7 +7,7 @@ and a half, tells a cough from "wait, stop", and remembers how much of an answer
 actually heard. The session hub (`host/session.py`, see [host.md](host.md)) wires these
 pieces together; nothing here opens a socket or touches DisPatch.
 
-Every number on this page was measured on the development box (Ryzen AI 9 365, CPU only)
+Every number on this page was measured on one laptop CPU (no GPU)
 in the state the car sees it in: `power-saver`, `cpuinfo_max_freq` 2.0 GHz. The
 `performance` hold ([host.md](host.md)) makes the CPU-bound stages 1.5–1.9× faster. The
 latency harness prints the profile with every table so the two are never confused.
