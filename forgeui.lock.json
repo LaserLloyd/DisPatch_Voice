@@ -1,10 +1,10 @@
 {
   "note": "Written by python -m forgeui refresh. Do not edit.",
   "version": "2.4.3",
-  "commit": "65da455d5759",
-  "kind": "dev",
-  "date": "2026-12-27T07:14:17+09:00",
-  "hash": "35ef618435b7",
+  "commit": "eabf53926d6e",
+  "kind": "release",
+  "date": "2026-12-27T08:13:50+09:00",
+  "hash": "f4a531940a21",
   "parts": [
     "core",
     "stage",
@@ -18,9 +18,9 @@
   "files": {
     "scripts/themeforge/check.py": "5536b315469a105c3dbb9a29ecd89a016f71b49d7e70f4fce50bdc242a02a081",
     "src/dispatch_voice/static/ui-theme/README.md": "a5bb1563e673b551ce6dd471276a572ce67453cda386e18b3a57b0b8c3491681",
-    "src/dispatch_voice/static/ui-theme/VERSION": "e5170db3946f4ef72f58bfcf93ddb90a986236156667da9537323543722d9e2a",
+    "src/dispatch_voice/static/ui-theme/VERSION": "1b9e6cfe84bb1f290b0d194b44fcb0a414715677d6da0cabadf57ba3a12eb948",
     "src/dispatch_voice/static/ui-theme/app.json": "e4f12f1966deaa05f6f6ba53aab0cd09a00911729272a1cccec7013f5d8c3d1e",
-    "src/dispatch_voice/static/ui-theme/files.json": "d429437d6abdc5b125af8176a6c3ea4ab317055c1e4b5e7f4581a9d7de3e22a7",
+    "src/dispatch_voice/static/ui-theme/files.json": "046817b272fb06160f291c948c6f50bd12c737744f808ae95738788a833813a3",
     "src/dispatch_voice/static/ui-theme/parts/animals.md": "2b3bd34011668f84dd76fdc4f2fd9da10cfae4d83e35da9adf44bbc908526c64",
     "src/dispatch_voice/static/ui-theme/parts/core.md": "349fa70466533d6a4ed670b7c17fbc3f44b1d5c404b2500a08b2e513f90ce6b6",
     "src/dispatch_voice/static/ui-theme/parts/index.md": "bdc1d63ee5915f184bd90102636bc92462b25264272a081dbf09c955bec75495",
