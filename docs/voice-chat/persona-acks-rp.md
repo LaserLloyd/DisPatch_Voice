@@ -93,7 +93,7 @@ companion bot's real prompts, and a re-run of the gateway note on 2026-10-10.
   `system`, with the length bullet (and any interruption note) added after it.
 
 Size limits: `system` is at most 1,600 characters, or 2,200 on the turn that
-carries an interruption note (Amendment T5-1). `trailer` is at most 320, or 560
+carries an interruption note. `trailer` is at most 320, or 560
 with a note.
 
 Standing rule, for an agent's `AGENTS.md`:
@@ -260,7 +260,7 @@ Each reply goes through three steps, in this order:
      end one at the closing mark (`"…gym day."`).
    - A straight `"` after a digit is an inch mark and never opens a quotation. A
      `*` with spaces on both sides is just an asterisk.
-   - Every sentence is a `Span` (defined in `rt/heard.py`; Amendment T5-2) with
+   - Every sentence is a `Span` (defined in `rt/heard.py`) with
      `text == source == content[start:end]`, the raw markdown. Between spans
      there is only whitespace, so spans cut the stored message at word and
      markup boundaries for heard tracking.

@@ -37,33 +37,32 @@ dispatch --scenarios livelike` runs a scratch DisPatch set up like a real instal
 `e2e_voice_roundtrip.py` and `latency_ws.py` take `--llm-port` to put the stub LLM
 on a fixed port instead of any free one.
 
-## Layout and ownership
+## Layout
 
-Each area has one owner and its own `conftest.py`; nobody edits another area, the root
-`conftest.py`, `fakes.py`, `stub_llm.py`, `load.py` or `fixtures/` without a note to the
-owner (T0 for the shared files).
+Each area has its own `conftest.py`; the root `conftest.py`, `fakes.py`, `stub_llm.py`,
+`load.py` and `fixtures/` are shared by all areas.
 
-| Path | What | Owner |
-|---|---|---|
-| `test_*.py` (here) | the speech package: engine, audio, profiles, router, speak, stock | existing |
-| `test_scaffold.py` | the layout, the fixtures and the doubles below | T0 |
-| `session/`, `host/`, `contract/` | the session hub, `host/` modules, the DisPatch contract test | T3 |
-| `rt/`, `test_models_rt.py`, `latency_harness.py` | realtime engines | T4 |
-| `text/`, `manual/` | spoken-reply text, acknowledgements, role-play | T5 |
-| `transport/`, `shaper.py`, `e2e_lowbw.py` | Opus, framing, offsets, slow links | T6 |
-| `js/{drive,voice-tab,index,settings,absent-interplay}.test.js`, `e2e_browser.py` | the client app | T7 |
-| `js/{worklet,player,opus,link-monitor,local-voice,uplink-ring,seq-claims,wire3}.test.js` | client audio modules | T8 |
-| `e2e_voice_roundtrip.py` | wire round trip on a scratch instance | T3 |
+| Path | What |
+|---|---|
+| `test_*.py` (here) | the speech package: engine, audio, profiles, router, speak, stock |
+| `test_scaffold.py` | the layout, the fixtures and the doubles below |
+| `session/`, `host/`, `contract/` | the session hub, `host/` modules, the DisPatch contract test |
+| `rt/`, `test_models_rt.py`, `latency_harness.py` | realtime engines |
+| `text/`, `manual/` | spoken-reply text, acknowledgements, role-play |
+| `transport/`, `shaper.py`, `e2e_lowbw.py` | Opus, framing, offsets, slow links |
+| `js/{drive,voice-tab,index,settings,absent-interplay}.test.js`, `e2e_browser.py` | the client app |
+| `js/{worklet,player,opus,link-monitor,local-voice,uplink-ring,seq-claims,wire3}.test.js` | client audio modules |
+| `e2e_voice_roundtrip.py` | wire round trip on a scratch instance |
 
 `<area>/legacy/` holds the pre-split suites copied byte for byte from DisPatch (they still
 import `app.voice.*`). They are never collected (root `conftest.py`, `collect_ignore_glob`)
-and `npm test` does not reach `js/legacy/`. The owner ports a file onto the doubles below,
-then deletes the legacy copy.
+and `npm test` does not reach `js/legacy/`. Port a file onto the doubles below,
+then delete the legacy copy.
 
 ## Shared doubles (`fakes.py`, fixtures in the root `conftest.py`)
 
-- `fake_ctx`: a `FakeContext` standing in for DisPatch's `ExtensionContext` (contracts §B.1):
-  in-memory database, four bots (`sage` advisor, `swift` api, `nova` gateway, `alpha` safe),
+- `fake_ctx`: a `FakeContext` standing in for DisPatch's `ExtensionContext`:
+  in-memory database, four bots (`sage` advisor, `swift` api, `nova` gateway, `milo` safe),
   thread `t-voice-1` on `sage`. Every call is recorded (`ctx.calls_to("submit_turn")`).
   Knobs: `reply_for` (scripted advisor-style reply frames after `submit_turn`),
   `speculation_reply`, `partial_on_abort`, `operator`, `turn_running`. `subscribe_frames`
@@ -91,7 +90,7 @@ then deletes the legacy copy.
   linear upsampling (a Bluetooth car kit); still 16 kHz files.
 - `transcripts.json`: what Parakeet hears on each clip (baseline). Note the backchannel:
   Parakeet never hears "uh-huh".
-- `wire3.json`: shared binary-frame vectors for the Python and JS wire tests (T6 fills it).
+- `wire3.json`: shared binary-frame vectors for the Python and JS wire tests (`transport/gen_wire3.py` writes it).
 - `make_fixtures.py`: rebuilds `clips-8k/` (`derive`, pure numpy) and the addendum
   (`addendum`, needs the optional Kokoro plugin).
 

@@ -67,7 +67,7 @@ variables are for servers that are configured as code.
    the tailnet is refused when it is saved and when it is used. A name that resolves to a forbidden address is not dialled.
 
    Optional tuning keys (defaults shown; the app keeps them in range). The two deadlines
-   come from measurements on a 3090-class rig over a tailnet: final words 115 ms median,
+   come from measurements on a reference GPU machine over a private link: final words 115 ms median,
    172 ms worst of 24 under continuous partials; first reply audio 200-275 ms for most
    sentences with outliers to about 520 ms. Moving a reply here costs the deadline plus
    this computer's own first chunk (well over a second on a small CPU), so the start

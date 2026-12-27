@@ -288,8 +288,8 @@ setting, providers behind one interface, and the first Windows-supported release
 - The bearer token no longer appears in DEBUG logs of the websockets client; a test pins that no
   log line carries it.
 
-### Fixed (host wiring, W6b)
-- **Speech works right after the in-app download, with no restart** (review F6). The Chatterbox
+### Fixed (host wiring)
+- **Speech works right after the in-app download, with no restart**. The Chatterbox
   engine and the voice resolver were registered once, at setup, so a download finished
   afterwards left `status.ready` true while the first voice socket failed ("voice models failed
   to load"). `tts.build_engine` / `shared_engine` and `resolve_profile` now register them as
@@ -298,13 +298,13 @@ setting, providers behind one interface, and the first Windows-supported release
   while the download has written the tokenizer or the encoder but not the rest. Only the
   cloned-voice management routes (`/api/voice/profiles`) still mount at the next start, and the
   page says so.
-- **The rig token lives in DisPatch's data folder** (review F7c): the host's credential store
+- **The rig token lives in DisPatch's data folder**: the host's credential store
   (`ctx.secrets`) first, else `<data>/ext/voice/speechforge.env`, so it survives a container
   image update and `PUT /api/voice/rig/token` no longer answers 500 under a read-only root. The
   pre-1.6 file `~/.config/local-chat/speechforge.env` and `SPEECHFORGE_TOKEN` are still read.
 
-### Changed (host wiring, W6b)
-- **One models folder named `models`** (review F8): the default is `<data>/models` with
+### Changed (host wiring)
+- **One models folder named `models`**: the default is `<data>/models` with
   `speech/` and `chatterbox/` (it was `<data>/speech-models`, which held Chatterbox too). An
   install that still has `<data>/speech-models` keeps working; `migrate-models` moves it.
 
@@ -428,7 +428,7 @@ voice and stayed there.
 
 ## [1.3.2] — 2026-10-14
 
-A review pass over 1.2.0–1.3.1.
+Fixes for 1.2.0–1.3.1.
 
 ### Fixed
 - **Voice chat screen, Type:** a message longer than the wire's 4,000-character
@@ -536,7 +536,7 @@ optional `rig:` tree. Nothing changes until it is set up.
   "Not set up on this computer", until an address and a token exist). The Voice lab
   shows the rig's state, card, engines, GPU lease, limits, deadlines and latencies as
   sentences; `dispatch-voice doctor` prints a GPU rig line. Eight locales.
-- Deadlines measured on an RTX 3090 rig over a tailnet: `stt_final_deadline_ms` 350
+- Deadlines measured on a reference GPU machine over a private link: `stt_final_deadline_ms` 350
   (final words 115 ms median, 172 ms worst), `tts_start_deadline_ms` 800 (first audio
   200-275 ms typical, outliers to about 520 ms).
 - Harnesses: `tests/latency_ws.py` and `tests/e2e_voice_roundtrip.py` take
@@ -546,7 +546,7 @@ optional `rig:` tree. Nothing changes until it is set up.
 
 ## [1.0.1] — 2026-10-11
 
-A patch release: fixes from the review of 1.0.0. Same extension API (1) and the same
+A patch release: fixes to 1.0.0. Same extension API (1) and the same
 settings; no model or dependency changes.
 
 ### Voice chat screen
@@ -597,7 +597,7 @@ settings; no model or dependency changes.
   host fixture resets the per-chat registry, learned endpointing and the commit
   cursor between tests (it was order-dependent).
 - The doctor tests pass when DisPatch is importable (run from DisPatch's backend
-  environment, the way the runbook runs the doctor); the earcon fallback test waits
+  environment, the way the doctor is run); the earcon fallback test waits
   for the earcon instead of a 50 ms pause.
 
 ## [1.0.0] — 2026-10-11
@@ -605,10 +605,10 @@ settings; no model or dependency changes.
 The first release as DisPatch's voice chat **add-on**: the whole feature (speech
 pipeline, session, voices, settings routes and its own frontend) lives here, and
 DisPatch 2.2.0 or later hosts it through its extension API 1 (`EXT = {api: [1, 1]}`).
-DisPatch runs fully without it. The four milestones of the voice chat v3 plan ship
-together in this release.
+DisPatch runs fully without it. Its four parts (add-on split, conversation,
+realtime, low bandwidth) ship together in this release.
 
-### Milestone A — the add-on split
+### The add-on split
 - **Voice chat is an add-on.** `setup(ctx)` plugs into DisPatch's extension host:
   routes under `/api/voice` (behind DisPatch's unlocked-only gate), the gated
   `/ws/voice/{thread}` socket, static assets under `/ext/voice/` (content-hashed,
@@ -637,7 +637,7 @@ together in this release.
 - MIT licence kept; the Kokoro voices are a separate GPL-3.0-or-later plugin
   (`dispatch-voice-kokoro`); libopus notice added (`THIRD_PARTY_NOTICES.md`).
 
-### Milestone B — conversation
+### Conversation
 - The session announces every spoken sentence with a `say` frame before its audio
   (and `say_end` after the last one), numbers sentences when they are queued, and
   has a text mode in which the phone reads the `say` and the server never
@@ -666,7 +666,7 @@ together in this release.
   groups, a quick sheet on the voice chat screen, and a Voice pill with a popover on
   each Bots-tab card.
 
-### Milestone C — realtime
+### Realtime
 - **The end of a turn** is decided at every pause from Smart Turn and the streaming
   transcript together (no more flat 1.8 s hold on confident turns; "Got it — go
   on?" via `eot_soft` when it holds); the pause it waits for adapts to how you talk;
@@ -689,7 +689,7 @@ together in this release.
 - `tests/latency_ws.py` / `tests/latency_harness.py`: the latency budget measured
   through the real session, idle and under load, per power profile.
 
-### Milestone D — low bandwidth
+### Low bandwidth
 - **Protocol v3:** Opus both ways (ctypes libopus on the server, WebCodecs in the
   browser) with a PCM fallback, sample offsets on the uplink, a persisted commit
   cursor so a reconnect or a restart never submits an utterance twice, and a replay
@@ -706,7 +706,7 @@ together in this release.
   `tests/e2e_browser.py` (headless Chromium in the real DisPatch shell, against a
   scratch DisPatch with the real models and against the v3 reference server).
 
-### Final review (2026-10-11)
+### Reliability fixes (2026-10-11)
 - **Voice chat no longer gets locked mid-conversation by DisPatch's idle timer**: the
   client tells the shell it is active (`shell.activity()`, DisPatch 2.2.0) on every
   conversation frame and every 20 s while listening; the server ends a chat nobody

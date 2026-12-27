@@ -1,7 +1,5 @@
 # Voice chat: turn-taking and latency
 
-<!-- Owner: track T4. -->
-
 This page covers the realtime engines in `src/dispatch_voice/rt/`: how the add-on hears
 you while you are still talking, decides that you have finished, starts the reply before
 the last word is confirmed, gets the first sound out of a cloned voice in about a second
@@ -61,14 +59,14 @@ model:
 * `prime()` lets the session start the tail call **before** the probe, at the first ≈ 0.15 s
   of silence, in a worker thread; the probe's `at_pause()` then reuses it. This is exact:
   Parakeet's transcript of every fixture clip is identical with 0.10 and 0.25 s of trailing
-  silence (`run/T4/probe_early_tail.json`; outside that band one clip moves a full stop, the
+  silence (outside that band one clip moves a full stop, the
   words never change). The decision lands ≈ 0.1 s earlier on every turn; a false pause (the
   speaker goes on) wastes the call — 0–1 per clip at 0.15 s, 0–4 at 0.10 s — and the next
   `at_pause()` waits for it, so the worst case is one call later than today, never more.
 * `Partial.stable_words` is the agreement with the previous partial minus two, so the
   client can draw the settled words in full colour and the tail dimmed.
 * The STT and Smart Turn sessions are created with ORT intra-op spinning **off**
-  (`ort_options`): measured by the lead, −9…−23 % under load and the 46–59 % of a core
+  (`ort_options`): measured, −9…−23 % under load and the 46–59 % of a core
   burnt after each call drops to zero. The TTS decoder keeps spinning.
 
 Measured at 2 GHz, idle: `at_pause()` 253 ms on a 2.2 s tail, 337 ms at 3.5 s, 523 ms on the
@@ -81,7 +79,7 @@ behind the audio for under one core in single-thread mode, which the engine forc
 (`MOONSHINE_ORT_SINGLE_THREAD=1`; the default thread mode pins all 20). It needs the
 `moonshine-voice` package and its `medium-streaming-en` model under
 `<speech models>/moonshine/` or in the package's cache; when either is missing the add-on
-logs once and uses Parakeet tail mode. It is recommended only after a road test on the Pixel:
+logs once and uses Parakeet tail mode. It is recommended only after a test on a real phone:
 every number above is from clean synthetic speech.
 
 ## End of turn (`rt/endpoint.py`)
@@ -145,7 +143,7 @@ keeps, 0.67 s with a 4 s slice. So:
   `warm()` for the default voice) and every sentence prefills only its own text tokens:
   531 → 98 ms for a 24-token sentence, 486 → 55 ms for a short one. The result is identical
   — the last-position logits match the full prefill bit for bit and 40 sampled tokens matched
-  under the same seed (`run/T4/probe_prefix_kv.json`);
+  under the same seed;
 * the profile store keeps the full tensors; the engine slices `prompt_token` and
   `speaker_features` to `rt.decoder_prompt_s` (default 4 s; 2–10) at load;
 * an LM thread streams tokens; the first chunk (25 tokens) is decoded as soon as its tokens
@@ -202,9 +200,9 @@ Sentence-level accuracy is exact; within a sentence the linear map is within ≈
 | end-of-turn decision | ≈ 0.4–0.9 s after speech end (see the harness `at` column) | ≈ 0.3–0.6 s | policy |
 | LLM first sentence | starts with the decision; ≈ 1.2 s to the first token on the stub (MiniMax-M3 median 1.0 s) | same | speculation |
 | TTS first chunk | ≈ 1.5 s pipelined, one session, 4 s prompt, voice prefix cached | ≈ 0.8–0.9 s | prefix cache, lookahead chunks |
-| **first reply audio** | the harness table in the T4 report (`impl/T4.md`) carries the measured medians per column | | |
+| **first reply audio** | the latency harness measures the medians per column | | |
 
-The harness (`tests/latency_harness.py`) re-measures this on every change — never quote it
+The harness (`tests/latency_harness.py`, models from `DISPATCH_SPEECH_MODELS`) re-measures this on every change — never quote it
 from memory. `--both` runs it idle and under eight busy processes; `--hold` takes the
 `performance` hold through the add-on's own `PowerHold` for the run (the performance
 column); `--early-tail 0` (default) is the probe-time call the session makes as

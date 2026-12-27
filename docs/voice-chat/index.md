@@ -5,7 +5,7 @@ voice, and you can interrupt it at any time. It is an add-on: DisPatch runs fine
 and with it installed DisPatch gains a microphone button in each chat and a Settings → Voice
 page.
 
-This page is the entry point. One file per area; each has one owner:
+This page is the entry point. One file per area:
 
 | Page | What it covers |
 |---|---|
@@ -104,12 +104,3 @@ different voice on locked devices (`bots.<id>.locked_voice` in `voice.yaml`, the
 "Voice on locked devices" picker in Voices per character; empty = the standard
 voice). The server picks it from the socket's locked flag; a locked device cannot read it.
 
-## Reading the code
-
-Comments cite the design documents the add-on was built from by section (`SPEC §4.6`,
-`contracts §C.4`, `Amendment T6-1`, review findings such as `hardening M8` or
-`review-T3s4 #4`). Those documents are not part of this repository; the behaviour each
-comment cites is described in these pages, and [protocol.md](protocol.md) is the
-normative wire contract.
-
-<!-- Owner: track T3. -->

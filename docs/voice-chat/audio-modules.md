@@ -1,11 +1,11 @@
 # Voice chat: browser audio modules
 
-<!-- Owner: track T8. Contracts: v3 CONTRACTS C-§E.2 (worklet messages, module APIs),
-     C.2 (binary frames), C.5 invariants 1 and 9–11, §G (wire3.json); amendment T8-1. -->
+<!-- Related: protocol.md C.2 (binary frames) and C.5 (invariants);
+     tests/fixtures/wire3.json (shared frame vectors). -->
 
 Seven ES modules in `src/dispatch_voice/static/` move the audio and watch the link. They have
 no DOM code and no build step. Every clock, port and browser class can be injected, so each one
-runs under `node --test`. The client app (`drive.js`, track T7) reaches them through
+runs under `node --test`. The client app (`drive.js`) reaches them through
 `bridge.js`.
 
 | File | What it is | Runs on |
@@ -54,9 +54,9 @@ pongs, chunks, underruns, says ─► link monitor ─► `link {mode, down_kbps
 - `{gate: {on, preRollMs, hangoverS}}`: `gateFromReady(ready.gate)` builds this. The gate is off
   for v2 servers.
 - `{localSpeaking}` and `{echoBiasDb}`: apply the echo bias.
-- `{hold}` (amendment T8-1): the server reports `hearing`/`transcribing`, so the gate must not
+- `{hold}`: the server reports `hearing`/`transcribing`, so the gate must not
   close.
-- `{restart: true}` (amendment T8-1): a new stream, so offsets return to 0.
+- `{restart: true}`: a new stream, so offsets return to 0.
 
 `processorOptions` takes the same `gate`, `enabled` and `echoBiasDb`.
 
@@ -69,7 +69,7 @@ pongs, chunks, underruns, says ─► link monitor ─► `link {mode, down_kbps
 
 In both cases `off` counts 16 kHz samples.
 
-**Gate (SPEC §5.6)**
+**Gate**
 
 - **Noise floor:** each frame's energy in dBFS is compared with a noise floor. The floor starts
   at the minimum of the first 300 ms. After that it follows a slow EWMA (τ ≈ 2 s, faster
@@ -122,7 +122,7 @@ port, transfers the PCM, and keeps the last `played` report in `client.last`.
   silence, those sentences are dropped at once, so an interrupted reply never fades back in. A
   flush also ends the pause.
 - `gain {value, rampMs}`, `prebuffer {ms}`.
-- `end {gen, seq}` and `reset` (amendment T8-1), described below.
+- `end {gen, seq}` and `reset`, described below.
 
 **Messages from the worklet to the main thread**
 
@@ -140,8 +140,8 @@ player that a drain is the end, not an underrun. It also flushes the resampler t
 prebuffered sentence start. Without `end`, a sentence still counts as complete as soon as a
 later seq is queued. `playback_done` follows `idle {ended: true}` for the reply's last seq.
 
-On a v3 socket the server also sends `audio_end {gen, seq, kind}` after a sentence's last audio
-(amendment T6-2). Send `end {gen, seq}` on it at once: it arrives even when a stall holds up the
+On a v3 socket the server also sends `audio_end {gen, seq, kind}` after a sentence's last audio.
+Send `end {gen, seq}` on it at once: it arrives even when a stall holds up the
 next `say`. Count the reply's sentences whose `audio_end` arrived (audio complete, not only
 played) for `start.after_partial.sentences` on a resume; the player keeps playing what it holds
 across a reconnect, so asking for those again would play them twice. A second `end` for the same
@@ -152,14 +152,14 @@ send `playback_done` on it. A drain followed by `end` posts `idle {ended: true}`
 `underrun`; the resampler's tail is the end of the sentence, not a hole.
 
 **Priorities.** The order is notice > reply > backchannel > ack. The rule lives in the worklet,
-which owns the queue (amendment T8-1).
+which owns the queue.
 
 - A filler (ack or backchannel) never queues behind a reply or notice, and never interrupts one.
   It is dropped.
 - A reply never cuts an ack of 1.3 s or less (`ACK_UNCUT_MS`). The ack's length is `totalMs`, or
   what has arrived so far, and the reply queues behind it. The wire carries no duration, so
   **the server must send a pre-rendered ack or wait-tier line in one burst before any reply
-  audio** (T3): a tier line streamed slowly would be judged by its first 600 ms and played in
+  audio**: a tier line streamed slowly would be judged by its first 600 ms and played in
   full.
 - A reply cuts a longer ack (a wait-tier line), a notice line or a backchannel with a 50 ms fade.
 - A notice that arrives during a reply waits its turn.
@@ -172,7 +172,7 @@ with a newer gen flushes the older ones. `reset` (a new socket) forgets the gens
 - `heardPlayedMs(playedMs, ctx, sentenceMs)` gives `heard.played_ms` for `source: "server"`:
   `played` minus `outputLatency`, falling back to `baseLatency` and then 0, clamped to the
   sentence.
-- `createOptimisticDuck({apply, notify, rtt, now, setTimer, clearTimer, enabled})` is SPEC §4.6
+- `createOptimisticDuck({apply, notify, rtt, now, setTimer, clearTimer, enabled})` is
   layer 1.
   - On a `{speech: true}` edge while a reply plays, it calls `apply(true)`: ramp the duck gain
     to 0.15 over 40 ms and `pause`. It also calls `notify(true)`, so the app sends
@@ -186,7 +186,7 @@ with a newer gen flushes the older ones. `reset` (a new socket) forgets the gens
     `resume`), so a long optimistic pause never resumes mid-word.
   - When the phone paused first, the server's `duck off` / `resume` also rewinds once THIS
     side's pause (`REWIND_AFTER_MS`, 800) has passed: the server counts its pause from its own
-    later `duck` and came back with `rewind: false` after a 1.08 s pause (FINAL-FIX-4). A
+    later `duck` and came back with `rewind: false` after a 1.08 s pause. A
     pause the server started stays the server's call.
   - Feed it `onReplyStart`, `onReplyEnd`, `onServerDuck(on)`, `onResume(rewind)`,
     `onBargeIn()`, `onEchoIgnored()` and `onTurnAccepted()`. `onResume` always reaches the
@@ -195,7 +195,7 @@ with a newer gen flushes the older ones. `reset` (a new socket) forgets the gens
     duck the new session will never end; `reset()` restores it (`apply(false, {flushed:
     true})`, so the gain goes back to 1) and clears the reply state. The echo verdicts stand.
 
-**Notes for the app (T7)**
+**Notes for the app**
 
 - `player.flush(gen)` clears `client.last`. The `heard` sent after a `barge_in` (C.3) must read
   `client.last` **before** flushing.
@@ -284,13 +284,13 @@ clearTimer})`** (`createOpusDownlink` is the same)
   - runs split at gate gaps and at `local_speaking` changes;
   - the packet that contains `off` is included whole.
 - Staleness is judged per burst (a run of offset-contiguous packets, one stretch the gate let
-  through) by the burst's last sample (amendment T6-1). A burst that ended more than 20 s before
+  through) by the burst's last sample. A burst that ended more than 20 s before
   `nowOff` is skipped whole and `ring.cutOff` turns true; the app then says "That got cut off.
   Say it again." A burst that ended inside the window is replayed whole from `off`, even when it
   began earlier, so the server never gets a sentence's tail without its head. With the gate off
   the stream is one long burst and nothing is judged stale (the server's answer bounds it).
 - Replay from the server's `cursor {from}` answer, which may lie **below** the client's own
-  `from` (an utterance the old socket heard only half of, T6-1).
+  `from` (an utterance the old socket heard only half of).
 - `trim(off)`, `oldest()`, `newest()`. Trim only up to what the server has committed (the last
   transcript or end-of-turn offset), never up to the last rx offset, or the head of an
   unfinished utterance is gone when the answer asks for it.
@@ -301,7 +301,7 @@ clearTimer})`** (`createOpusDownlink` is the same)
 KB) would otherwise overflow the server's 64,000-byte audio queue.
 
 **`cursorFrom({lastRxOff, lastTranscriptUpto, lastEotUpto})`** returns the largest of the three on
-the wrapping u32 clock (C.5 #10). `drive-settings.js` (T7) has a plain `Math.max` version.
+the wrapping u32 clock (C.5 #10). `drive-settings.js` has a plain `Math.max` version.
 Delegating to this one also covers the wrap.
 
 ## Sentence claims (`seq-claims.js`)
@@ -353,7 +353,7 @@ Delegating to this one also covers the wrap.
 - `stats()`: for the Voice lab.
 - `deadAfterMs`: the heartbeat timeout, 8 s, or 4 × the RTT EWMA once that exceeds 1.5 s.
 
-**Rules.** The numbers are SPEC §5.3's, all in `LINK_THRESHOLDS`.
+**Rules.** The numbers are all in `LINK_THRESHOLDS`.
 
 - **Underruns count only when the link is behind.** The skew is `arrival − t_server`, measured
   against its minimum **within the current reply** (it starts over at each reply). Chatterbox's
@@ -443,7 +443,7 @@ Delegating to this one also covers the wrap.
 ## Tests and the real-browser check
 
 ```
-node --test "tests/js/*.test.js"      # 8 T8 suites: worklet, player, opus, link-monitor,
+node --test "tests/js/*.test.js"      # 8 audio suites: worklet, player, opus, link-monitor,
                                       # local-voice, uplink-ring, seq-claims, wire3
 .venv/bin/python tests/js/browser/audio_modules_check.py --port 19080 \
     --out .e2e-out/audio-modules            # add --stt under the model lock:
@@ -465,6 +465,6 @@ Playwright needed) and compares them against the server's own libopus and wire3.
 | PCM16 24 kHz path | resampled to 48 kHz with correlation 1.000000 |
 | Pause, resume, then `resume {rewind}` on the real worklet | 0.0 error against the continuous render at the next sample and at the seq's first sample |
 
-The things only a phone can tell are on the Pixel checklist (SPEC §12): the `getVoices()` dump,
-`ctx.sampleRate` and `outputLatency` with the car kit, the echo level that sets the initial echo
+The things only a phone can tell are on the phone checklist: the `getVoices()` dump,
+`ctx.sampleRate` and `outputLatency` with a Bluetooth audio device, the echo level that sets the initial echo
 bias, and `rate` from a background tab.

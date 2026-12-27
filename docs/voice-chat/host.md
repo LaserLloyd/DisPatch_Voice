@@ -33,7 +33,7 @@ and whether the `--with-editable` overlay resolves offline.
 
 ## `setup(ctx)`, in order
 
-`src/dispatch_voice/host/__init__.py` (contracts §B.4):
+`src/dispatch_voice/host/__init__.py`:
 
 1. `ctx.serve_static(static/, entry="index.js", css=["voice.css"], locales=True)` —
    DisPatch serves `static/` at `/ext/voice/…` (operator only, asset types only,
@@ -114,7 +114,7 @@ the two can never cross.
 The transcript goes through DisPatch's normal send path (`submit_turn`), so a
 spoken message lands in the thread like a typed one, tagged `metadata.voice:
 true`, and any bot type answers. The spoken-reply instructions are built per
-turn by T5's `text/persona.py` through `host/persona.instructions_for`: a
+turn by `text/persona.py` through `host/persona.instructions_for`: a
 `VoiceInstructions(system, trailer)` where `system` (the "Spoken replies"
 section) goes to the advisor and API bots and `trailer` (the short app note,
 or the bare `[voice chat]` tag under `gateway_trailer: tag`) is appended to a
@@ -170,7 +170,7 @@ in [protocol.md](protocol.md); the pieces this host adds are:
   spoken status per distinct gateway tool call (`progress {item.kind: "tool"}`
   → "Searching", ≤ 2 per turn, in place of the 5 s line). None of them plays while the
   listener is talking (an utterance confirmed since the `eot` and still open, or a merge
-  hold — a premature end at a comma used to ack over the second clause; review-T3s3 #3).
+  hold — a premature end at a comma used to ack over the second clause).
   Acks go out as
   `say {kind: ack}` + one audio frame, wait/tool lines as `kind: notice`; in
   text / phone-voice mode an ack is the `ack` earcon frame and the others are a
@@ -178,7 +178,7 @@ in [protocol.md](protocol.md); the pieces this host adds are:
   included. The earcon stands in exactly when the gate wanted a line but none
   can play — this voice's lines are not rendered yet, none fits the time left,
   or there are no lines at all (`AckSelector.last_outcome` `none_fit` /
-  `no_lines`); a Reactions roll that skipped stays silent (Amendment T3s3-1).
+  `no_lines`); a Reactions roll that skipped stays silent.
   Every line spoken goes into `_recent_said`; the earcon (nothing spoken) does not. The old
   per-profile `fillers/<n>.wav` are neither played nor rendered inside DisPatch (the
   `/api/voice/profiles` router is mounted with `fillers=False`; only the standalone page
@@ -211,7 +211,7 @@ in [protocol.md](protocol.md); the pieces this host adds are:
   lives in the session: a reconnect between the interruption and the next turn
   loses it (the row keeps its `voice_heard`, and the advisor/API history is cut at
   `upto` either way).
-* **The realtime turn (slice 3; [turn-taking.md](turn-taking.md))** — with a
+* **The realtime turn ([turn-taking.md](turn-taking.md))** — with a
   streaming STT (`realtime_options`: Parakeet tail mode over the shared recogniser,
   spinning off, or Moonshine) the detector runs in probe mode and hands every
   utterance frame to it. At every pause ≥ the learned probe silence the session
@@ -238,7 +238,7 @@ in [protocol.md](protocol.md); the pieces this host adds are:
   what a running or queued end does. The streaming STT is one stream: the detector marks
   every utterance end in its frame sink, and until the end that owns the mark has read the
   stream (`final()`) and reset it, the next utterance's frames wait and then go into the
-  fresh stream — nothing is lost or filed under the previous turn (review-T3s3 #1, #2).
+  fresh stream — nothing is lost or filed under the previous turn (#2).
   A stop cut's run is aborted beside `final()` (and always before the speculative start).
   A merge hold no speech is left for (none open, no end in progress) is released after 4 s. The **"oh, and…" addendum**: a second utterance within
   `rt.addendum_s` × patience (3 s) while nothing of the first reply was AUDIBLE yet
@@ -260,7 +260,7 @@ in [protocol.md](protocol.md); the pieces this host adds are:
   + `resume`;
   (an echo verdict from a tick only resumes the reply — the utterance stays open and its
   words at the pause or the end decide, so a listener who starts by quoting the bot is
-  heard; review-T3s3 #4)
+  heard)
   **backchannel** or no words → `resume`; **stop** (a command word, a stop
   phrase, a second backchannel within 3 s — counted over pause verdicts only, never
   an early tick's) → `barge_in`, nothing becomes a turn, the run is not aborted (a
@@ -276,7 +276,7 @@ in [protocol.md](protocol.md); the pieces this host adds are:
   resumes after `rt.false_interrupt_timeout_s` (2 s) — except over a merge hold whose
   speech is still open (the addendum's own end decides). Over the phone's voice the
   duck is informational: it holds no `say`, and `rewind` is never set (the phone
-  never paused, so it must never re-speak — feasibility H4); VAD alone never
+  never paused, so it must never re-speak); VAD alone never
   cancels in any mode. **Backchannels** (`rt/backchannel.BackchannelGate`): on a
   `listen` row, only with Interrupt-by-talking on, `start.rt.backchannels` (the
   device's Reactions "Often") and the bot opted in (`voice.yaml bots.<id>.backchannel`,
@@ -294,7 +294,7 @@ in [protocol.md](protocol.md); the pieces this host adds are:
   A voice's sliced prompt and LM prefix are prepared in the background at the first
   `start` (`tts.prepare`). The first-audio `metrics` carry `platform_profile` and
   `max_mhz`, so every timing is read beside the power profile it ran in.
-* **The wire (slice 4; [low-bandwidth.md](low-bandwidth.md), Amendments V1-1, T3s4-1)** — `ws.serve`
+* **The wire ([low-bandwidth.md](low-bandwidth.md))** — `ws.serve`
   negotiates a `transport.Transport` from the socket's query and the session sends every
   frame through it: a client that asks for `v=3` gets binary frames with sample offsets and
   Opus both ways (when libopus is present and `opus` is not `off`), anything else gets the
@@ -308,11 +308,11 @@ in [protocol.md](protocol.md); the pieces this host adds are:
   a switch to text, `pong`, `barge_in`) queued behind seconds of audio the client then
   dropped. The clock starts over at a `barge_in` (the client flushed everything older) and
   at a `replay_last`, and a piece dropped while it waited is never counted — otherwise the
-  reply after a tap, and "Tap to continue", waited seconds for audio nobody would play
-  (review-T3s4 #2). Paced audio goes out in 0.25 s slices (`PACE_SLICE_S`: Kokoro yields a
+  reply after a tap, and "Tap to continue", waited seconds for audio nobody would play.
+  Paced audio goes out in 0.25 s slices (`PACE_SLICE_S`: Kokoro yields a
   whole sentence as one chunk), and on a PCM16 downlink (a client without WebCodecs Opus)
   the lead is 1.25 s (`PCM_SEND_AHEAD_S`): it is the lead's BYTES that hold pongs back — 4 s
-  of 384 kbps PCM is ~13 s of airtime on EDGE (review-T3s4 #7). The uplink goes `decode_up`
+  of 384 kbps PCM is ~13 s of airtime on EDGE. The uplink goes `decode_up`
   (a coalesced batch bigger than a live message or two is decoded in a worker thread, never
   on DisPatch's event loop) → `OffsetTracker` (mic-gate holes zero-filled, replayed overlap
   dropped; a hole too large resets the detector and drops the open utterance with its merge
@@ -321,7 +321,7 @@ in [protocol.md](protocol.md); the pieces this host adds are:
   piece and puts the offset of the frame that decided on every event (`pos`, and the
   utterance's first frame on a `SpeechStart`), so `eot.upto`, the commit and the open mark
   are the detector's own positions — never the end of a coalesced batch, which was seconds
-  late inside a replay burst (review-T3s4 #3). The commit cursor (`<state_dir>/cursor.sqlite`,
+  late inside a replay burst. The commit cursor (`<state_dir>/cursor.sqlite`,
   keyed by device and stream id) is advanced to the eot's `upto` before the submit is
   awaited, marks an utterance open at `SpeechStart`, and answers `start.cursor` with
   `cursor {from}` (plus the transcript again, `replayed: true`, when the phone missed it).
@@ -330,7 +330,7 @@ in [protocol.md](protocol.md); the pieces this host adds are:
   replayed from below the answer (one that stopped waiting for it on a slow link); live
   audio is never judged by it. `start.after_partial` skips the reply pieces the phone heard
   on the old socket; a reply this session saw no `stream_start` (or snapshot) for is spoken
-  once, from its final text (the late-joiner rule, hardening H4). Reply frames wait for the
+  once, from its final text (the late-joiner rule). Reply frames wait for the
   client's first `start`: the subscribe snapshot of a reply still streaming is queued
   before the receive loop reads that frame (the client sends it on open), so spoken any
   earlier the cut reply restarted from its first sentence (measured: an advisor bot,
@@ -347,13 +347,13 @@ in [protocol.md](protocol.md); the pieces this host adds are:
   stream silent. A reply's pieces depend on its text alone: the text goes into the splitter
   in a canonical order (one push per whitespace character, `feed_canonical`), so a new
   session that splits the snapshot or the stored row whole makes exactly the pieces the old
-  one made from deltas and `after_partial.sentences` names the same ones (review-T3s4 #1: the
+  one made from deltas and `after_partial.sentences` names the same ones (the
   splitter's first-sentence clause cut fires only while the full stop has not arrived, and a
   reply whose first sentence was cut at its comma lost a sentence on every resume). At most
   8 `after_partial` entries are kept, ids ≤ 64 characters. A reconnect of the same voice
   chat (the same device and stream id: one chat, by definition) replaces the older session
   at once with 4001 "replaced": a half-open socket kept synthesising the reply for up to
-  30 s, beside the new session resuming it (review-T3s4 #4). The uplink queue is bounded at
+  30 s, beside the new session resuming it. The uplink queue is bounded at
   64,000 bytes: live audio that finds it full is dropped; while replayed audio (the client's
   ring) is queued the bound is 512 KB for it and for the live audio behind it — nothing
   ever waits on the receive loop (a full queue used to block it, pings and `heard`
@@ -361,7 +361,7 @@ in [protocol.md](protocol.md); the pieces this host adds are:
   control frames never costs the heartbeat its `pong`; the submit is shielded, so a session
   that ends while it runs (a hang-up, a replacement) never leaves a committed utterance
   half-submitted.
-* **A rewritten reply (review-T3s4 #5)** — a `stream_chunk {replace}` that does not extend
+* **A rewritten reply** — a `stream_chunk {replace}` that does not extend
   what the reply received (the advisor's provider fallback, a sanitised text, a gateway
   buffer that changed what it sent) or a final content that differs from the deltas is
   never spoken as `full[consumed:]` (that spliced two texts mid-word). The new text is split
@@ -370,7 +370,7 @@ in [protocol.md](protocol.md); the pieces this host adds are:
   the new offsets); from the first changed word, queued pieces not yet said are dropped,
   words already said are expected again (not repeated), and the rest of the new text is
   spoken — at most the sentence that changed while it was being said is heard twice.
-* **`replay_last` (SPEC §4.6 item 4; `ready.replay_last: true`)** — no LLM turn. After a cut
+* **`replay_last` (`ready.replay_last: true`)** — no LLM turn. After a cut
   (a tap, a stop word, an interruption) younger than 2 min with no other reply said since,
   "Tap to continue" (the client's `replay_last`) continues the cut reply from the start of
   the sentence the listener was in (their exact post-`barge_in` `heard`, else the tap's own,
@@ -403,19 +403,19 @@ nobody uses from holding the session open:
 
 * **The server's session window** — while the chat is attached with the microphone
   on and a client frame (pings count) arrived in the last 10 s, the session calls
-  `ThreadSocket.touch` at most every 30 s (SPEC §5.6, hardening M8). A half-open
+  `ThreadSocket.touch` at most every 30 s. A half-open
   socket stops touching within 10 s and dies at 30 s.
 * **The shell's idle timer** — the client calls DisPatch's `shell.activity()`
   (DisPatch ≥ 2.2.0, feature-detected) on every conversation frame (`state`,
   `partial`, `transcript`, `say`, `eot`, `barge_in`) and every 20 s while the chat
   is open, listening and visible. Before this the shell locked itself
-  mid-conversation (FR-works 1).
+  mid-conversation.
 * **The quiet bound** — with no utterance (`hearing`) and no reply sentence for
   `rt.quiet_max_s` (default 2400 s, range 600–14400) the session stops touching and
   ends the chat with close code **4002 "quiet"**; the client hangs up as "Hang up
   when quiet" does, without reconnecting. It sits above the longest device setting
   (30 min plus its 20 s grace), so the polite "Still there?" normally comes first;
-  a device set to "Never" is bounded here (FR-hardening L3).
+  a device set to "Never" is bounded here.
 
 ## Per-profile clones: the optional host hooks (DisPatch 4.0 and later)
 
@@ -477,7 +477,7 @@ a change is saved at once and applies after a restart, `restart_required` in
 the settings response says so),
 `rt: {power_hold: performance|off, speculate: advisor|all|off, stt_engine, decoder_prompt_s,
 first_chunk_tokens, decoder_sessions, probe_silence_s, hold_min_s, hold_max_s, addendum_s,
-false_interrupt_timeout_s, stt_spinning, quiet_max_s, …}` (contracts §F.1, validated and clamped by
+false_interrupt_timeout_s, stt_spinning, quiet_max_s, …}` (validated and clamped by
 `rt/settings.py`), `rp_speech` (`all|skip_actions|dialogue|
 dialogue_narrator`, default `all`; a bot's own `voice_rp` overrides it),
 `narrator_voice` (a profile id or `builtin:<id>`, "" = the character voice
@@ -619,14 +619,14 @@ installed entry-point plugins only (a module target there is skipped with a warn
 
 ## Running DisPatch with the add-on
 
-Two uvicorn flags on the unit are load-bearing for voice chat (SPEC §11 step 2):
+Two uvicorn flags on the unit are load-bearing for voice chat:
 
-* `--ws-max-size 262144` (hardening M5). uvicorn's default WebSocket message cap is 16 MiB;
+* `--ws-max-size 262144`. uvicorn's default WebSocket message cap is 16 MiB;
   the add-on drops any uplink binary message over 65,536 B before queueing it and bounds its
   audio queue at 64,000 B, but the cap is what stops a buggy or hostile authorised client from
   making the server buffer 16 MiB per message first. DisPatch's own `/ws` caps a `send` at
   65,536 characters (≤ 196 KB of UTF-8), so 262,144 B never cuts a real message.
-* `--ws-ping-timeout 60` (feasibility L4, design-lowbw §2.2). uvicorn's protocol keepalive
+* `--ws-ping-timeout 60`. uvicorn's protocol keepalive
   (`--ws-ping-interval 20 --ws-ping-timeout 20` by default) closed the socket with 1011 on
   the `edge` profile once 20 s of uplink backlog built up; with 60 s a 20–60 s cellular
   handover stall is judged by the voice chat's own rules instead (the client's 2 s pings and
@@ -672,8 +672,8 @@ the registry, power, the CLI), `tests/session/` (the session with fakes —
 `test_session_s3.py` drives the realtime turn with a probe-mode detector double and
 a scripted streaming STT; `test_session_v3_wire.py` the v3 wire; `test_session_resume.py`
 reconnects, the late joiner, the commit-cursor belt, `replay_last` and the send-ahead pacing;
-`test_session_review_s3.py` and `test_session_review_s4.py` the slice-3 and slice-4 reviews'
-findings (the canonical split's property test over golden texts and random chunkings, the
+`test_session_merge.py` and `test_session_resume_replay.py` the merge and resume
+regressions (the canonical split's property test over golden texts and random chunkings, the
 resumes, the continue by offset, pacing after a cut, positions inside a batch, rewrites, the
 queue, the bounds); the model-backed
 `test_speaks_real_engines.py`),
@@ -681,7 +681,7 @@ queue, the bounds); the model-backed
 host: `DISPATCH_BACKEND`), `tests/e2e_voice_roundtrip.py` (a scratch server, the
 fixture clips, the wire: `--host fake` needs no DisPatch; `--backend DIR` runs the
 real thing; `--v3` speaks protocol v3 like the real client and adds the "Tap to continue"
-and reconnect-replaces phases), `tests/latency_ws.py` (the §12 latency harness through the real
+and reconnect-replaces phases), `tests/latency_ws.py` (the latency harness through the real
 session on a scratch DisPatch with an advisor on the stub LLM: speech end → first
 audio per clip, barge-in, a false interruption and the addendum, idle and under
 load, per power-profile column).

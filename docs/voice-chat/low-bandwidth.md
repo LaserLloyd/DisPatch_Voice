@@ -102,7 +102,7 @@ On reconnect the client sends `start.cursor {stream, from}` and the server answe
 - **Normally:** `max(client_from, committed)`. The client replays its ring from there.
   Anything already submitted is never replayed, and a transcript the client never saw is
   sent again with `replayed: true`.
-- **An utterance in progress (Amendment T6-1):** the session marks the start of an
+- **An utterance in progress:** the session marks the start of an
   utterance when the detector starts hearing it (`mark_open`) and unmarks it when it is
   discarded (`clear_open`); a submit clears it too. If the socket drops mid-utterance,
   the answer is that utterance's start, even when that is below the client's `from`.
@@ -143,7 +143,7 @@ relay. `RelayIndicator.lookup(addr)` builds the answer as follows:
 - The answer is one of `direct`, `relay` (plus the DERP region code), `peer_relay`,
   `idle`, `local`, `unknown` or `unavailable`. It never contains an address.
 
-## For the session (T3): where each call goes
+## For the session: where each call goes
 
 ```python
 tr = Transport.negotiate(ws, ws.query_params, opus_mode=cfg.opus, opus_down_kbps=cfg.opus_down_kbps,
@@ -187,7 +187,7 @@ Two rules about lifetime and the receive loop:
 
 - `tr.close()` takes the audio lock before it frees the Opus codecs, and the codecs
   carry their own locks, so a socket that drops while a chunk is being encoded in a
-  worker thread can no longer corrupt the process's heap (review-T6 H1). Still await
+  worker thread can no longer corrupt the process's heap. Still await
   the cancelled speaking task first: it ends cleanly instead of finding a closed
   transport mid-send.
 - A stalled downlink holds the transport's send lock. Do not await `send_probe`,
@@ -247,8 +247,8 @@ the reply's sentences came from two sessions.
 - `--server ws://127.0.0.1:PORT --bot ID`: a running DisPatch with the add-on.
 - `--start-dispatch BACKEND`: starts DisPatch from that checkout with scratch data,
   one API bot on the stub LLM's long reply and a scratch PIN, then runs the matrix.
-  `--kokoro DIR` also overlays the Kokoro plugin exactly like the planned live unit
-  (SPEC §11 step 2: entry-point discovery, `voice.yaml: enabled: true`, the unit's
+  `--kokoro DIR` also overlays the Kokoro plugin exactly like a running install
+  (entry-point discovery, `voice.yaml: enabled: true`, the unit's
   uvicorn flags); `--online` lets `uv` resolve the overlay (the default is `--offline`).
   `--bot-kind advisor` makes the bot an advisor streamed as the stub LLM writes it (so a
   mid-reply rejoin meets an open stream: the late-joiner case; the default API bot's reply is
@@ -272,7 +272,7 @@ Its assertions:
 - **stall-5s:** the server resumed the reply while the agent's stream was still open, and
   only unplayed sentences followed.
 
-One known window is not tested (review-T6 L3, accepted): `audio_end` is a text frame
+One known window is not tested (accepted): `audio_end` is a text frame
 sent after a sentence's last binary message. If the socket dies exactly between the
 two, the phone has all of that sentence's audio but no end, so `after_partial` does
 not count it and the sentence is sent again and heard twice. The window is one
@@ -321,7 +321,7 @@ Every run passed. Reading the table:
   monitor goes to the phone voice there too, either before the reply or at its end. With a
   PCM downlink, the backlog also trips the dead-socket rule once; the reconnect costs
   nothing.
-- **blackout-20s:** the reconnect replays the utterance from its start (Amendment T6-1).
+- **blackout-20s:** the reconnect replays the utterance from its start.
   The one row carries 1.82 s of the clip's 1.88 s of speech, as at baseline. The pongs
   were missing for 20 s, so the reply came in the phone voice.
 - **stall-5s:** the server resumed from sentence 1 while the agent's stream was still open.
@@ -329,12 +329,12 @@ Every run passed. Reading the table:
   5 s-late pong also moved it to the phone voice.
 - **These numbers measure the transport and the client model, not the speech engines.**
   The reference server's TTS is a tone at 0.6× realtime and its STT is a fake. The
-  end-of-turn and first-audio times of the real pipeline are T4's latency harness.
+  end-of-turn and first-audio times of the real pipeline come from the latency harness.
 
-### Results against the real session (T3 slice 4, scratch DisPatch, 2026-10-10)
+### Results against the real session (scratch DisPatch, 2026-10-10)
 
 `e2e_lowbw.py --start-dispatch <dispatch-chat>/backend --kokoro <dispatch-voice-kokoro>` — the
-real DisPatch 2.2.0 branch with the add-on and the Kokoro plugin as the planned live unit runs
+real DisPatch 2.2.0 branch with the add-on and the Kokoro plugin as a running install runs
 them (`--offline`, `--ws-ping-timeout 60 --ws-max-size 262144`, `rt.power_hold: off`), real
 Silero, Smart Turn and Parakeet, Kokoro speaking, the stub LLM's long reply (12 sentences,
 about 100 words), the `dispatch` judge. Under the build's 10-thread CPU cap and `nice 15`, so the
@@ -388,7 +388,7 @@ on the cursor's record of the last submitted utterance):
 
 Reading these beside the reference-server table above:
 
-- **Before slice 4 was finished the real session failed 3 of 18**: both `stall-5s` runs and
+- **Before the v3 wire was finished the real session failed 3 of 18**: both `stall-5s` runs and
   3g-weak with a PCM downlink (deflate) heard 87–95 of ~100 words and timed out. The API bot's
   reply is STORED before its (simulated) stream, so after the drop it could only be resumed from
   the row, which the session looked up only after `start.after` — and this harness sent none.
@@ -397,19 +397,19 @@ Reading these beside the reference-server table above:
 - **The advisor late joiner first failed too** (122 of 100 words, the reply from its first
   sentence again): the subscribe snapshot of the still-open stream was spoken before the
   session had read the `start` carrying `after_partial`. Reply frames now wait for the first
-  `start` (Amendment T3s4-1).
-- **3g-weak with a PCM downlink still reads RTT spikes of 9–12 s** (3.1–4.5 s after the slice-4
-  review: the PCM lead is now 1.25 s, see below). PCM is 384 kbps on a
+  `start`.
+- **3g-weak with a PCM downlink still reads RTT spikes of 9–12 s** (3.1–4.5 s with the
+  shorter PCM lead: it is now 1.25 s, see below). PCM is 384 kbps on a
   250 kbps link: the client switches to the phone voice after the first sentence (underruns),
   but the audio already written stays in the pipe. Send-ahead pacing (4 s) bounds it; before
   pacing the deflate run's pongs were late enough to trip the dead-socket rule mid-reply. Opus
   (what every WebCodecs browser negotiates) streams the same reply in 87–92 KB with no underrun.
 
-### Results after the review of slice 4 (T3-hub-fix, scratch DisPatch, 2026-10-11)
+### Results after the fixes (scratch DisPatch, 2026-10-11)
 
 The same setup as above (the real DisPatch branch, the add-on and the Kokoro plugin, `--offline`,
 `rt.power_hold: off`, the 10-thread cap and `nice 15`, so the times are pessimistic), on the tree
-with the slice-4 review applied: canonical sentence splitting, pacing that restarts at a cut and caps
+with these fixes applied: canonical sentence splitting, pacing that restarts at a cut and caps
 a PCM16 downlink at 1.25 s, positions from the detector, and the harness fixes (the shaper releases
 what an aborted connection had queued; a socket that never gets `ready` is retried, not fatal; a
 `stall-5s` run whose reply all arrived before the stall is reported "N/E", not exercised).
@@ -475,7 +475,7 @@ Reading these:
 - **3g-weak with a PCM downlink: RTT max 3.1 / 4.5 s instead of 9.6–12.6 s**, and 155–173 KB sent
   instead of 362–389 KB: the PCM lead is 1.25 s, in 0.25 s slices, so far less audio the client
   then drops sits in the pipe ahead of its pongs. EDGE with a PCM downlink passes both ways (the
-  review's one failure was the shaper starving the reconnect, now fixed). On good links PCM both
+  one earlier failure was the shaper starving the reconnect, now fixed). On good links PCM both
   ways streams with 0 underruns.
 - **"N/E"** happened only on the first run after the scratch server started: its pongs waited ~2 s
   while the fresh process loaded its models for the first turn (RTT max 1.97–1.98 s), the client
