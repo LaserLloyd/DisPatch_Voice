@@ -1,7 +1,7 @@
 /* GENERATED part ui-stage.js: ThemeForge 2.4.4, drop-in bundle (ui-theme/).
    https://github.com/LaserLloyd/ThemeForge . Do not edit this copy: update the whole
    folder (python ui-theme/update.py) and keep app styles in the app.
-   body sha256: 631db441bc7041cc */
+   body sha256: 4454e0d119f431fe */
 /* ui-stage.js: a character in a circle that waits, listens, thinks and talks: from a picture and a
    sound alone, or from a rig drawn in layers (optional part of ThemeForge; needs ui-components.js).
    Directions: docs/parts/stage.md. The rig format: docs/RIGS.md
@@ -688,14 +688,14 @@
   function sharedClock() {
     const members = new Set(); let now = 0, playing = true, restAt = 0, restHid = 0;
     /* With every character at rest nothing beats, but the time of the clock goes on, as it does while they are drawn. */
-    const rested = () => (restAt && playing ? max(0, global.performance.now() - restAt - (hiddenMs() - restHid)) : 0), settle = () => { now += rested(); restAt = 0; };
+    const rested = () => (restAt && playing ? max(0, global.performance.now() - restAt - (hiddenMs() - restHid)) : 0), settle = () => { now += rested(); restAt = 0; }, lie = () => { restAt = global.performance.now(); restHid = hiddenMs(); };
     const each = (fn) => { let soon = Infinity; members.forEach((m) => { try { soon = min(soon, wish(fn(m))); } catch (e) { if (!m.said) { m.said = true; global.console.error(e); } } }); return soon; };
-    const beat = (dt, at) => { if (restAt) settle(); else now += clamp(num(dt), 0, .5) * 1000; const soon = each((m) => m.frame(dt, at)); if (soon === Infinity) { restAt = global.performance.now(); restHid = hiddenMs(); } return soon; };
+    const beat = (dt, at) => { if (restAt) settle(); else now += clamp(num(dt), 0, .5) * 1000; const soon = each((m) => m.frame(dt, at)); if (soon === Infinity) lie(); return soon; };
     const sync = () => { if (playing && members.size) { cast.add(beat); wake(); } else cast.delete(beat); };
     const clock = {
       get now() { return now + rested(); }, get playing() { return playing; },
       play() { playing = true; sync(); return clock; }, pause() { settle(); playing = false; sync(); return clock; },
-      step(ms) { const by = num(ms); if (by > 0) { settle(); now += by; each((m) => m.step(by)); } return clock; }
+      step(ms) { const by = num(ms); if (by > 0) { const rests = restAt && playing; settle(); if (rests) lie(); now += by; each((m) => m.step(by)); } return clock; }
     };
     clocks.set(clock, (frame, step) => { const m = { frame, step }; members.add(m); sync(); return () => { members.delete(m); sync(); }; });
     return clock;
@@ -1017,7 +1017,7 @@
       else if (tier && !risen && at - tierAt > 20000) { risen = true; tier--; size(); }
     }
 
-    const see = global.IntersectionObserver ? new global.IntersectionObserver((l) => { seen = l[l.length - 1].isIntersecting; if (seen) { turnAt = 0; lookAt = 0; wake(); } }) : null; if (see) see.observe(el);
+    const see = global.IntersectionObserver ? new global.IntersectionObserver((l) => { seen = l[l.length - 1].isIntersecting; if (seen) { nudge(); turnAt = lookAt = 0; wake(); } }) : null; if (see) see.observe(el);
     const fit = global.ResizeObserver ? new global.ResizeObserver(() => { size(); again(); }) : null; if (fit) fit.observe(el);
     const calm = global.matchMedia ? global.matchMedia('(prefers-reduced-motion: reduce)') : null;
     const change = () => { const s = lessMotion(); if (s !== still) { still = s; rebuild(); if (still) settle(); else paint(0, true); } };
