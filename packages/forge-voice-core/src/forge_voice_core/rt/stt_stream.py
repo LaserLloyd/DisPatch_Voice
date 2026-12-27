@@ -488,7 +488,7 @@ MOONSHINE_LAG_S = 0.6       # partial text runs 0.4–0.6 s behind the audio (me
 def moonshine_available() -> bool:
     """Is the optional ``moonshine_voice`` package installed? A metadata probe
     (``find_spec``), not an import: nothing heavy loads until it is used, and a
-    broken install still falls back to Parakeet where it is built (V1 #8)."""
+    broken install still falls back to Parakeet where it is built."""
     import importlib.util
     try:
         return importlib.util.find_spec("moonshine_voice") is not None

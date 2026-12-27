@@ -293,7 +293,7 @@ LABEL_RULES: list[tuple[re.Pattern, str]] = [
     (re.compile(r"\bFR-(?:works|ux|hardening)\b|\b[Aa]mendment (?:FINAL|[A-Z]\d)"
                 r"|\bFINAL-FIX\b|\bW\d+b\b"),
      "an internal requirement or change label"),
-    (re.compile(r"\breview[- ]T\d|\b[Rr]eview [FHMLS]\d+\b|\b[Ff]inal[- ]review\b"
+    (re.compile(r"\breview[- ]T\d|\b[Rr]eview [FHMLSm]\d+\b|\b[Ff]inal[- ]review\b"
                 r"|\breview r\d\b|\b[Aa]udit [HMLS]\d+\b"
                 r"|\b(?:hardening|feasibility|experience) [HMLS]\d+\b"),
      "an internal review or audit label"),
@@ -1041,7 +1041,7 @@ def selftest() -> int:
 
         # --- label rules: files only, never history or messages --------------
         flagged = ["(SPEC §4.6)", "contracts §C.2", "FR-works 5", "Amendment T6-1",
-                   "review-T7b H2", "Review M1: x", "final-review fixes", "audit L12",
+                   "review-T7b H2", "Review M1: x", "Review m3: x", "final-review fixes", "audit L12",
                    "hardening M8", "Owner: track T7", "a 4.3 Fable note",
                    "Opus review", "maintainer 2026-01-02: x", "the live box",
                    "owner's live services", "AirPods Pro", "on a Pixel",

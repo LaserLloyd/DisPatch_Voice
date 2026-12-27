@@ -23,7 +23,7 @@ Kokoro in ``power-saver``; ≤ 3.0 s / ≤ 2.3 s under the ``performance`` hold;
 idle and the load run; speculation ≤ 2 starts per turn; the addendum clip → one merged
 submit. ``--assert`` turns a miss into exit code 1. ``--hold`` takes the ``performance``
 hold through the add-on's own ``PowerHold`` for the run, which is how the
-performance column is measured (``--hold power-saver`` pins the 2 GHz car state on a box
+performance column is measured (``--hold power-saver`` pins the 2 GHz power-saver state on a box
 someone left in performance); ``--early-tail 0.15`` primes the tail transcript at the first
 0.15 s of silence (``ParakeetTailSTT.prime``), the default 0 is the probe-time call the
 session makes as specified.
@@ -724,7 +724,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--contention", action="store_true")
     ap.add_argument("--hold", nargs="?", const="performance", default=None, choices=("performance", "power-saver"),
                     help="hold this power profile for the run through the add-on's PowerHold: "
-                         "`--hold` = performance (the hold column); `--hold power-saver` pins the 2 GHz car "
+                         "`--hold` = performance (the hold column); `--hold power-saver` pins the 2 GHz power-saver "
                          "state on a box someone left in performance. Released at the end either way.")
     ap.add_argument("--early-tail", type=float, default=0.0,
                     help="prime the tail transcript (ParakeetTailSTT.prime) at this much silence; 0 (default) = "

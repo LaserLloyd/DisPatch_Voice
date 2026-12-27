@@ -488,7 +488,7 @@ UNIT_ENV_KEYS = ("DISPATCH_SPEECH_MODELS", "DISPATCH_VOICE_MODELS", "DISPATCH_VO
 def unit_environment(unit: str) -> tuple[dict[str, str], str | None]:
     """The unit's own voice settings and working directory (``systemctl --user
     show``, fixed argv): run without them the doctor looked in the default data
-    dir and reported the speech models "missing" and no plugins (V1 #5)."""
+    dir and reported the speech models "missing" and no plugins."""
     import re
     import shlex
     if not re.fullmatch(r"[A-Za-z0-9@_.:-]{1,128}", unit or ""):

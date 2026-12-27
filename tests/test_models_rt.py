@@ -5,7 +5,7 @@ on disk. Run them under the box-wide lock — they load ≈ 1.4 GB of models:
     flock "$VOICE_LOCK" uv run --with onnx-asr pytest tests/test_models_rt.py
 
 Every threshold here is the measured one on this pipeline, taken at the
-2 GHz power-saver car state; a faster profile only makes them easier.
+2 GHz power-saver state; a faster profile only makes them easier.
 """
 from __future__ import annotations
 

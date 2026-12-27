@@ -297,7 +297,7 @@ def test_doctor_hint_fits_the_overlay_deployment(env, monkeypatch, capsys):
 
 
 # --------------------------------------------------------------------------- #
-# doctor --unit (V1 #5) and the standalone serve page
+# doctor --unit and the standalone serve page
 # --------------------------------------------------------------------------- #
 
 def test_doctor_reads_only_the_voice_settings_from_the_unit(env, monkeypatch, capsys):

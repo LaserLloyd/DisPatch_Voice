@@ -381,7 +381,7 @@ def test_operator_tool_rules_come_first_and_stay_out_of_the_shipped_table(tmp_pa
     f.write_text(
         "tools:\n"
         "  - {match: '^decksrv__', say: Checking your cards}\n"
-        "  - {match: '^imagesrv__', say: Working on the picture}\n"
+        "  - {match: '^photos__', say: Working on the picture}\n"
         "  - {match: '(', say: Searching}\n"          # not a pattern: skipped
         "  - {match: '^x', say: 'Say 2 things'}\n"     # digits: not a valid line
         "  - just a string\n", encoding="utf-8")
@@ -389,7 +389,7 @@ def test_operator_tool_rules_come_first_and_stay_out_of_the_shipped_table(tmp_pa
     assert [line for _rx, line in pools.tool_rules] == ["Checking your cards", "Working on the picture"]
     assert tool_status_line("decksrv__calendar_sync", pools.tool_rules) == "Checking your cards"
     assert tool_status_line("decksrv__calendar_sync") == "Checking your calendar"       # no rules: generic
-    assert tool_status_line("imagesrv__list", pools.tool_rules) == "Working on the picture"
+    assert tool_status_line("photos__list", pools.tool_rules) == "Working on the picture"
     assert pools.tool_texts() == ["Checking your cards", "Working on the picture"]
     assert pools.bind([("b", "Bot")]).tool_rules == pools.tool_rules          # bind keeps them
 

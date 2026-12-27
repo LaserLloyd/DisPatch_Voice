@@ -28,7 +28,7 @@ Scenarios (each on a fresh thread):
 Passes: idle, then under ``tests/load.py`` (``--load-n``, 8). Every row carries the
 platform profile and max MHz (the stage-table column: the scratch server holds ``performance``
 while the chat is open unless ``--power-hold off``; ``--hold power-saver`` pins the 2 GHz
-car state for the run — use the two together for the power-saver column).
+power-saver state for the run — use the two together for the power-saver column).
 
     flock "$VOICE_LOCK" uv run python tests/latency_ws.py \\
         --backend <DisPatch checkout>/backend --port 19032 --out <dir> [--kokoro <plugin>]

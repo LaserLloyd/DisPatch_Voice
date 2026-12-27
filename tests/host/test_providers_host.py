@@ -275,7 +275,7 @@ def test_a_redirect_to_another_host_is_not_followed(saved_keys, kind):
 
 
 def test_the_speech_server_request_ignores_proxy_settings(saved_keys, monkeypatch):
-    """Review m3: like speech to text, text to speech never hands the bearer to an HTTP(S)_PROXY."""
+    """Like speech to text, text to speech never hands the bearer to an HTTP(S)_PROXY."""
     monkeypatch.setenv("HTTPS_PROXY", "http://198.51.100.9:3128")
     monkeypatch.setenv("HTTP_PROXY", "http://198.51.100.9:3128")
     saved_keys("tts", SAVED)

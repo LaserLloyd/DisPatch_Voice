@@ -610,7 +610,7 @@ class _Store:
 
 
 def test_saved_is_only_said_when_the_key_reads_back(voice_app, keys_file, monkeypatch):
-    """Review m6: the store refuses the new key but still holds an older one, which would win at
+    """The store refuses the new key but still holds an older one, which would win at
     read time: the reply is an error, not "saved"."""
     from dispatch_voice.host import providers as P
     c, _ = voice_app
@@ -634,7 +634,7 @@ def test_a_store_that_refuses_falls_back_to_the_file_and_that_key_is_used(voice_
 
 
 def test_concurrent_saves_of_both_keys_keep_both(keys_file, monkeypatch):
-    """Review m4: the two directions' saves read-modify-write one file."""
+    """The two directions' saves read-modify-write one file."""
     import time
 
     from dispatch_voice.host import providers as P
@@ -656,7 +656,7 @@ def test_concurrent_saves_of_both_keys_keep_both(keys_file, monkeypatch):
 
 @pytest.mark.skipif(os.name == "nt", reason="file permission bits are a POSIX concept; Windows has no group/other mode to repair")
 def test_a_keys_file_others_can_read_is_repaired_once_and_loses_nothing(voice_app, keys_file, caplog):
-    """Review m5: never the other direction's key wiped, never a warning per status poll."""
+    """Never the other direction's key wiped, never a warning per status poll."""
     from dispatch_voice.host import providers as P
     c, _ = voice_app
     c.put("/api/voice/keys/stt", json={"key": KEY, "url": SRV_A})

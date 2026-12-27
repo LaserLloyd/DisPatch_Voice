@@ -587,7 +587,7 @@ def build_host(ctx, sock, *, bot_id: str | None, profile_id: str | None = None, 
         if opts.get("typed"):
             kw["metadata"]["typed"] = True          # typed on the voice chat screen, not heard
         if opts.get("prefetched") is not None:
-            kw["prefetched"] = opts["prefetched"]       # adopt the speculative run (B.1 rule 4)
+            kw["prefetched"] = opts["prefetched"]       # adopt the speculative run
         return await ctx.submit_turn(tid, text, **kw)
 
     speculate_turn = getattr(ctx, "speculate_turn", None)

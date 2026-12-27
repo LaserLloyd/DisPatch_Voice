@@ -505,7 +505,7 @@ async def test_reply_audio_streams_in_chunks_with_one_seq():
 
 
 # --------------------------------------------------------------------------- #
-# 2.1.0 RC review regressions
+# 2.1.0 regressions
 # --------------------------------------------------------------------------- #
 
 async def test_audio_and_control_frames_slide_the_session_idle_window():

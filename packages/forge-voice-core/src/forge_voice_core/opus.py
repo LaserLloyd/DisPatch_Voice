@@ -10,7 +10,7 @@ both ways; nothing else changes.
     dec = Decoder(16000)
     pcm = dec.decode(pkt)                  # int16 ndarray at 16 kHz
 
-Measured on this box (libopus 1.6): encode 282 us per 20 ms frame at 24 kHz /
+Measured on one test machine (libopus 1.6): encode 282 us per 20 ms frame at 24 kHz /
 24 kbps, decode 64 us; 16 kHz / 16 kbps encode 216 us, decode 31 us. Foreign
 calls release the GIL, so long buffers can be coded in a worker thread.
 

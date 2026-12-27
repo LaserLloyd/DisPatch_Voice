@@ -405,7 +405,7 @@ def _bool(name: str, default: bool) -> bool:
 
 #: voice.yaml keys from 2.1 -> today's names.
 PREF_ALIASES = dict(_sch.LEGACY_FILE_KEYS)
-#: Keys of the ``rt:`` tree (contracts section F.1): ``power_hold`` plus every ``RtSettings``
+#: Keys of the ``rt:`` tree: ``power_hold`` plus every ``RtSettings``
 #: field except the per-bot block and the copied hard silence.
 RT_KEYS = _sch.rt_keys()
 #: Top-level keys of voice.yaml.

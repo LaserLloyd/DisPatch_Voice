@@ -727,7 +727,7 @@ test('Voices per character: a saved locked voice is shown selected; focusCharact
   } finally { bindShell(prev); }
 }));
 
-// ------------------------------------------------------ review fixes ---
+// ------------------------------------------------------ provider keys and saving ---
 
 const EN = loadBundle('en');
 const EN_LOCKED_SAME = 'Same as standard';

@@ -30,7 +30,7 @@ from session.test_session_v3_wire import (
     up_pcm,
 )
 
-# the late-joiner case from the hardening review, as the session speaks it
+# the late-joiner case as the session speaks it
 FULL = "The dentist is at three on Tuesday. Bring the insurance card. Park on the left side."
 SENTENCES = ["The dentist is at three on Tuesday.", "Bring the insurance card.", "Park on the left side."]
 REPLY = "You have two things this afternoon. A dentist appointment at three. Want a reminder?"

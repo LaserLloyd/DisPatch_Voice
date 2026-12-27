@@ -233,8 +233,8 @@ every turn, picked at random, so "Hmm, good question" followed statements. Now:
     advisor: {flavour: wry}
     my-trainer: {flavour: trainer, request: ["On it, boss.", "Will do."]}
   tools:                   # tried before the built-in table; first match wins
-    - {match: "^decks__", say: "Checking your cards"}
-    - {match: "^imagesrv__", say: "Working on the picture"}
+    - {match: "^cards__", say: "Checking your cards"}
+    - {match: "^photos__", say: "Working on the picture"}
   ```
 
   Each line must be 1–9 words and at most 60 characters, with no digits, emoji

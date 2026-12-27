@@ -40,7 +40,7 @@ libsndfile); nothing is compiled or bundled. libopus is BSD-3-Clause (Xiph.Org a
 contributors). When it is missing, or `DISPATCH_VOICE_OPUS=off` / `voice.yaml: opus: off`,
 `opus.available()` is False and both directions negotiate `pcm16`; nothing else changes.
 
-Measured on this box (libopus 1.6): encoding a 20 ms frame takes 0.28 ms at 24 kHz /
+Measured on one test machine (libopus 1.6): encoding a 20 ms frame takes 0.28 ms at 24 kHz /
 24 kbps and 0.22 ms at 16 kHz / 16 kbps; decoding takes 0.03 to 0.06 ms. Packets
 average 59 B at 24 kbps, 40 B at 16 kbps and 29 B at 12 kbps. Parakeet transcribes the
 Opus uplink exactly like PCM. Tested on the seven speech fixture clips at 16 and 12 kbps,
@@ -287,7 +287,7 @@ python tests/shaper.py --profile edge --listen 19056 --target 19055   # for a br
 
 CI runs only the `baseline` profile (`tests/transport/test_e2e_baseline.py`, about 10 s).
 
-### Results on this box (reference server, 2026-10-10)
+### Results on one test machine (reference server, 2026-10-10)
 
 | Profile | Codec up/down | Compression | eot after speech end | eot → first `say` | speech end → first audio | Heard (server / phone) | Mode at end | Reconnects | Underruns | RTT median / max ms | Bytes up / down | Result |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|

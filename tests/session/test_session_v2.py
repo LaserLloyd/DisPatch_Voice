@@ -1,4 +1,4 @@
-"""Voice chat v2: the contract additions and the 2026-10-10 review fixes,
+"""Voice chat v2: the contract additions and the fixes that followed,
 driven through the voice session with fakes (no models, no DisPatch).
 
 Contract: ping/pong, ready, start fields (re-sendable), undo, cancel,

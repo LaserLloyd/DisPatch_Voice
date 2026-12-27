@@ -124,7 +124,7 @@ def _isolated_host(tmp_path, monkeypatch):
 # --------------------------------------------------------------------------- #
 # ONNX Runtime's native thread pools can be torn down by the interpreter's own
 # exit in an order that aborts ("terminate called without an active exception",
-# exit 134) AFTER every test passed and the report was printed (V1 #6): a CI that
+# exit 134) AFTER every test passed and the report was printed: a CI that
 # keys on the exit code saw red. Once pytest is completely done, a run that
 # loaded models leaves with os._exit(pytest's own status) instead.
 # DISPATCH_VOICE_TEST_HARD_EXIT=0 turns this off (to debug that teardown).

@@ -43,7 +43,7 @@ def setup(ctx) -> None:
     ``on_shutdown(release + power.release_all)`` → the add-on's own plugin
     seam ``registry.mount_extensions`` (``DISPATCH_VOICE_EXTENSIONS``, where
     the optional Kokoro plugin plugs in). A raise here is DisPatch's state
-    ``failed`` with the routes rolled back (rule 1); nothing is retried."""
+    ``failed`` with the routes rolled back; nothing is retried."""
     from . import context, profiles_bridge, registry, routes, voice_access, ws
     from .config import load_settings
     from .tools import tool_specs

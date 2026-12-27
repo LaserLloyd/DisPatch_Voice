@@ -8,7 +8,7 @@ actually heard. The session hub (`host/session.py`, see [host.md](host.md)) wire
 pieces together; nothing here opens a socket or touches DisPatch.
 
 Every number on this page was measured on one laptop CPU (no GPU)
-in the state the car sees it in: `power-saver`, `cpuinfo_max_freq` 2.0 GHz. The
+at the power profile a long hands-free chat meets: `power-saver`, `cpuinfo_max_freq` 2.0 GHz. The
 `performance` hold ([host.md](host.md)) makes the CPU-bound stages 1.5–1.9× faster. The
 latency harness prints the profile with every table so the two are never confused.
 
@@ -158,7 +158,7 @@ keeps, 0.67 s with a 4 s slice. So:
   per chunk;
 * `rt.decoder_sessions: 2` lets two chunks decode at once and the first chunk shrink to 15
   tokens (≈ 1.0 s to first audio measured in the prototype); the default stays **1** until
-  the 20-thread contention run below passes on the box.
+  the 20-thread contention run below passes on the test machine.
 
 Measured (2 GHz, idle, `test_models_rt.py`): first audio **1.51 s** after the sentence text
 on the 25-word sentence with the voice prefix cached (1.81 s before it), chunks every

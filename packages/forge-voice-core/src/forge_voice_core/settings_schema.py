@@ -606,7 +606,7 @@ class Schema:
         return rig_ranges(self.SETTINGS)
 
     def rt_keys(self) -> tuple[str, ...]:
-        """The keys of the ``rt:`` tree (contracts section F.1)."""
+        """The keys of the ``rt:`` tree."""
         return tuple(s.id[3:] for s in self.FILE_SETTINGS if s.id.startswith("rt."))
 
     # ---- generated validators ------------------------------------------- #

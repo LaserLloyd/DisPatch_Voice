@@ -67,7 +67,7 @@ def test_round_trip_speech_correlates(fixtures_dir, rate, kbps, app):
         assert lag_corr(x, y, enc.lookahead) >= 0.75
         assert envelope_corr(x, y, enc.lookahead) >= 0.98
     mean_bytes = np.mean([len(p) for p in packets])
-    # measured on this box: ~59 B (24 kbps), ~40 B (16 kbps), ~29 B (12 kbps); allow VBR spread
+    # measured on one test machine: ~59 B (24 kbps), ~40 B (16 kbps), ~29 B (12 kbps); allow VBR spread
     assert mean_bytes == pytest.approx(kbps * 1000 / 8 / 50, rel=0.35)
 
 

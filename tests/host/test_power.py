@@ -4,7 +4,7 @@ unavailable, a vanished hold noticed by the periodic check) and the real
 child-process pipe protocol under ``--fake-bus`` (held while stdin is open,
 released the moment it closes, reference-counted by sessions, fail-soft when
 the interpreter or the hold is unavailable). The system-bus path itself was
-measured on the box (ProfileReleased ≈ 1 s after a screen-power daemon's Set) and is
+measured on one test machine (ProfileReleased ≈ 1 s after a screen-power daemon's Set) and is
 exercised by the model-backed session test; nothing here touches it."""
 from __future__ import annotations
 
@@ -155,7 +155,7 @@ def test_platform_facts_shape():
 
 def test_holder_env_is_minimal_and_carries_no_secrets():
     src = {"PATH": "/weird:/usr/bin", "LANG": "en_GB.UTF-8", "DISPATCH_API_KEY": "nope",
-           "EXAMPLE_SERVICE_PIN": "nope", "HOME": "/var/home/x", "DBUS_SYSTEM_BUS_ADDRESS": "unix:path=/x"}
+           "EXAMPLE_SERVICE_PIN": "nope", "HOME": "/home/x", "DBUS_SYSTEM_BUS_ADDRESS": "unix:path=/x"}
     if os.name == "nt":
         # A Windows interpreter needs its system folder; no secret is passed.
         got = power.holder_env({**src, "SYSTEMROOT": r"C:\Windows"})

@@ -21,7 +21,7 @@ MODES = RP_MODES
 
 # --------------------------------------------------------------------------- #
 # Golden table: the 13 hard sentences of the design prototype (normalise, with
-# a tag-capable voice) — plus the rows the experience review added.
+# a tag-capable voice) — plus the rows added later.
 # --------------------------------------------------------------------------- #
 
 GOLDEN = [
