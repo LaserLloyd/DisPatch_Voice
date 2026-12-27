@@ -1054,7 +1054,7 @@ def ref_conversation(pw, a, c: Checks, base: str, via: str, ref: RefTarget, widt
         pause = [p for p in br.port("pause")][pauses_before:]
         duck_ms = (pause[0]["t"] - t_on) if pause else None
         out["duck_ms"] = round(duck_ms) if duck_ms is not None else None
-        c.ok(f"{tag}: the optimistic duck pauses the reply within 200 ms of the speech onset ",
+        c.ok(f"{tag}: the optimistic duck pauses the reply within 200 ms of the speech onset",
              duck_ms is not None and duck_ms <= 200, {"onset_to_pause_ms": out["duck_ms"]})
         dl = [f for f in br.frames("out", "duck_local") if f["t"] >= inj["at"]]
         c.ok(f"{tag}: the client tells the server it ducked (duck_local on)", dl and dl[0]["m"].get("on") is True, dl[:1])

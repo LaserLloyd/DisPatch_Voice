@@ -109,7 +109,7 @@ def store(tmp_path, engine):
 # for anything local). The doubles live in tests/fakes.py.
 # --------------------------------------------------------------------------- #
 
-# Each track's legacy copies (byte-identical from DisPatch @ e8a5f75, still importing
+# Each area's legacy copies (byte-identical from DisPatch @ e8a5f75, still importing
 # `app.voice.*`) sit in tests/<area>/legacy/ until the owner ports them; never collected.
 collect_ignore_glob = ["*/legacy/*"]
 
