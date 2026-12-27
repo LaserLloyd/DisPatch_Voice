@@ -281,6 +281,41 @@ CONTENT_RULES: list[tuple[re.Pattern, str]] = [
      "an email address (use example.com in docs)"),
 ]
 
+# --- Internal labels and private set-up details -------------------------------
+#
+# Planning references and notes about one developer's own machines, which a
+# public reader cannot follow. These run on the working tree, --staged and
+# --path only, NOT on --rev or messages: a pre-push scans the tree of every
+# outgoing commit, and older commits still carry such labels.
+LABEL_RULES: list[tuple[re.Pattern, str]] = [
+    (re.compile(r"\bSPEC\s*§|\bBUILD-PLAN\b|\bC-§|\b[Cc]ontracts?\s+§|\bBRIEF\b"),
+     "a reference to an unpublished planning document"),
+    (re.compile(r"\bFR-(?:works|ux|hardening)\b|\b[Aa]mendment (?:FINAL|[A-Z]\d)"
+                r"|\bFINAL-FIX\b|\bW\d+b\b"),
+     "an internal requirement or change label"),
+    (re.compile(r"\breview[- ]T\d|\b[Rr]eview [FHMLS]\d+\b|\b[Ff]inal[- ]review\b"
+                r"|\breview r\d\b|\b[Aa]udit [HMLS]\d+\b"
+                r"|\b(?:hardening|feasibility|experience) [HMLS]\d+\b"),
+     "an internal review or audit label"),
+    (re.compile(r"\b[Oo]wner:\s*(?:track )?T\d|\bowned by T\d|\btrack T\d\b|\bT\d[a-z]?-\d+\b"),
+     "an internal work-track label"),
+    (re.compile(r"\b(?:Fable|Opus(?: \d(?:\.\d)?)?|Sonnet) review\b"
+                r"|\breview (?:by )?(?:Fable|Opus|Sonnet)\b|\b\d\.\d (?:Fable|Opus)\b"),
+     "a review round named after a model"),
+    (re.compile(r"\b(?:[Mm]aintainer|[Oo]wner)(?:'s)?[ ,]+\(?20\d\d-\d\d-\d\d"),
+     "a dated maintainer note (give the reason instead)"),
+    (re.compile(r"[Oo]wner's live|\blive (?:box|unit)\b"),
+     "a note about one person's running install"),
+    (re.compile(r"AirPods|Realtek|\bPixel \d\b|\b(?:on|a) (?:the )?Pixel\b"),
+     "a real device name (use an invented label)"),
+    (re.compile(r"Path\.home\(\)\s*/\s*['\"]Projects\b|~/Projects/"),
+     "a default inside one developer's project folder"),
+]
+#: Trees the label rules leave alone: vendored copies, and this file, which has
+#: to spell out what it looks for.
+LABEL_EXEMPT = ("scripts/themeforge/", "src/dispatch_voice/static/ui-theme/",
+                "src/dispatch_voice/static/headaudio/", "scripts/scrub_check.py")
+
 # The marker in every comment syntax this repo actually contains: shell/Python,
 # C/JS block and line, HTML/Markdown, and SQL (the design docs carry DDL).
 OK_MARKER = re.compile(r"(?:#|//|--)\s*scrub-ok\b"
@@ -776,11 +811,12 @@ def scan(root: Path, staged: bool = False, rev: str | None = None) -> list[str]:
         if text is None:
             continue
 
+        labels = [] if rev or rel.startswith(LABEL_EXEMPT) else LABEL_RULES
         for lineno, line in enumerate(text.splitlines(), 1):
             if OK_MARKER.search(line):
                 continue
             licence_notice = _is_copyright_notice(rel, line)
-            for pattern, why in rules:
+            for pattern, why in rules + labels:
                 if licence_notice and why == LOCAL_RULE_WHY:
                     continue  # a copyright holder is published on purpose
                 m = pattern.search(line)
@@ -1002,6 +1038,32 @@ def selftest() -> int:
                             "verbatim for -m/-F commits")
         if scan_commit_range(root, "HEAD~0..HEAD") != []:
             failures.append("an empty commit range should be clean, not an error")
+
+        # --- label rules: files only, never history or messages --------------
+        flagged = ["(SPEC §4.6)", "contracts §C.2", "FR-works 5", "Amendment T6-1",
+                   "review-T7b H2", "Review M1: x", "final-review fixes", "audit L12",
+                   "hardening M8", "Owner: track T7", "a 4.3 Fable note",
+                   "Opus review", "maintainer 2026-01-02: x", "the live box",
+                   "owner's live services", "AirPods Pro", "on a Pixel",
+                   'Path.home() / "Projects/x"']
+        clean = ["RFC 6716 §3.1", "protocol.md C.5", "a pixel frog", "fr-FR", "(#12)",
+                 "GPT-4", "section 6.2", "the maintainer chooses", "a live install"]
+        (root / "docs").mkdir(exist_ok=True)
+        label_file = root / "docs" / "labels.md"
+        for sample, wanted in [(s, True) for s in flagged] + [(s, False) for s in clean]:
+            label_file.write_text(sample + "\n", encoding="utf-8")
+            _git(root, "add", "docs/labels.md")
+            for mode in ({}, {"staged": True}):
+                if any("labels.md" in p for p in scan(root, **mode)) != wanted:
+                    failures.append(f"label rules {'missed' if wanted else 'flagged'} {sample!r}")
+        label_file.write_text("(SPEC §4.6)\n", encoding="utf-8")
+        _git(root, "add", "docs/labels.md")
+        _git(root, "-c", "user.name=t", "-c", "user.email=t@example.com",
+             "commit", "-q", "--no-verify", "-m", "labels")
+        if any("labels.md" in p for p in scan(root, rev="HEAD")):
+            failures.append("label rules ran on a commit tree (--rev)")
+        if scan_text("(SPEC §4.6)", "msg"):
+            failures.append("label rules ran on a commit message")
 
     print("scrub_check --selftest: index-vs-working-tree, commit-vs-working-tree, "
           "--path narrowing,\n"
