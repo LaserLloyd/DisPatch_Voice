@@ -1,4 +1,4 @@
-"""Streaming STT (SPEC §4.2, C-§B.3): Parakeet as a tail re-transcriber, Moonshine optional.
+"""Streaming STT: Parakeet as a tail re-transcriber, Moonshine optional.
 
 Parakeet TDT is a whole-utterance model, but its partials are stable: in 44
 measured steps the leading words matched the final transcript in every step
@@ -14,7 +14,7 @@ recogniser without a new model:
   (road noise holding Silero up, a speaker chaining clauses with < 0.3 s
   pauses) a tail longer than ``tail_max_s`` (10 s) is closed anyway at its
   quietest frame that is ≥ 1 s old, so no call ever transcribes more than
-  ≈ 10 s and the open tail cannot grow without bound (review T4 #3);
+  ≈ 10 s and the open tail cannot grow without bound;
 * ``tick()`` runs at most once per second and only when no pause call is in
   flight (live captions never starve the pause path);
 * ``final()`` returns committed + the last partial when < 0.3 s of audio
@@ -22,12 +22,11 @@ recogniser without a new model:
   that was just transcribed) or when every frame since it was silence;
   otherwise one more tail call. It waits for an in-flight ``at_pause()``
   first — at most ``timeout_s`` when given, answering with the best text it
-  has past that (the session bounds the total at ``hold_max_s``, A8);
+  has past that (the session bounds the total at ``hold_max_s``);
 * ``reset()`` from any thread is safe at any moment: every call captures the
   buffer generation when it takes its audio and drops its result (committed
   join, partial, timings) when a ``reset()`` happened meanwhile, so a
-  cancelled turn's words never become the next turn's transcript (review T4
-  #1);
+  cancelled turn's words never become the next turn's transcript;
 * ``prime()`` (optional, the session's call) starts the tail call at the first
   ≈ 0.15 s of silence instead of at the 0.25 s probe, in a worker thread; the
   probe's ``at_pause()`` then reuses it when only silence arrived in between.
@@ -45,7 +44,7 @@ thread. The recogniser itself (``onnx_asr``) runs one transcription at a
 time behind its own lock.
 
 Sessions (:func:`ort_options`) are created with
-``session.intra_op.allow_spinning = "0"`` (lead-measured, SPEC §0.2: −9…−23 %
+``session.intra_op.allow_spinning = "0"`` (measured, −9…−23 %
 under load, and the 46–59 % of a core burnt after every call → 0 %). The
 decoder keeps spinning; that is ``engine.py``'s business.
 """
@@ -446,7 +445,7 @@ class ParakeetTailSTT:
         """The turn's text. Waits for an in-flight pause call (its partial is usually
         the answer) — at most ``timeout_s`` when given, else as long as it takes; past
         the deadline the best known text (committed + last tail) is returned without a
-        new call, which is what the session's ``hold_max_s`` wants (A8)."""
+        new call, which is what the session's ``hold_max_s`` wants."""
         if timeout_s is None:
             acquired = self._call_lock.acquire()
         else:
@@ -531,7 +530,7 @@ class MoonshineSTT:
     ``push()`` (the event loop, every 32 ms) only appends to a buffer under a
     short lock; the STT thread feeds the buffered frames to the transcriber
     right before each ``update_transcription`` (76–522 ms measured), so a pause
-    probe never stalls the socket handler (review T4 #7).
+    probe never stalls the socket handler.
     """
 
     def __init__(self, model_path=None, arch=None, *, clock: Callable[[], float] = time.monotonic,

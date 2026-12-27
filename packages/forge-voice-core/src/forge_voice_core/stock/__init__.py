@@ -139,7 +139,7 @@ def _ensure_locked(store, d: Path, build: bool, model_dir: Path | None) -> str |
 def render_extras(store, pid: str = STOCK_ID, *, fillers: bool = True) -> None:
     """The audition line and (``fillers``) the fillers for the stock profile
     (slow). Inside DisPatch only the audition is wanted: the acknowledgement
-    lines are the host's render queue's (SPEC C12)."""
+    lines are the host's render queue's."""
     from ..profiles import AUDITION_LINE
     d = Path(store.root) / pid
     if not (d / "audition.wav").exists():

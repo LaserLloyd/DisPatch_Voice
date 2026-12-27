@@ -1,5 +1,4 @@
 // DisPatch Voice: the add-on's handle on DisPatch's frozen `shell` object.
-// Owner: track T7. Contract: C-§E.1 of the v3 interface contracts.
 //
 // Every add-on module gets DOM helpers, translations and UI services from
 // here, never from DisPatch's own files: the add-on cannot import
@@ -111,7 +110,7 @@ export function listFormat(items) {
 
 /**
  * Short facts about one thing, "Your own voice, added 3 Oct, 12 s" — a unit list
- * in the UI language, never a middle-dot meta string (SPEC §7.5).
+ * in the UI language, never a middle-dot meta string.
  */
 export function metaList(items) {
   const parts = (items || []).filter(Boolean).map(String);
@@ -122,7 +121,7 @@ export function metaList(items) {
 
 /**
  * Short statements as sentences, "Heard in 420 ms. Reply started in 1.6 s." —
- * the readable form of a status line (SPEC §7.5: no middle-dot meta strings).
+ * the readable form of a status line (no middle-dot meta strings).
  * Japanese and Chinese end each with "。" and need no space between them.
  */
 export function sentences(items) {
@@ -163,8 +162,8 @@ export function promptDialog(text, def) {
 /**
  * Tell DisPatch the person is using the app (DisPatch ≥ 2.2.0, `shell.activity`):
  * its idle auto-lock is re-armed as if they had touched the screen. A voice chat
- * makes no touches, so without this the shell locked itself mid-conversation
- * (FR-works 1). Feature-detected: a shell without the member ignores it.
+ * makes no touches, so without this the shell locked itself mid-conversation.
+ * Feature-detected: a shell without the member ignores it.
  */
 export function activity() {
   if (bound && typeof bound.activity === 'function') {

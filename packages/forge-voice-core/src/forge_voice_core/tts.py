@@ -6,13 +6,13 @@ in front of the first word, so :class:`SentenceSplitter` hands out each
 sentence as soon as it is complete and the session synthesises it while the
 next one is still being written.
 
-What gets spoken is not what is on screen: :func:`speakable` (T5's
+What gets spoken is not what is on screen: :func:`speakable` (the
 ``text/speech_text.normalise``) drops code blocks, links, media directives,
 reaction markers, markdown punctuation and emoji and reads numbers, money,
 dates and times as words. A listener cannot use a code block read aloud;
 "the code is in the chat" is the honest substitute. The splitter returns
 source :class:`~dispatch_voice.text.Span` s so the session can cut the stored
-markdown at a word boundary when a reply is interrupted (SPEC §4.8).
+markdown at a word boundary when a reply is interrupted.
 
 Engines share one small interface (see :class:`TTSEngine`), all blocking —
 the session runs them in a worker thread:
@@ -61,7 +61,7 @@ from .text.speech_text import SentenceSplitter, normalise
 log = _log.get()
 
 # --------------------------------------------------------------------------- #
-# Cleaning and sentence splitting: T5's text/speech_text.py (SPEC §6.3)
+# Cleaning and sentence splitting: the text/speech_text.py
 # --------------------------------------------------------------------------- #
 
 
@@ -99,7 +99,7 @@ class _Activity:
 
     Background renders (acknowledgements, the spoken error lines, start-up
     warm-up) call :meth:`wait_idle` before each line, so they never queue
-    ahead of a reply on an engine lock (review M2: six ack renders held the
+    ahead of a reply on an engine lock (six ack renders held the
     engine lock for ~20 s and starved the first reply)."""
 
     def __init__(self) -> None:
@@ -331,7 +331,7 @@ def speaker(engine, profile_id):
     ``LookupError`` for it — and anything else to the primary. Callers pass
     the RESOLVED voice (``routes.effective_voice``): "no voice" (None) on a box
     whose default is a built-in voice must be resolved first, or it would land
-    on the cloned engine that never speaks it (FR-works 3)."""
+    on the cloned engine that never speaks it."""
     e, seen = engine, set()
     while e is not None and id(e) not in seen and hasattr(e, "primary") and hasattr(e, "fallback"):
         seen.add(id(e))
@@ -391,7 +391,7 @@ def build_engine(settings):
     DISPATCH_VOICE_HQ_URL is set.
     """
     from . import hostlink, registry
-    hostlink.get().ensure_engine()       # models downloaded since setup: no restart needed (review F6)
+    hostlink.get().ensure_engine()       # models downloaded since setup: no restart needed
     name = settings.tts_engine
     if name == "auto":
         name = _auto_engine(settings, registry)
@@ -450,7 +450,7 @@ _ENGINES_LOCK = threading.Lock()
 
 def shared_engine(settings):
     from . import hostlink, registry
-    hostlink.get().ensure_engine()       # before the cache key reads the registered names (review F6)
+    hostlink.get().ensure_engine()       # before the cache key reads the registered names
     # Whether the policy accepts hq_url is part of the key: build_engine decides it once per build, so
     # an allow-list entry removed later must not leave the cached engine sending reply text there.
     hq_ok = None

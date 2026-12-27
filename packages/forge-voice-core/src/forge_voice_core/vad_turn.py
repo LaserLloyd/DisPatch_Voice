@@ -17,7 +17,7 @@ ends quickly and "I was thinking that…" does not. If Smart Turn says
 unfinished, the turn still ends after ``turn_hard_silence_s`` of silence. With
 no Smart Turn model, a plain ``no_smart_turn_silence_s`` silence ends it.
 
-Probe events (``EndpointerConfig.probe_events``, SPEC §4.1/§4.3). The v3
+Probe events (``EndpointerConfig.probe_events``). The v3
 session does not want the state machine to call Smart Turn itself: at a pause
 it runs Smart Turn AND the streaming transcript in parallel, then asks the
 ``TurnPolicy`` (``rt/endpoint.py``) what the two mean — end, hold, reprobe or
@@ -276,7 +276,7 @@ class Endpointer:
         audio = np.concatenate(frames) if frames else np.zeros(0, np.float32)
         self.reset()
         # The end mark, in order with the frames (the caller holds the detector lock): the
-        # sink's next frames are the NEXT utterance's (review-T3s3 #2 — the session keeps
+        # sink's next frames are the NEXT utterance's (the session keeps
         # them out of the stream the ending turn is still reading).
         self._sink(None, -1.0)
         return TurnEnd(audio=audio, reason=reason, turn_prob=prob, silence_s=silence_s)
@@ -288,9 +288,9 @@ class Endpointer:
 
 def _session(path: Path, threads: int, *, spinning: bool = False):
     """A bursty session (Silero, Smart Turn): ``session.intra_op.allow_spinning``
-    off unless asked (``rt.stt_spinning``; lead-measured, SPEC §0.2: faster under
+    off unless asked (``rt.stt_spinning``; measured, faster under
     load and no 0.5 core-second burn after every call). The one place these
-    options come from is ``rt/stt_stream.ort_options`` (Amendment T4-1 (f))."""
+    options come from is ``rt/stt_stream.ort_options``."""
     import onnxruntime as ort
 
     from .rt.stt_stream import ort_options
@@ -417,7 +417,7 @@ class TurnDetector:
     (``end_turn``, ``request_reprobe``, ``discard_utterance``, ``reset``) come
     from the event loop, so the state machine is behind one lock.
 
-    Uplink positions (review-T3s4 #3): when ``feed`` is given ``end`` (the uplink
+    Uplink positions: when ``feed`` is given ``end`` (the uplink
     sample offset, u32, just past the fed audio), every event it returns carries
     ``pos`` — the offset just past the 32 ms frame that produced it — and a
     :class:`SpeechStart` also carries ``start``, the offset of the utterance's first

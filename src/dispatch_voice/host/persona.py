@@ -1,17 +1,17 @@
 """The spoken-reply instructions a voice turn hands DisPatch.
 
 Layered on whatever the bot already is, and never stored on the user's row.
-They travel as a :class:`VoiceInstructions` (contracts §B.1; amendment T0-2:
+They travel as a :class:`VoiceInstructions` (
 DisPatch reads ``.system`` / ``.trailer`` by attribute): DisPatch places
 ``system`` in the system slot of the backends that have one (advisor, API
 bots) and appends ``trailer`` to the composed user text of gateway agents —
-never a prefix (SPEC §6.1). The wording is T5's ``text/persona.py`` builder;
+never a prefix. The wording is the ``text/persona.py`` builder;
 this module only gathers what the builder needs from the host: the bot and
 its backend (through the extension context), the bot's ``voice.yaml``
 defaults, whether the target voice renders expressive tags, an extension's
 own persona (``registry.set_persona_provider``), the driver's reply-length and
 follow-up choices (the ``start`` frame) and, on the one turn after a barge-in,
-the heard/unheard note (SPEC §4.8).
+the heard/unheard note.
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ __all__ = ["VoiceInstructions", "follow_up_default", "instructions_for", "tags_c
 def tags_capable(profile_id: str | None, settings, tts_engine=None) -> bool:
     """Does the voice that will speak render ``[laugh]``/``[sigh]``-style tags?
 
-    Decided by the engine that ACTUALLY speaks ``profile_id`` (FR-works 3): "no
+    Decided by the engine that ACTUALLY speaks ``profile_id``: "no
     voice" is first resolved to the box's default voice (``routes.effective_voice``
     — on a box whose default is a built-in Kokoro voice that is the plugin, not
     the cloned engine behind it), then the chain is followed to that voice's
@@ -61,7 +61,7 @@ def tags_capable(profile_id: str | None, settings, tts_engine=None) -> bool:
 
 def follow_up_default(bot_id: str | None, settings, backend: str | None = None) -> bool:
     """The bot's own follow-up default (``voice.yaml: bots.<id>.follow_up``, else
-    on unless the backend is the advisor — SPEC §6.1 L6)."""
+    on unless the backend is the advisor)."""
     backend = backend if backend is not None else context.bot_backend(bot_id)
     conf = None
     if settings is not None:
@@ -74,7 +74,7 @@ def instructions_for(bot_id: str | None, profile_id: str | None = None, *,
                      interrupted: dict | None = None, settings=None,
                      tts_engine=None, backend: str | None = None,
                      tags_ok: bool | None = None, langs=("en",)) -> VoiceInstructions:
-    """The instructions for one voice turn (T5's wording, placed per backend).
+    """The instructions for one voice turn (the wording, placed per backend).
 
     ``follow_up`` None = the bot's default; ``interrupted`` =
     ``{"heard": …, "unheard": …}`` on the turn right after a barge-in, else
@@ -98,8 +98,7 @@ def instructions_for(bot_id: str | None, profile_id: str | None = None, *,
     # DisPatch ≥ 2.2.0 tells the add-on how a persona names its user (the
     # advisor's ``owner``) and whether the bot has a persona of its own at all
     # (an API bot on the default system prompt has none): additive BotView
-    # fields, read by attribute so an older host simply leaves them out
-    # (Amendment FINAL-FIX-1; FR-works 12).
+    # fields, read by attribute so an older host simply leaves them out.
     owner = getattr(bot, "owner", None)
     has_persona = getattr(bot, "has_persona", None)
     return _persona.build(bot, backend=backend, profile_tags=bool(tags_ok), style=style,

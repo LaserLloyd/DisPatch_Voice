@@ -3,7 +3,7 @@
 The client decides when the link is bad (``link-monitor.js``: RTT, underruns,
 goodput, first-audio deadlines; never ``bufferedAmount``) and tells the server
 with ``link {mode, down_kbps?, up_kbps?, why}``. :class:`LinkState` validates that
-and holds it until the next sentence boundary (contracts C-§C.3, invariant 6): a
+and holds it until the next sentence boundary (invariant 6): a
 sentence already on its way finishes on its path, so the voice never changes
 mid-sentence. ``up_kbps`` is only recorded (the client reconfigures its own
 encoder). ``down_kbps: null`` or ``why: "decoder"`` means the client's Opus decoder
@@ -17,7 +17,7 @@ allows one per 18 s per session (the client paces at 20 s).
 through a Tailscale relay (DERP or a peer relay), from ``tailscale status --json``
 (fixed argv, cached 30 s) and, when asked, one ``tailscale ping -c 1`` (at most
 one per peer per 30 s). An idle peer has no current path, so it never reads as
-"relay" until traffic has flowed or a probe ran (hardening L5). It only ever
+"relay" until traffic has flowed or a probe ran. It only ever
 reports the path kind and the DERP region code, never addresses.
 """
 from __future__ import annotations
@@ -61,7 +61,7 @@ class ProbeLimiter:
     The client's obligation is one probe per 20 s, paced from its own send time;
     the window here is measured from the last *accepted* probe, so 18 s leaves
     room for the jitter on the earlier probe's delivery: a compliant client is
-    never refused for arriving at 19.x s (contracts C.3). ``refused`` counts the
+    never refused for arriving at 19.x s (protocol.md C.3). ``refused`` counts the
     refusals, so the session can tell "limited" from "v2 / empty / closed" and
     answer the former with ``error {code: "rate_limited"}``."""
 
@@ -215,7 +215,7 @@ def peer_address(client_host: str | None, headers: Mapping[str, str] | None = No
     (the one the local proxy added), so a remote client cannot spoof it. A client
     ON this box (a loopback peer that is not Serve) can still name any address and
     steer the reading; it only feeds the Voice lab's relay indicator, never a
-    security decision (review-T6 L4, accepted)."""
+    security decision (accepted)."""
     host = _ip(client_host)
     if host is None:
         return None

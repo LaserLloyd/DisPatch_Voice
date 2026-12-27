@@ -1,8 +1,8 @@
 // DisPatch Voice: local-voice.js — the phone's own voice (speechSynthesis) for a slow link
-// (v3 SPEC §5.4, contracts C-§E.2, C.3 `heard`/`playback_done`, C.5 #12). Pure apart from
+// (C.3 `heard`/`playback_done`, C.5 #12). Pure apart from
 // the injected `synth` (window.speechSynthesis) and `Utterance` (SpeechSynthesisUtterance).
 //
-// What Chrome on Android actually exposes (feasibility H2, Chromium TtsPlatformImpl):
+// What Chrome on Android actually exposes (Chromium TtsPlatformImpl):
 // one entry per available LOCALE, named like "English", `lang` "en_US", `localService`
 // always true; the voice is whatever the user picked under Android Settings ›
 // Text-to-speech output, and the page cannot tell an offline voice from a network one.
@@ -20,7 +20,6 @@
 // a server `duck` is informational while the phone speaks (it keeps speaking);
 // `resume {rewind: true}` → respeak(); nothing is re-spoken after an `echo_ignored`.
 //
-// Owner: track T8.
 
 export const LOCAL_VOICE = Object.freeze({
   maxChars: 260,

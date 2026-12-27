@@ -1,4 +1,4 @@
-"""Uplink sample-offset accounting (pure; contracts C-§B.3, A11; SPEC §5.5).
+"""Uplink sample-offset accounting (pure).
 
 Every v3 uplink message carries ``off``, the 16 kHz sample index of its first
 sample since the stream started (u32, wraps). The client's mic gate leaves holes
@@ -18,7 +18,7 @@ the continuous signal the turn detector expects:
 Zero-fill is a token bucket refilled at :data:`FILL_RATE` x realtime (2x) and
 holding at most :data:`FILL_BURST_S` (10 s), so a client whose ``off`` races
 ahead (5 s jumps every 100 ms would be 50x realtime of synthetic silence into
-Silero) gets resets instead (hardening M5).
+Silero) gets resets instead.
 """
 from __future__ import annotations
 

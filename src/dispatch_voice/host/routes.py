@@ -1,4 +1,4 @@
-"""The add-on's HTTP surface under ``/api/voice`` (contracts §D), the model
+"""The add-on's HTTP surface under ``/api/voice``, the model
 lifecycle (prewarm, the live switch, release) and the per-voice renders
 (acknowledgements, spoken notices, previews).
 
@@ -7,7 +7,7 @@ Everything here is mounted by ``host.setup`` through DisPatch's
 route gets DisPatch's operator dependency (unlocked tier only, Safe Mode
 403, never the machine tier) and the prefix joins the Safe-Mode block list.
 The router built here therefore carries no gate of its own, and no
-``WebSocketRoute`` (contracts §B.1 rule 2: the thread socket is DisPatch's,
+``WebSocketRoute`` (the thread socket is DisPatch's,
 see ``host/ws.py``).
 
 Routes: ``GET /status`` (what the Settings page and the mic button draw
@@ -144,7 +144,7 @@ def voice_for_bot(settings: VoiceSettings, tts_engine, bot_id: str | None,
     """The profile id the TTS engine speaks with for this bot (None = the
     engine's default voice). The acknowledgement lines of that voice are the
     render queue's (``host/acks.py``): the old per-profile fillers and the
-    per-process ack list are gone (SPEC §6.2).
+    per-process ack list are gone.
 
     ``bot_owner`` (DisPatch 4.0 and later, per-profile clones): the profile that
     owns the bot (None = a household bot). A voice the bot may not speak with is
@@ -190,7 +190,7 @@ def notice_pcm(tts_engine, profile_id: str | None, text: str, *, wait_idle: bool
 
 
 # --------------------------------------------------------------------------- #
-# Start-up prewarm (review H5)
+# Start-up prewarm
 # --------------------------------------------------------------------------- #
 
 _PREWARM: dict[str, object] = {"state": "idle"}
@@ -455,7 +455,7 @@ def _require_tool(tool_id: str) -> None:
 
 
 # --------------------------------------------------------------------------- #
-# Bot field validators (contracts §D ``PUT /api/bots/order``; §F.5)
+# Bot field validators (``PUT /api/bots/order``)
 # --------------------------------------------------------------------------- #
 
 VOICE_RP_MODES = ("", "all", "skip_actions", "dialogue", "dialogue_narrator")
@@ -954,7 +954,7 @@ def locked_status() -> dict:
 
 async def status_payload(settings: VoiceSettings, request=None) -> dict:
     """``GET /api/voice/status``: today's fields plus the v3 additions that
-    exist at this slice (contracts §D)."""
+    exist at this slice."""
     from dispatch_voice import EXTENSION, __version__
 
     from . import power
@@ -967,7 +967,7 @@ async def status_payload(settings: VoiceSettings, request=None) -> dict:
     st["stock_voice"] = _stock_id()
     st["plugins"] = await asyncio.to_thread(_plugins, settings)
     st["langs"] = ["en"]
-    # The wire (contracts §D): protocol 3 is spoken to a client that asks for it;
+    # The wire: protocol 3 is spoken to a client that asks for it;
     # `opus` = this server can and may negotiate Opus (libopus present, not `opus: off`).
     from dispatch_voice.transport import PROTO
     from dispatch_voice.transport import opus as _opus
@@ -1404,7 +1404,7 @@ async def _lab_test(settings: VoiceSettings, raw: bytes) -> dict:
     pid = await asyncio.to_thread(registry.resolve_profile, None)
 
     def speak_timed():
-        # Never ahead of someone's reply sentence on the engine (review L1).
+        # Never ahead of someone's reply sentence on the engine.
         REPLY_ACTIVITY.wait_idle(timeout=20)
         t = time.monotonic()
         first = None
@@ -1495,11 +1495,11 @@ def effective_voice(settings: VoiceSettings, profile_id: str | None) -> str | No
     engine's default voice").
 
     None is resolved the way ``/api/voice/status.default_voice`` is: the built-in
-    voice a plugin speaks by default (a box with Kokoro and no cloned default
-    — the live box), else the stock voice the cloned engine falls back to, else
+    voice a plugin speaks by default (a box with Kokoro and no cloned default),
+    else the stock voice the cloned engine falls back to, else
     None. The acknowledgement kit, its first-chunk prior and the expressive-tag
     decision key on this, so a Kokoro default is never handed non-word lines or
-    told it may write ``[laugh]`` (FR-works 3/4)."""
+    told it may write ``[laugh]``."""
     if profile_id:
         return profile_id
     from .tts import builtin_voices
@@ -1556,7 +1556,7 @@ class PreviewBusy(Exception):
 
 #: One sample renders at a time, and only between reply sentences: a preview
 #: tapped during someone's chat must not delay their next sentence by a
-#: whole synth (review L1).
+#: whole synth.
 _PREVIEW_SEM = threading.BoundedSemaphore(1)
 PREVIEW_WAIT_S = 20.0
 

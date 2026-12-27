@@ -1,5 +1,5 @@
 """``serve(ws, sock)``: the body of ``/ws/voice/{thread_id}`` AFTER DisPatch's
-gate (contracts §B.4; SPEC §3.3).
+gate.
 
 DisPatch owns the gate and the slots: Origin == Host, the tier (a live unlocked
 session, or since DisPatch 2.3.4 a locked device on a ``safe`` bot's thread — its turns run
@@ -14,15 +14,15 @@ switch is off, or the models are missing — with ``sock.close_unavailable``
 (accept-then-1013, so a browser reads the reason instead of a bare 1006),
 accepts the socket, loads the models (instant after the start-up prewarm),
 and runs one :class:`VoiceSession` wired to the host through
-:class:`VoiceHost`: ``submit_turn`` (with T5's spoken-reply instructions
+:class:`VoiceHost`: ``submit_turn`` (with the spoken-reply instructions
 built per turn: the bot's backend, its ``voice.yaml`` defaults, the device's
 style/follow-up choices and, once, the heard/unheard note of an interruption)
 / ``abort_turn(keep_partial)`` / ``retract_message`` / ``replies_after`` /
 ``note_heard`` on the context, ``session_live`` and ``touch`` from the
 socket, and the reply frames through ``ctx.subscribe_frames`` (unsubscribed
 when the session ends). The session also gets its acknowledgement kit (the
-pools and the shared render queue, SPEC §6.2), the bot's role-play mode and
-the narrator voice (SPEC §6.3). The power-profile hold is taken on a thread
+pools and the shared render queue), the bot's role-play mode and
+the narrator voice. The power-profile hold is taken on a thread
 beside the session, never on the way to ``ready``: the hold only makes the
 reply faster, so a slow or wedged power daemon must not delay the ready tone
 (``ready.power_hold`` may therefore read ``off`` for the first ~0.3 s; the
@@ -56,10 +56,10 @@ _SESSIONS: dict[int, object] = {}
 #: The open session of each voice chat, keyed by its commit-cursor key (the device or
 #: session-token slot, and the random stream id ``s`` of the chat): a socket carrying the
 #: same key IS the same voice chat reconnecting, so it replaces the older session at once
-#: (review-T3s4 #4: a half-open predecessor ran on for up to 30 s, synthesising the reply
+#: (a half-open predecessor ran on for up to 30 s, synthesising the reply
 #: the new one was resuming).
 _BY_STREAM: dict[tuple, object] = {}
-#: Learned endpointing per device (``?d=`` of the socket; SPEC §4.3): the
+#: Learned endpointing per device (``?d=`` of the socket): the
 #: server's value wins over the device blob's. LRU of LEARNED_MAX devices.
 _LEARNED: dict[str, object] = {}
 LEARNED_MAX = 64
@@ -84,7 +84,7 @@ def remember_learned(device: str | None, learned) -> None:
         _LEARNED.pop(next(iter(_LEARNED)))
 
 
-#: One commit cursor per process (``<state_dir>/cursor.sqlite``, contracts §B.3) and one
+#: One commit cursor per process (``<state_dir>/cursor.sqlite``) and one
 #: Tailscale relay indicator (its ``tailscale status`` cache is shared by every chat).
 _CURSOR: tuple[Path, object] | None = None
 _RELAY: object | None = None
@@ -124,10 +124,10 @@ def _query(ws) -> dict:
 
 
 def wire_options(ws, sock, settings: VoiceSettings, tts_engine) -> dict:
-    """The session's wire (slice 4, SPEC §5): the :class:`Transport` negotiated from the
+    """The session's wire: the :class:`Transport` negotiated from the
     socket's query (v2 exactly as before without ``v=3``), the commit cursor and its key
     — ``(device id, or a hash of the unlocked session, stream id)``, none without a valid
-    ``s`` (review-T6 M2: never a shared key) — and the relay lookup for ``metrics.link``.
+    ``s`` (never a shared key) — and the relay lookup for ``metrics.link``.
     The session token itself is never stored: the cursor file holds a hash of it."""
     from dispatch_voice.transport import Transport, peer_address
     tr = Transport.negotiate(ws, _query(ws), opus_mode=settings.opus,
@@ -194,7 +194,7 @@ def open_count() -> int:
 async def end_all_sessions(code: int = UNAVAILABLE, reason: str = OFF_SETTINGS) -> int:
     """End every open voice chat (voice was switched off). Returns how many
     sessions were ended (a chat still being built is stopped too, but is not
-    counted — review-T3s2 #7)."""
+    counted)."""
     n = 0
     for session in list(_SESSIONS.values()):
         if isinstance(session, _Reservation):
@@ -340,7 +340,7 @@ async def serve(ws, sock, *, settings: VoiceSettings | None = None, engines: tup
         _SESSIONS.pop(id(reservation), None)
     # Evicted by a newer socket of the same session (DisPatch's slot, 4001):
     # end now instead of waiting for a half-open phone's close handshake
-    # (contracts amendment T1-1; the callback is optional on the socket).
+    # (the callback is optional on the socket).
     on_replaced = getattr(sock, "on_replaced", None)
     if callable(on_replaced):
         on_replaced(lambda: session.end(REPLACED, "replaced"))
@@ -378,7 +378,7 @@ async def serve(ws, sock, *, settings: VoiceSettings | None = None, engines: tup
 
 def session_options(settings: VoiceSettings, tts_engine, bot, profile_id: str | None, *,
                     bot_owner=voice_access.NO_CHECK) -> dict:
-    """The conversation pieces of one session (SPEC §6.2/§6.3; blocking, so
+    """The conversation pieces of one session (blocking, so
     ``serve`` runs it off the loop): the acknowledgement kit (pools bound to
     the bots, the shared render queue with this voice's missing lines queued),
     the role-play mode (the bot's ``voice_rp``, else the server's
@@ -417,12 +417,12 @@ def session_options(settings: VoiceSettings, tts_engine, bot, profile_id: str | 
 
 def realtime_options(settings: VoiceSettings, stt_engine, tts_engine, profile_id: str | None,
                      narrator_id: str | None, device: str | None) -> dict:
-    """The realtime pieces of one session (SPEC §4; blocking, off the loop):
+    """The realtime pieces of one session (blocking, off the loop):
     the streaming STT over the shared recogniser (``rt.stt_engine``; Moonshine
     falls back to Parakeet tail mode when absent), the turn policy with the
     device's learned endpointing (the server's value wins over the blob's), the
     ``on_learned`` sink, and the voice preparation the session runs in the
-    background at ``start`` (Amendment T4-2). Every piece is fail-soft: without
+    background at ``start``. Every piece is fail-soft: without
     a streaming STT the 2.1 whole-utterance path runs."""
     from dispatch_voice.rt.endpoint import TurnPolicy
     from dispatch_voice.rt.stt_stream import build_streaming_stt
@@ -593,7 +593,7 @@ def build_host(ctx, sock, *, bot_id: str | None, profile_id: str | None = None, 
     speculate_turn = getattr(ctx, "speculate_turn", None)
 
     async def speculate(tid: str, text: str, opts: dict | None = None):
-        """The speculative start (SPEC §4.4): the SAME instructions the real turn
+        """The speculative start: the SAME instructions the real turn
         would get, through ``ctx.speculate_turn`` (advisor/API bots only; the
         host answers None for gateway bots or while a turn holds the thread)."""
         instructions, thinking = await _instructions(opts or {})

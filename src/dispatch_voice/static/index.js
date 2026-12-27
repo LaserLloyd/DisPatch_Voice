@@ -1,7 +1,7 @@
 // DisPatch Voice: the extension entry DisPatch's loader imports from
 // /ext/voice/index.js?v=<assets hash>.
-// Owner: track T7. Contracts: C-§A (JS entry and handshake), C-§E.1 (the
-// frozen `shell` object and pane ownership), SPEC §3.5–§3.6.
+// The JS entry and handshake, the
+// frozen `shell` object and pane ownership.
 //
 // mount(shell, { assetsVersion }) wires the whole client side of voice chat
 // into DisPatch through the shell's slots — nothing else in DisPatch knows
@@ -18,8 +18,8 @@
 // the switch, keep the admin roster for per-bot voices) lives here.
 //
 // Every sibling module is imported with the same `?v=` the entry was loaded
-// with, so a cold open on cellular is one round of immutable fetches
-// (feasibility M7), and every file is ONE module instance: the siblings
+// with, so a cold open on cellular is one round of immutable fetches,
+// and every file is ONE module instance: the siblings
 // import each other through their own `import.meta.url` query, which is this one.
 
 export const EXT = { id: 'voice', api: [1, 1], version: '1.7.0' };  // = dispatch_voice.__version__ (pinned by tests/host/test_setup.py)
@@ -134,7 +134,7 @@ export function createVoiceApp(shell, { shellMod, drive: D, settings: DS, tools:
     || (shell.botById ? shell.botById(id) : null) || null;
 
   const drive = D.initDrive(button, {
-    // The quick sheet re-reads the roster when it opens (review L6).
+    // The quick sheet re-reads the roster when it opens.
     reloadBots: lockedMount ? null : () => loadRoster(),
     getThread: () => (voiceOn && shell.activeThread ? shell.activeThread() : null),
     getBot,
@@ -294,7 +294,7 @@ export function createVoiceApp(shell, { shellMod, drive: D, settings: DS, tools:
       try { if (JSON.stringify(st) === JSON.stringify(status)) { renderPaneIfLoading(); return; } } catch { /* rebuild */ }
     }
     // A forced refresh re-reads the roster too: a cancelled Bots-tab change or
-    // another device's edit must not leave the quick sheet stale (review L6).
+    // another device's edit must not leave the quick sheet stale.
     await Promise.all([st && st.enabled && (force || !roster.length) ? loadRoster() : null, loadToolFlag()]);
     if (stopped || mine !== statusSeq) return;
     apply(st);
@@ -321,7 +321,7 @@ export function createVoiceApp(shell, { shellMod, drive: D, settings: DS, tools:
   // The shell renders the roster on open and on register/dispose only, never
   // on a tab switch, so a pill cannot appear by being asked again. Every
   // non-Safe bot gets a host span at render time; the add-on fills or hides
-  // it whenever the status changes (review M1: switching voice on in the
+  // it whenever the status changes (switching voice on in the
   // same Settings session shows the pills on the Bots tab at once).
   const pillHosts = new Set();  // { host, bot, onChange }
   function paintPill(h) {
@@ -455,7 +455,7 @@ export function createVoiceApp(shell, { shellMod, drive: D, settings: DS, tools:
     });
     if (typeof off === 'function') disposers.push(off);
   }
-  // Optional (Amendment T7a-2): a shell that reports thread changes lets the
+  // Optional: a shell that reports thread changes lets the
   // button hide for a Safe-Mode bot's thread before it is tapped.
   if (typeof shell.onThread === 'function') {
     const off = shell.onThread(() => drive.refresh());

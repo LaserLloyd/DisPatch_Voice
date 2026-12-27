@@ -1,6 +1,6 @@
 // Voice tools — voice chat's advanced pieces, as opt-in tools.
-// Owner: track T7. Contracts: C-§E.1 (`shell.tools.register/openPane`),
-// C-§D (`/api/voice/lab`, `/api/voice/acks/rebuild`, `/api/voice/settings`).
+// Uses `shell.tools.register/openPane`
+// (`/api/voice/lab`, `/api/voice/acks/rebuild`, `/api/voice/settings`).
 //
 // Settings → Voice keeps the everyday settings. Everything an owner sets up
 // once, or only when tuning, lives in three builtin tools of DisPatch's
@@ -59,7 +59,7 @@ export const VOICE_TOOL_ICONS = Object.freeze({
   'voice-lab': ['M4 11v2', 'M8 7.5v9', 'M12 4.5v15', 'M16 8.5v7', 'M20 10.5v3'],
 });
 
-/** The tiles DisPatch's tool rail draws (`shell.tools.register`, C-§E.1). */
+/** The tiles DisPatch's tool rail draws (`shell.tools.register`). */
 export const VOICE_TOOL_TILES = Object.freeze(Object.keys(VOICE_TOOLS).map((id) => Object.freeze({
   id,
   feature: VOICE_TOOLS[id],
@@ -146,7 +146,7 @@ export function notInstalled(titleKey, hintKey, steps, { missing = null } = {}) 
 }
 
 /**
- * The Voice lab's GPU rig row (ADDON-ENGINE §5): the line, then the fields an
+ * The Voice lab's GPU rig row: the line, then the fields an
  * owner checks once the rig is up — where, the engines (sha8), the card, the
  * limits, the deadlines, the ping — and how to set it up. No token, ever.
  */
@@ -447,7 +447,7 @@ async function renderLab(me, st, ctx) {
   // The keep-talking window is the 2.1 whole-utterance path's merge. With streaming
   // speech recognition (the v3 default) the hold is learned per device (the
   // "Learned pause" row) and this number does nothing, so it is not offered
-  // (FR-ux L5: raising it changed nothing a listener could feel).
+  // (raising it changed nothing a listener could feel).
   const streaming = !!(lab.stt || (st.rt && st.rt.stt) || (lab.rt && lab.rt.stt));
   const timing = group('vtools.group_timing', [
     tm.merge_window_s && !streaming ? secondsRow(t('vtools.merge'), t('vtools.merge_hint'), tm.merge_window_s,
@@ -537,7 +537,7 @@ async function renderLab(me, st, ctx) {
 
 /** Speech recognition engines the lab offers (moonshine is an optional extra). */
 export const STT_ENGINES = ['parakeet', 'moonshine'];
-/** Voice sample lengths for the cloned voice's decoder prompt (C-§F.1 rt.decoder_prompt_s). */
+/** Voice sample lengths for the cloned voice's decoder prompt (rt.decoder_prompt_s). */
 export const DECODER_PROMPT_S = [2, 3, 4, 5, 10];
 
 /** One row per voice: "Default voice: 50 of 50 ready" + Rebuild. */

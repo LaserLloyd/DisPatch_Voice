@@ -35,7 +35,7 @@ def _data_dir(arg: str | None) -> Path:
 def _serve_refusal(arg: str | None) -> str | None:
     """Why ``serve`` will not start, or None. The standalone page has no login,
     so it never serves DisPatch's real voice store — a cloned voice is a
-    person's recording (FR-hardening L6)."""
+    person's recording."""
     if not arg:
         return ("dispatch-voice serve: pass --data DIR, a voice profile folder of its own. "
                 "This test page has no login, so it never opens DisPatch's voices.")
@@ -55,7 +55,7 @@ def standalone_app(store, port: int):
     """The ``dispatch-voice serve`` app: the Voices panel on loopback, no login.
     It answers only a request whose Host is the loopback address it listens on:
     a DNS-rebinding page (a hostile name resolving to 127.0.0.1) carries its own
-    name in Host and gets 421, GETs of recorded voices included (FR-hardening L6)."""
+    name in Host and gets 421, GETs of recorded voices included."""
     from fastapi import FastAPI
     from fastapi.responses import PlainTextResponse, RedirectResponse
 
@@ -82,7 +82,7 @@ def _speech_models_dir(arg: str | None) -> Path:
 
 
 # --------------------------------------------------------------------------- #
-# fetch-models: ALL the core models (SPEC §3.2)
+# fetch-models: ALL the core models
 # --------------------------------------------------------------------------- #
 
 def cmd_fetch_models(a) -> int:
@@ -173,7 +173,7 @@ def probe_backend(backend: Path, checkout: Path | None) -> dict:
     """Two probes in DisPatch's backend dir, both offline and without syncing
     its venv: is the add-on installed IN the venv (a `uv sync` removes a
     pip-installed add-on), and is the editable overlay resolvable offline
-    (the live unit's `--offline --with-editable` line, hardening H2)."""
+    (the service unit's `--offline --with-editable` line)."""
     uv = _uv()
     code = "import dispatch_voice as d; print(d.__version__)"
     out: dict = {"dir": str(backend)}

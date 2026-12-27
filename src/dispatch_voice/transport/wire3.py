@@ -1,4 +1,4 @@
-"""Voice wire protocol v3: binary framing (pure; contracts C-§C.2, B.3).
+"""Voice wire protocol v3: binary framing (pure; protocol.md C.2).
 
 Uplink (client -> server)::
 
@@ -42,7 +42,7 @@ KIND_NAMES = {v: k for k, v in KINDS.items()}
 FLAG_LOCAL_SPEAKING = 0x01      # the phone's own voice is playing
 FLAG_REPLAY = 0x02              # the message comes from the client's uplink ring
 
-#: An uplink binary message larger than this is dropped BEFORE it is queued (A11).
+#: An uplink binary message larger than this is dropped BEFORE it is queued.
 MAX_MESSAGE = 65_536
 #: Packets per uplink message: 5 live (100 ms of Opus), up to 50 when replaying.
 MAX_UP_PACKETS = 50

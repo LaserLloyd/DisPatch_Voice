@@ -4,7 +4,7 @@ Voice chat itself only needs "speak this text in voice X". Everything about
 WHERE a built-in voice comes from (the optional, GPL-licensed Kokoro plugin
 ``dispatch-voice-kokoro``) lives in a separate package that plugs in here,
 without this package importing it by name. This seam is unchanged by the v3
-split (contracts §A: ``ExtensionAPI.api_version`` stays 3); only how a
+split (``ExtensionAPI.api_version`` stays 3); only how a
 plugin's router reaches DisPatch changed, see :meth:`ExtensionAPI.include_router`.
 
 Wiring:
@@ -224,7 +224,7 @@ def has_profile_resolver() -> bool:
 
 def _lazy_cloned_voices() -> None:
     """The models may have landed after setup (the in-app download): register the engine and the
-    resolver now (``HostLink.ensure_engine``; review F6)."""
+    resolver now (``HostLink.ensure_engine``)."""
     try:
         from . import hostlink
         hostlink.get().ensure_engine()

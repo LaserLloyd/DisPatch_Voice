@@ -1,6 +1,6 @@
 """Acknowledgement lines in the host: the pools, the background render queue
-and the per-session kit the voice session plays from (SPEC §6.2; T5's
-``text/acks.py`` is the pure machinery, this module wires it to the engines,
+and the per-session kit the voice session plays from
+(``text/acks.py`` is the pure machinery, this module wires it to the engines,
 the cache directory and the open sessions).
 
 * ``<data>/voice-acks.yaml`` (``ctx.paths.acks_yaml``) is hot-reloaded through
@@ -12,14 +12,14 @@ the cache directory and the open sessions).
   a fixed seed per line, only while no reply is being synthesised and NO voice
   chat is open (see :func:`_busy`), into ``<data>/voice-cache/<engine tag>/``
   (the engine's ``cache_tag``; an engine without one renders into memory only). Lines no pool names are pruned after the first ``ensure`` of a
-  voice (never before: Amendment T5-4).
+  voice (never before).
 * :class:`AckKit` is what a session gets: the selector (Reactions mode from
   ``start.acks``), the queue, the ETA estimator and the voice/bot keys, plus
   ``pcm``/``clip_s`` for the timing gate (only RENDERED lines are ever picked;
   the ``ack`` earcon covers a voice with none).
 
-The old per-profile ``fillers/<n>.wav`` are no longer played by the host
-(SPEC §6.2); the profile store still renders them for the standalone page.
+The old per-profile ``fillers/<n>.wav`` are no longer played by the host;
+the profile store still renders them for the standalone page.
 """
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ from . import context
 log = logging.getLogger("dispatch.voice")
 
 #: Prior for "transcript → first reply audio" until the session has two samples
-#: (SPEC §6.2: the lab's measured first chunk + 1.2 s TTFT): the cloned voice's
+#: (the lab's measured first chunk + 1.2 s TTFT): the cloned voice's
 #: first chunk ≈ 1.2 s at 2 GHz; a built-in voice's ≈ 0.4 s.
 FIRST_CHUNK_PRIOR_S = {"cloned": 1.2, "builtin": 0.4}
 
@@ -112,8 +112,8 @@ def _render_with(tts_engine):
 def _busy() -> bool:
     """A reply is being synthesised, or ANY voice chat is open: the queue waits.
 
-    Review M2 (six renders held the engine lock for ~20 s and starved the first
-    reply) wanted "idle and no session thinking/speaking"; measured on this
+    Six renders held the engine lock for ~20 s and starved the first
+    reply, so the queue waits for "idle and no session thinking/speaking"; measured on this
     box, that still left a hole — a render that starts while the listener is
     silent holds the cloned-voice engine's lock for the whole line (≈ 2.5–3 s),
     and a turn that ends inside it waits that long for its first audio. A
@@ -178,7 +178,7 @@ def lines_for(bot_id: str | None, profile_id: str | None) -> list[str]:
 def ensure_voice(settings, tts_engine, *, bot_id: str | None, profile_id: str | None,
                  name: str | None = None, prune: bool = True) -> RenderQueue:
     """Queue the missing lines of this voice (background), then prune the stale
-    ones — ``prune`` after ``ensure``, never before (Amendment T5-4)."""
+    ones — ``prune`` after ``ensure``, never before."""
     rq = queue(settings, tts_engine)
     key = voice_key(profile_id)
     if name:
@@ -282,7 +282,7 @@ def resolved_voice(settings, profile_id: str | None) -> str | None:
     """The voice that actually speaks ``profile_id`` (None = the engine's
     default): ``routes.effective_voice``, fail-soft. Every key in this module
     — the render queue's voice, the selector's word-line filter, the ETA prior —
-    is this voice, never the bare None (FR-works 4: the live box's Kokoro
+    is this voice, never the bare None (a Kokoro
     default was keyed "", so the Kokoro word-line rule never applied)."""
     if profile_id:
         return profile_id
@@ -296,7 +296,7 @@ def resolved_voice(settings, profile_id: str | None) -> str | None:
 
 @dataclass
 class AckKit:
-    """What one voice session needs to acknowledge (SPEC §6.2)."""
+    """What one voice session needs to acknowledge."""
     selector: AckSelector
     queue: RenderQueue | None
     voice: str                     # render-queue key of the character voice

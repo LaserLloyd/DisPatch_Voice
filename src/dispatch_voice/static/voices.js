@@ -1,5 +1,5 @@
 // The Voice cloning tool: the cloned-voice manager.
-// Owner: track T7. Contract: C-§D (`/api/voice/profiles`, moved from
+// API: `/api/voice/profiles` (moved from
 // /api/voices in v3 with no alias).
 //
 // It lives in the opt-in Voice cloning tool (voice-tools.js mounts it with

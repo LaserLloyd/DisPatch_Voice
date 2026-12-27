@@ -1,4 +1,4 @@
-"""Voice wire transport: the session's only send path (contracts C-§B.3, C.1, C.2).
+"""Voice wire transport: the session's only send path (C.1, C.2).
 
 One :class:`Transport` per socket, built by :meth:`Transport.negotiate` from the
 URL query (``?d=&s=&v=3&up=opus,pcm16&down=opus,pcm16``):
@@ -20,7 +20,7 @@ the client receives each sentence's audio contiguously and in order.
 :meth:`end_sentence` (or ``last=True``) pads the final partial frame plus the
 encoder lookahead with silence, so no tail is lost; the decoded sentence starts
 with the encoder lookahead (≈ 6.5 ms) of near-silence. Ending a sentence that sent
-audio also sends ``audio_end {gen, seq, kind}`` (Amendment T6-2): the only way a
+audio also sends ``audio_end {gen, seq, kind}``: the only way a
 client can know a sentence's audio is complete when the next ``say`` is held up
 by a stall, which ``start.after_partial`` needs after a drop. The ``t`` stamp of a binary message is this
 transport's monotonic clock in ms at the moment it is written (:meth:`now_ms`): the
@@ -35,7 +35,7 @@ caller before they are queued (:meth:`too_big`).
 libopus is optional: without it (or with ``opus: off``) both directions negotiate
 ``pcm16`` and nothing else changes.
 
-Lifetime (review-T6 H1): :meth:`close` takes the audio lock before it frees any
+Lifetime: :meth:`close` takes the audio lock before it frees any
 codec, so it waits for an encode running in a worker thread (bounded by
 :data:`CLOSE_WAIT_S`; the codecs' own locks make the free safe even past that),
 and every call after ``close`` is a no-op. Audio for a sentence that already
@@ -97,7 +97,7 @@ THREAD_FRAMES = 10
 PRE_ROLL_MS = 300
 #: how long close() waits for in-flight audio work (a send blocked on a stalled socket)
 CLOSE_WAIT_S = 2.0
-#: one uplink message may decode to at most this much audio (review-T6 L1: a 64 KB
+#: one uplink message may decode to at most this much audio (a 64 KB
 #: message of 50 x 120 ms packets would otherwise be 6 s of PCM)
 MAX_UP_DECODED_S = 2.0
 #: sentences remembered as finished, so a late chunk cannot re-open one
@@ -210,7 +210,7 @@ class Transport:
         """Build the transport for this socket from its query and the server settings.
 
         ``opus_mode``: ``voice.yaml: opus`` (``auto`` | ``off``). The gate hangover
-        follows SPEC §5.6: ``max(hard_silence × 1.5, hold_max × 1.5) + 0.5``."""
+        is ``max(hard_silence × 1.5, hold_max × 1.5) + 0.5``."""
         n = parse_query(query)
         opus_ok = opus_mode != "off" and opus.available()
         gate = {"pre_roll_ms": int(pre_roll_ms),
@@ -339,7 +339,7 @@ class Transport:
                 self.stats["late_audio_dropped"] += 1
                 return
             if key in self._finished:
-                # review-T6 M3: a late chunk for a sentence that already ended must not open
+                # a late chunk for a sentence that already ended must not open
                 # a second stream with a second audio_end for the same seq
                 self.stats["late_audio_dropped"] += 1
                 if not self._late_warned:
@@ -532,7 +532,7 @@ class Transport:
                             await self._ship(st, force=True)
         except asyncio.CancelledError:
             raise
-        except Exception as e:  # noqa: BLE001 - review-T6 L6: a dead socket; the next _ship re-arms
+        except Exception as e:  # noqa: BLE001 - a dead socket; the next _ship re-arms
             log.debug("voice: batching timer stopped (%s: %s)", type(e).__name__, e)
 
     async def _finish(self, st: _Stream) -> None:
@@ -541,7 +541,7 @@ class Transport:
         await self._ship(st, force=True)
         self._close_stream(st.key)
         if st.sent_messages and not self._closed:
-            # Amendment T6-2: the client can only know a sentence's audio is complete from
+            # the client can only know a sentence's audio is complete from
             # this (a later `say` may be held up by a stall), and `after_partial` needs it
             kind, gen, seq = st.key
             await self.send({"type": "audio_end", "gen": gen, "seq": seq, "kind": wire3.KIND_NAMES[kind]})
@@ -581,7 +581,7 @@ class Transport:
     # ----------------------------------------------------------------- uplink #
     @staticmethod
     def too_big(buf) -> bool:
-        """True for a binary message the session must drop BEFORE queueing it (A11)."""
+        """True for a binary message the session must drop BEFORE queueing it."""
         return len(buf) > wire3.MAX_MESSAGE
 
     def decode_up(self, buf: bytes) -> tuple[int, int, np.ndarray] | None:
@@ -606,7 +606,7 @@ class Transport:
                     if not opus.available():
                         raise ValueError("Opus uplink but libopus is unavailable")
                     dec = self._decoder = opus.Decoder(RATE_IN)
-                # review-T6 L1: bound the DECODED length before decoding anything
+                # bound the DECODED length before decoding anything
                 if sum(opus.packet_samples(p, RATE_IN) for p in packets) > limit:
                     raise ValueError(f"message decodes to more than {MAX_UP_DECODED_S:g} s of audio")
                 parts = [dec.decode(p) for p in packets]

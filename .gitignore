@@ -13,7 +13,7 @@ scripts/scrub-rules.local.txt
 !packages/forge-voice-core/src/forge_voice_core/stock/*.wav
 *.onnx
 *.onnx_data
-# test fixtures: synthetic speech (Kokoro / the stock voice) checked in on purpose (v3 contracts §G)
+# test fixtures: synthetic speech (Kokoro / the stock voice) checked in on purpose
 !tests/fixtures/*.wav
 !tests/fixtures/clips/*.wav
 !tests/fixtures/clips-8k/*.wav

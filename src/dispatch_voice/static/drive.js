@@ -1,7 +1,7 @@
 // Voice chat — hands-free voice for the open thread (unlocked devices, and
 // locked ones on the bots they can chat with since 1.3.3).
-// Owner: track T7. Contracts: C-§C (the client side of the wire protocol),
-// C-§E.2 (the modules it consumes, through bridge.js), SPEC §5.5, §7.3, §7.4.
+// The client side of the wire protocol (protocol.md);
+// the audio modules it consumes come through bridge.js.
 //
 // One full-screen view built around the bot's own avatar in a state ring:
 // the ring's colour, shape and motion say what is happening, a word under it
@@ -15,10 +15,10 @@
 // (drive-settings.js); "Type instead of talking" there opens every chat muted
 // with the text box out.
 //
-// v3 additions (SPEC §7.4): Mute mutes only the microphone — a reply that
+// v3 additions: Mute mutes only the microphone — a reply that
 // is playing finishes ("Muted — still speaking"), the picture tap is the
-// interrupt (the control was "Pause" until FR-ux M5: a pause glyph promised a
-// media pause it never did); one sound per turn end (the `eot` tone waits
+// interrupt (the control is not "Pause": a pause glyph promises a
+// media pause it does not do); one sound per turn end (the `eot` tone waits
 // 800 ms and is dropped when an acknowledgement or the first reply sentence
 // arrives);
 // live captions (committed words full colour, the unsettled tail dimmed);
@@ -42,7 +42,7 @@
 // /ws/voice/<thread>; the server does turn detection, speech-to-text, sends
 // the words through the thread's NORMAL send path, and streams the reply back.
 // Voice chat runs with the screen on: a hidden page loses the mic, so it
-// pauses itself on hide and says so on return (feasibility M6).
+// pauses itself on hide and says so on return.
 //
 // Pure helpers are exported for tests/js/drive.test.js; the DOM half only
 // runs inside openDrive().
@@ -62,13 +62,13 @@ export { PATIENCE_PRESETS };
 
 // ---------------------------------------------------------------- pure ----
 
-/** Reconnect delay: 0.5 s doubling to 8 s; every 15 s once `waiting` (§5.5). */
+/** Reconnect delay: 0.5 s doubling to 8 s; every 15 s once `waiting`. */
 export function nextBackoff(prev, { waiting = false } = {}) {
   if (waiting) return WAITING_RETRY_MS;
   return Math.min(8000, prev ? prev * 2 : 500);
 }
 
-/** After this long offline the screen says "Waiting for signal" (§5.5). */
+/** After this long offline the screen says "Waiting for signal". */
 export const WAITING_AFTER_MS = 60000;
 /** Retry period while waiting. */
 export const WAITING_RETRY_MS = 15000;
@@ -86,44 +86,44 @@ export const SUPPORT_WAIT_MS = 1000;
 /** How long Undo is offered after a transcript (contract: 8 s). */
 export const UNDO_MS = 8000;
 /**
- * The `eot` tone waits this long for an ack or the first reply sentence (experience M1).
+ * The `eot` tone waits this long for an ack or the first reply sentence.
  * The server sends the ack line 0.55 s after `eot` (host config `ack_after_s`); the hold
- * leaves 250 ms for the network, so an acknowledged turn makes ONE sound (FR-works 5:
+ * leaves 250 ms for the network, so an acknowledged turn makes ONE sound (
  * at 650 ms against a 0.7 s ack both played, 50 ms apart). A test pins the pair.
  */
 export const EOT_TONE_HOLD_MS = 800;
-/** "Got it — go on?" only for holds at least this long (shorter ones flicker, L10). */
+/** "Got it — go on?" only for holds at least this long (shorter ones flicker). */
 export const GOTIT_MIN_HOLD_MS = 600;
-/** The first-run hint shows on this many opens per device (L12). */
+/** The first-run hint shows on this many opens per device. */
 export const FIRST_RUN_OPENS = 3;
-/** After "Still there?", this much more silence hangs up (A9). */
+/** After "Still there?", this much more silence hangs up. */
 export const QUIET_GRACE_MS = 20000;
 /** A `typed` message (1.2.0): the server's TYPED_MAX_CHARS, checked here first so an over-long one is never sent — and never lost. */
 export const TYPED_MAX_CHARS = 4000;
-/** A stopped reply can be continued by a tap for this long (design-realtime). */
+/** A stopped reply can be continued by a tap for this long. */
 export const RESUME_AFTER_STOP_MS = 3000;
 /**
  * While a voice chat is open with the microphone on and the page visible, DisPatch's
  * idle auto-lock is told the person is active at least this often (`shell.activity`):
- * talking makes no touches, and the shell would otherwise lock mid-conversation
- * (FR-works 1). The same policy as the server's session touch (SPEC §5.6); the
+ * talking makes no touches, and the shell would otherwise lock mid-conversation.
+ * The same policy as the server's session touch; the
  * server's own quiet bound (`rt.quiet_max_s`) still ends a chat nobody uses.
  */
 export const ACTIVITY_EVERY_MS = 20000;
-/** After the listener scrolls the captions by hand, they stop following the speech this long (FR-ux H1). */
+/** After the listener scrolls the captions by hand, they stop following the speech this long. */
 export const FOLLOW_PAUSE_MS = 4000;
 /** Frames that are conversation, not plumbing: each one is activity for the idle lock. */
 const ACTIVITY_FRAMES = new Set(['state', 'partial', 'transcript', 'say', 'eot', 'barge_in']);
 
 /**
- * What to do after the voice socket closed (C-§C.4 close codes):
+ * What to do after the voice socket closed (protocol.md C.4 close codes):
  *   1008  refused (locked / not allowed)      → stop, say why
  *   1013  unavailable or busy                 → stop, say why (no retry loop);
  *         the reason names which: the switch is off, the server is busy
  *         (too many voice chats), or voice is not set up
  *   4001  replaced by a newer socket          → close quietly
  *   4002  the server ended an idle chat       → hang up ("Voice chat ended."), no retry
- *         (nothing said either way for `rt.quiet_max_s`; Amendment FINAL-FIX-2)
+ *         (nothing said either way for `rt.quiet_max_s`)
  *   1011  a server-side worker died           → retry with backoff
  *   1001  heartbeat lost / else the network   → retry with backoff
  */
@@ -160,7 +160,7 @@ export function timingsLine(times) {
 }
 
 /**
- * ws(s)://host/ws/voice/<thread> for the page's own origin (C-§C.1). `opts`
+ * ws(s)://host/ws/voice/<thread> for the page's own origin. `opts`
  * adds the v3 negotiation (`v=3`, stream id, codec lists) once the client
  * speaks v3; without it the server keeps today's v2 wire.
  */
@@ -243,7 +243,7 @@ export function thinkingPhase(ms) {
 
 /**
  * The hint-line key for a state (null = no hint). `sounds` false: no tone will
- * play, so "start talking after the tone" becomes "…when it says Listening" (FR-ux L2).
+ * play, so "start talking after the tone" becomes "…when it says Listening".
  */
 export function hintKey(state, { playing = false, thinkingMs = 0, autoListen = true, resumable = false, sounds = true } = {}) {
   switch (tapAction(state, { playing, resumable })) {
@@ -262,8 +262,8 @@ export function hintKey(state, { playing = false, thinkingMs = 0, autoListen = t
 }
 
 /**
- * The ring/word state to SHOW. Pause pauses only the microphone (experience
- * M7): while the listener has paused, every live server state reads as
+ * The ring/word state to SHOW. Pause pauses only the microphone:
+ * while the listener has paused, every live server state reads as
  * `paused`; the word says "Paused — still speaking" while a reply plays.
  */
 export function displayState(state, { listening = true, playing = false, ducked = false } = {}) {
@@ -271,7 +271,7 @@ export function displayState(state, { listening = true, playing = false, ducked 
   if (!listening && live.includes(state)) {
     return { state: 'paused', wordKey: (playing || state === 'speaking') ? 'drive.paused_speaking' : 'drive.state_paused' };
   }
-  // The reply is held because the listener started talking (a duck, §4.6): the
+  // The reply is held because the listener started talking (a duck): the
   // picture says it is hearing them; a word-confirmed interruption follows, or
   // the reply resumes.
   if (ducked && (state === 'speaking' || playing)) return { state: 'hearing', wordKey: null };
@@ -295,9 +295,9 @@ export function characterState({ state, wordKey }, { silent = false } = {}) {
 const TIPLESS = new Set(['offline', 'waiting', 'stopped', 'locked']);
 
 /**
- * The first-run tip for this open (L12, H3): null once the device has seen it 3 times.
+ * The first-run tip for this open: null once the device has seen it 3 times.
  * With "Interrupt by talking" off the tip says how to stop a reply instead
- * (FR-ux L2: "talk over me" was the one thing that would not work).
+ * ("talk over me" was the one thing that would not work).
  */
 export function firstRunTipKey(opens, lang = 'en', { bargeIn = true } = {}) {
   if (!(opens < FIRST_RUN_OPENS)) return null;
@@ -306,7 +306,7 @@ export function firstRunTipKey(opens, lang = 'en', { bargeIn = true } = {}) {
 }
 
 /**
- * The persistent notice while the link is degraded (§7.4): which voice the
+ * The persistent notice while the link is degraded: which voice the
  * replies come in now. `degraded` false → null. `phoneOk` = this device has a
  * working phone voice.
  */
@@ -320,7 +320,7 @@ export function linkNoticeKey(degraded, slowLink, phoneOk = true) {
 /**
  * The notice key for the audio engine's link state ({degraded, notice: 'phone'|'text'|'wait',
  * pinned}). "Always use the phone's voice" on a device that has none is not a slow
- * link: it gets its own line (FR-ux L3: it used to say "Low signal" on a healthy link).
+ * link: it gets its own line (it used to say "Low signal" on a healthy link).
  */
 export function linkStateNoticeKey(l) {
   if (!l || !l.degraded) return null;
@@ -352,7 +352,7 @@ export function playEarcon(ctx, kind = 'eot', dest = ctx.destination) {
 }
 
 /**
- * One sound per turn end (experience M1): `eot()` arms the turn-end tone,
+ * One sound per turn end: `eot()` arms the turn-end tone,
  * which plays after EOT_TONE_HOLD_MS unless `suppress()` (an acknowledgement
  * or the first reply sentence arrived) came first. Timers injectable.
  */
@@ -370,7 +370,7 @@ export function createEotTone({ play, hold = EOT_TONE_HOLD_MS, setT = (fn, ms) =
 }
 
 /**
- * Hang up when quiet (experience M9, C-§C.3 `quiet_check`): after `minutes`
+ * Hang up when quiet: after `minutes`
  * with no speech either way, `onCheck()` (the client sends `quiet_check`; the
  * server says "Still there?"); QUIET_GRACE_MS more without the LISTENER
  * answering → `onHangup()`. 0 minutes = never.
@@ -644,8 +644,8 @@ const ROUTE_ICONS = { speaker: SPEAKER_ICON, headset: HEADSET_ICON, bluetooth: B
 
 /**
  * The kind of output a device label names: 'bluetooth', 'headset' or 'speaker'
- * (the fallback). Labels are the OS's own words ("AirPods Pro", "Headphones
- * (Bluetooth)", "Speakers (Realtek)"), so this is a word hunt, kept short.
+ * (the fallback). Labels are the OS's own words ("Wireless Earbuds", "Headphones
+ * (Bluetooth)", "USB Speakers"), so this is a word hunt, kept short.
  */
 export function outputRoute(label) {
   const l = String(label || '').toLowerCase();
@@ -714,7 +714,7 @@ export function openDrive(thread, ctx) {
 
   const bot = ctx.getBot(thread.bot_id);
   let settings = loadDriveSettings(globalThis.localStorage);
-  // First-run hint (L12) — counted before the settings listener exists.
+  // First-run hint — counted before the settings listener exists.
   const tipKey = firstRunTipKey(settings.firstRunOpens, language(), { bargeIn: settings.bargeIn !== false });
   if (settings.firstRunOpens < FIRST_RUN_OPENS) {
     settings = saveDriveSettings(globalThis.localStorage, { firstRunOpens: settings.firstRunOpens + 1 });
@@ -755,7 +755,7 @@ export function openDrive(thread, ctx) {
 
   // ---- DOM --------------------------------------------------------------
   const avatar = (ctx.getAvatar && ctx.getAvatar(thread, bot)) || {};
-  // The dialog's name says what it is, not only whose (FR-ux L8: "Voice Test, dialog").
+  // The dialog's name says what it is, not only whose ("Voice Test, dialog").
   const root = el('div', {
     class: 'drive-overlay', role: 'dialog', 'aria-modal': 'true',
     'aria-label': t('drive.dialog_label', { bot: bot ? bot.name : '' }),
@@ -796,11 +796,11 @@ export function openDrive(thread, ctx) {
   const hint = el('div', { class: 'drive-hint', 'aria-hidden': 'true' });
   const tip = el('div', { class: 'drive-tip', hidden: '' });
   const notice = el('div', { class: 'drive-notice', role: 'alert', hidden: '' });
-  // A standing info line while the link is degraded (§7.4); errors keep `notice`.
+  // A standing info line while the link is degraded; errors keep `notice`.
   const linkLine = el('div', { class: 'drive-notice drive-link', role: 'status', hidden: '', dataset: { kind: 'info' } });
   const timings = el('div', { class: 'drive-timings', 'aria-hidden': 'true', hidden: '' });
   // Undo lives under the state word, not in the captions: with Captions off it
-  // must still be seen and tapped (FR-ux M3: it was announced but 0×0).
+  // must still be seen and tapped (it was announced but 0×0).
   const undoBtn = el('button', { type: 'button', class: 'btn-secondary drive-undo', hidden: '' });
   const hero = el('div', { class: 'drive-hero' }, [ring, stateWord, hint, tip, notice, linkLine, undoBtn, timings]);
 
@@ -846,7 +846,7 @@ export function openDrive(thread, ctx) {
   let ready = false;
   let everReady = false;
   let serverProto = 2;           // ready.proto (absent = v2)
-  let replayLast = false;        // the server says it answers `replay_last` (Amendment T7a-6)
+  let replayLast = false;        // the server says it answers `replay_last`
   let backoff = 0;
   let reconnectTimer = null;
   let offlineSince = 0;
@@ -881,7 +881,7 @@ export function openDrive(thread, ctx) {
   let stoppedAt = 0;             // a reply was stopped at this time (tap = continue for 3 s)
   let linkForced = null;         // active.setLink() (automation): {degraded}
   let link = { degraded: false, notice: null, path: 'server' };
-  let ducked = false;            // the reply is held: the listener may be talking (§4.6)
+  let ducked = false;            // the reply is held: the listener may be talking
   let offlineSaid = false;       // "No signal. I'll send that…" shown in this offline spell
   let replyStarted = false;      // the first reply sentence of this turn arrived
   const sentences = new Map();   // engine sentence key (`sid:seq`) → <span> in the reply line; cleared per turn
@@ -897,7 +897,7 @@ export function openDrive(thread, ctx) {
   // (between chunks, or with the mic paused) — the picture tap interrupts it.
   const replyOn = () => replyPlaying() || state === 'speaking';
   // "Tap to continue" only where the server can do it: `replay_last` is optional
-  // (C.3), and a server without it ignores the frame (review-T7b M1).
+  // (C.3), and a server without it ignores the frame.
   const resumable = () => replayLast && stoppedAt > 0 && Date.now() - stoppedAt < RESUME_AFTER_STOP_MS;
   const hb = createHeartbeat({ send: (f) => send(f), onDead: () => dropSocket() });
   const eotTone = createEotTone({ play: () => earcon('eot') });
@@ -907,10 +907,10 @@ export function openDrive(thread, ctx) {
     onHangup: () => close(),
   });
   // With the microphone paused nobody can answer "Still there?" by voice, so
-  // the timer hangs up without asking (review L5).
+  // the timer hangs up without asking.
   const quietTicker = setInterval(() => { if (!closed && ready) quiet.tick({ canAsk: listening }); }, 1000);
   // DisPatch's idle auto-lock counts touches only: an open chat with the mic on is
-  // activity while this page is visible (FR-works 1).
+  // activity while this page is visible.
   const visible = () => !globalThis.document || document.visibilityState !== 'hidden';
   const activityTicker = setInterval(() => {
     if (!closed && ready && listening && visible()) shellActivity();
@@ -959,7 +959,7 @@ export function openDrive(thread, ctx) {
       },
       onDuck: (on) => { ducked = !!on; if (!closed) paint(); },
       // A stopped or locked chat has no link to report: a late monitor event must not
-      // bring "Low signal" back onto that screen (audit M3).
+      // bring "Low signal" back onto that screen.
       onLink: (l) => { if (state === 'stopped' || state === 'locked') return; link = l; if (!closed) paintLink(); },
       onCutOff: () => showNotice(t('drive.cut_off'), { kind: 'info', ms: 6000 }),
       onSpeech: (on) => {
@@ -981,7 +981,7 @@ export function openDrive(thread, ctx) {
   function sendStart() {
     const frame = startPayload(settings, heard.after, heard.ids, audio.startExtra());
     // Back to "the bot's default" after this session was told a choice: absent
-    // keys keep their value on the server, so say so with null (Amendment T7a-7).
+    // keys keep their value on the server, so say so with null.
     if (frame.follow_up === undefined && followUpSent) frame.follow_up = null;
     followUpSent = typeof frame.follow_up === 'boolean';
     send(frame);
@@ -991,7 +991,7 @@ export function openDrive(thread, ctx) {
   function earcon(kind) {
     if (settings.sounds) { try { playEarcon(ac, kind, soundOut()); } catch { /* closed context */ } }
   }
-  let localWord = null;           // the word setListening() announced itself (L10)
+  let localWord = null;           // the word setListening() announced itself
   let lastSaid = { text: '', at: 0 };
   function announce(text) {
     status.textContent = '';
@@ -1023,11 +1023,11 @@ export function openDrive(thread, ctx) {
     paintLink();
   }
 
-  // ---- captions: where they show, and following the speech (FR-ux H1, M2) --
+  // ---- captions: where they show, and following the speech --
   /**
    * The captions area shows with Captions on, and ALSO whenever replies take the
    * text path (a slow link on "Text only", no phone voice): then the text on this
-   * screen is the reply, whatever the Captions setting says (FR-ux M2). The area
+   * screen is the reply, whatever the Captions setting says. The area
    * keeps a few lines' room from the start and grows with its text (voice.css), so
    * the picture stays put at the first word; `drive-captioned` only marks that
    * there is text.
@@ -1113,7 +1113,7 @@ export function openDrive(thread, ctx) {
     endBtn.classList.remove('drive-end-plain');
     pauseBtn.hidden = false;
     // The label says what a tap does ("Mute" / "Unmute"), so no aria-pressed: a
-    // swapped label plus a pressed state read "Unmute, toggle button, pressed" (FR-ux M5).
+    // swapped label plus a pressed state read "Unmute, toggle button, pressed".
     // `data-muted` only lights the circle while the microphone is off.
     // Each button's tooltip names its key (hover or keyboard focus); Space mutes from anywhere on the screen.
     setRoad(pauseBtn, listening ? MIC_OFF_ICON : MIC_ICON, listening ? t('drive.pause') : t('drive.resume'), t('drive.key_space'), { aria: 'Space' });
@@ -1141,7 +1141,7 @@ export function openDrive(thread, ctx) {
     if (s !== 'offline' && s !== 'waiting') { clearInterval(offlineTicker); offlineTicker = null; }
     if (s !== 'hearing' && s !== 'transcribing') gotIt = false;
     // Only the listener answers a pending "Still there?": the server reports
-    // `speaking` while it says it (review M3).
+    // `speaking` while it says it.
     if (s === 'hearing') quiet.heard();
     else if (s === 'speaking') quiet.activity();
     paint();
@@ -1313,7 +1313,7 @@ export function openDrive(thread, ctx) {
     stream = null;
     micLive = false;
   }
-  /** The reply player (C-§E.2): the worklet, or the buffer scheduler where AudioWorklet is missing. */
+  /** The reply player: the worklet, or the buffer scheduler where AudioWorklet is missing. */
   async function startPlayer() {
     try {
       await ac.audioWorklet.addModule(assetUrl('voice-player-worklet.js'));
@@ -1356,7 +1356,7 @@ export function openDrive(thread, ctx) {
       if (ws !== sock) return;
       backoff = 0;
       audio.opened();
-      hb.start({ armed: false });   // dead-man timer counts from `ready` (review L2)
+      hb.start({ armed: false });   // dead-man timer counts from `ready`
       if (listening) sendStart();
       else if (micLocal) {
         // Muted with the Mute button, on a new socket: only `start`. What was said before the
@@ -1412,7 +1412,7 @@ export function openDrive(thread, ctx) {
     if (away >= GIVE_UP_MS) { stop('network'); return; }
     const waiting = away >= WAITING_AFTER_MS;
     scheduleReconnect(nextBackoff(backoff, { waiting }));
-    // v3: the player keeps playing what arrived complete (T6-2); the engine
+    // v3: the player keeps playing what arrived complete; the engine
     // already silenced a v2 reply.
     setState(waiting ? 'waiting' : 'offline');
     if (!offlineTicker) offlineTicker = setInterval(() => { if (state === 'offline' || state === 'waiting') paint(); }, 1000);
@@ -1449,10 +1449,10 @@ export function openDrive(thread, ctx) {
   }
   /** A reply sentence started playing (or was spoken by the phone, or shown as text). */
   function addSentence({ key, text, role, path }) {
-    // A sentence on the text path IS the reply: shown whatever Captions says (FR-ux M2).
+    // A sentence on the text path IS the reply: shown whatever Captions says.
     const textPath = path === 'text';
     if (!text || (!settings.captions && !textPath) || sentences.has(key)) return;
-    // A reply resumed on a new socket (`after_partial`, §5.5) starts again with the
+    // A reply resumed on a new socket (`after_partial`) starts again with the
     // sentence the drop cut mid-way, under the new session's key: that sentence's
     // line is already on screen from the earlier session — it is the same line, not
     // a second one (only an earlier session's span qualifies: a reply may say the
@@ -1509,7 +1509,7 @@ export function openDrive(thread, ctx) {
         offlineSaid = false;
         serverProto = Number(m.proto) >= 3 ? 3 : 2;
         replayLast = serverProto >= 3 && (m.replay_last === true || !!(m.rt && m.rt.replay_last === true));
-        // The engine keys sentences by (sid, seq) (C.5 #9, review L1): a new session's
+        // The engine keys sentences by (sid, seq) (C.5 #9): a new session's
         // seq 1 is a new caption. The spans already shown stay on screen.
         hb.arm();
         const learned = m.rt && m.rt.learned;
@@ -1640,7 +1640,7 @@ export function openDrive(thread, ctx) {
   function onUndone() {
     hideUndo();
     // The server's barge_in (sent just before `undone`) already moved gen on and
-    // flushed: stopping again here would drop the next reply (review-T7b H2).
+    // flushed: stopping again here would drop the next reply.
     audio.undone();
     you.textContent = '';
     them.replaceChildren(); sentences.clear(); nowKey = null;
@@ -1650,7 +1650,7 @@ export function openDrive(thread, ctx) {
 
   // ---- actions -------------------------------------------------------------
   /**
-   * Mute = the microphone only (experience M7): a reply that is playing
+   * Mute = the microphone only: a reply that is playing
    * finishes; the screen says "Muted — still speaking".
    *
    * `local` (1.7.1; the Mute button, Space, the tap): the microphone is muted on
@@ -1724,7 +1724,7 @@ export function openDrive(thread, ctx) {
       if (ready && state === 'paused') setState('listening'); else paint();
     }
     // Announce here, not on the server's echo: that is a round trip later on a weak
-    // link, and never on a server that does not echo (audit L10).
+    // link, and never on a server that does not echo.
     const word = stateWord.textContent;
     if (!(lastSaid.text === word && Date.now() - lastSaid.at < 1500)) {
       announce(word);
@@ -1938,7 +1938,7 @@ export function openDrive(thread, ctx) {
     if (sheet) return;
     const scrim = el('div', { class: 'drive-scrim' });
     // The roster may have changed elsewhere (a Bots-tab edit, another device):
-    // re-read it, but never hold the sheet up for long (review L6).
+    // re-read it, but never hold the sheet up for long.
     const reload = ctx.reloadBots
       ? Promise.race([Promise.resolve().then(() => ctx.reloadBots()).catch(() => {}), new Promise((r) => setTimeout(r, 1500))])
       : null;
@@ -1956,7 +1956,7 @@ export function openDrive(thread, ctx) {
       canSetBotVoice: ctx.canSetBotVoice ? !!ctx.canSetBotVoice() : true,
       onClose: () => closeSheet(),
       // Settings opens OVER this screen with the microphone paused; nothing
-      // hangs up (experience L8). A tap on the picture resumes afterwards.
+      // hangs up. A tap on the picture resumes afterwards.
       onAllSettings: () => {
         closeSheet();
         if (listening) setListening(false);
@@ -2226,7 +2226,7 @@ export function openDrive(thread, ctx) {
 
 /**
  * One history entry for the open voice chat (a phone's Back hangs up). The
- * shell's `history.push(tag, onBack)` when present (C-§E.1); otherwise the
+ * shell's `history.push(tag, onBack)` when present; otherwise the
  * browser's own, ignoring a pop that lands back on our entry (Settings opened
  * over the voice chat pushes its own entry and pops it).
  */

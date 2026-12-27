@@ -29,9 +29,9 @@ class ParakeetSTT:
 
         from .rt.stt_stream import ort_options
         # A bursty session (the tail transcript at every pause, the final at the
-        # end): ORT intra-op spinning OFF unless ``rt.stt_spinning`` (lead-measured,
-        # SPEC §0.2: −9…−23 % under load, and no 0.5 core-second burn after each
-        # call stealing time from the decoder; contracts §B.3 / Amendment T4-1 (f)).
+        # end): ORT intra-op spinning OFF unless ``rt.stt_spinning`` (measured,
+        # −9…−23 % under load, and no 0.5 core-second burn after each
+        # call stealing time from the decoder.
         so = ort_options(threads, spinning=spinning)
         self.threads = max(1, threads)
         self.spinning = spinning

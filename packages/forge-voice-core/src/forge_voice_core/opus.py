@@ -1,4 +1,4 @@
-"""ctypes binding to the system libopus (BSD-3-Clause), fail-soft (contracts C-§B.3).
+"""ctypes binding to the system libopus (BSD-3-Clause), fail-soft.
 
 libopus is loaded dynamically, like libsndfile through soundfile: nothing is
 compiled or vendored. When it cannot be found (or ``DISPATCH_VOICE_OPUS`` is
@@ -16,7 +16,7 @@ calls release the GIL, so long buffers can be coded in a worker thread.
 
 Each Encoder/Decoder holds a per-instance lock across every foreign call that
 touches its state (encode/decode/ctl/reset) AND across ``close()``: a destroy can
-never overlap a call running in another thread (review-T6 H1 - that overlap
+never overlap a call running in another thread (that overlap
 corrupted the heap of the host process). After ``close()`` every call raises
 :class:`OpusError` ("closed"). One instance per stream is still the intended use;
 the lock makes misuse safe, not concurrent.

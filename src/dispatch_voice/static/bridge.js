@@ -1,21 +1,20 @@
 // DisPatch Voice: the client app's view of the audio & link modules.
-// Owner: track T7 (this file); the modules it reaches are track T8's.
-// Contract: C-§E.2 (module APIs and worklet message formats, frozen).
+// The module APIs and worklet message formats are fixed.
 //
-// T7 builds the screens against the E.2 APIs; T8 builds the modules. This
-// bridge is the one seam between them: it imports each T8 module (with the
+// The screens are built against those APIs. This
+// bridge is the one seam between them: it imports each audio module (with the
 // same `?v=` the entry was loaded with, so every file is one immutable
 // fetch and one module instance) and hands out the contract names. While a
 // module is still a day-0 placeholder, or a browser cannot load it, the
 // names resolve to small fallbacks that keep today's behaviour (or to null,
 // meaning "the feature is not there yet" — callers check). Nothing here
-// changes a message format; nothing outside this file imports a T8 module.
+// changes a message format; nothing outside this file imports an audio module.
 //
 // The two worklet files are imported here too, for their main-thread helpers
 // (createPlayerClient, createOptimisticDuck, heardPlayedMs, createEchoBias,
 // isBluetoothOutput, gateFromReady): they register their processor only
 // where `registerProcessor` exists, so the main-thread import has no side
-// effect (Amendment T8-1). addModule() gets their URLs from assetUrl().
+// effect. addModule() gets their URLs from assetUrl().
 
 const Q = new URL(import.meta.url).search;
 
@@ -69,7 +68,7 @@ function normLang(l) {
  * Fallback for local-voice.js pickVoice (E.2): match the UI language's
  * primary subtag, prefer an exact `lang`, honour `preferredURI`; the
  * `localService` filter applies on desktop only (Chrome Android lists one
- * entry per locale and marks every one local — feasibility H2).
+ * entry per locale and marks every one local).
  */
 export function fallbackPickVoice(voices, lang, preferredURI = '', { android = false } = {}) {
   const list = Array.isArray(voices) ? voices.filter(Boolean) : [];
@@ -88,12 +87,12 @@ export function fallbackPickVoice(voices, lang, preferredURI = '', { android = f
 
 export const pickVoice = typeof localMod.pickVoice === 'function' ? localMod.pickVoice : fallbackPickVoice;
 
-/** createLocalVoice from T8, or null until it lands (no phone voice yet). */
+/** createLocalVoice, or null when absent (no phone voice yet). */
 export const createLocalVoice = typeof localMod.createLocalVoice === 'function' ? localMod.createLocalVoice : null;
 
 // ------------------------------------------------------------------ link ---
 
-/** createLinkMonitor from T8, or null (no link monitoring yet). */
+/** createLinkMonitor, or null (no link monitoring yet). */
 export const createLinkMonitor = typeof linkMod.createLinkMonitor === 'function' ? linkMod.createLinkMonitor : null;
 export const LINK_THRESHOLDS = linkMod.LINK_THRESHOLDS || null;
 
@@ -105,7 +104,7 @@ export const createOpusUplink = typeof opusMod.createOpusUplink === 'function' ?
 export const createOpusDownlink = typeof opusMod.createOpusDownlink === 'function' ? opusMod.createOpusDownlink : null;
 export const wire3 = opusMod.wire3 || null;
 export const createUplinkRing = typeof ringMod.createUplinkRing === 'function' ? ringMod.createUplinkRing : null;
-/** The wrap-aware reconnect cursor (u32 sample clock), when T8's ring provides it. */
+/** The wrap-aware reconnect cursor (u32 sample clock), when the uplink ring provides it. */
 export const ringCursorFrom = typeof ringMod.cursorFrom === 'function' ? ringMod.cursorFrom : null;
 
 /** createUplink/createDownlink take the negotiated codec ('opus' | 'pcm16'); the E.2 names force Opus. */
@@ -114,7 +113,7 @@ export const createDownlink = fn(opusMod, 'createDownlink');
 export const codecQuery = fn(opusMod, 'codecQuery');
 export const createReplayPump = fn(ringMod, 'createReplayPump');
 export const linkFrame = fn(linkMod, 'linkFrame');
-/** The one monotonic clock the downlink and the link monitor share (Amendment T8-3). */
+/** The one monotonic clock the downlink and the link monitor share. */
 export const monoNow = fn(linkMod, 'monoNow') || fn(opusMod, 'monoNow')
   || (() => (globalThis.performance ? globalThis.performance.timeOrigin + globalThis.performance.now() : Date.now()));
 
@@ -127,7 +126,7 @@ export const createEchoBias = fn(micMod, 'createEchoBias');
 export const isBluetoothOutput = fn(micMod, 'isBluetoothOutput');
 export const gateFromReady = fn(micMod, 'gateFromReady');
 
-/** Which T8 pieces are real (the Voice lab and tests read this). */
+/** Which audio pieces are real (the Voice lab and tests read this). */
 export const available = Object.freeze({
   seqClaims: typeof claimsMod.createSeqClaims === 'function',
   pickVoice: typeof localMod.pickVoice === 'function',

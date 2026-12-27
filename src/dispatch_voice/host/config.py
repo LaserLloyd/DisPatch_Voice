@@ -31,8 +31,8 @@ once (``max_sessions``), the power-profile hold (``rt.power_hold``), the
 role-play speech mode (``rp_speech``) and its narrator voice
 (``narrator_voice``), whether a cloned voice renders expressive tags
 (``expressive_tags``), the gateway trailer form (``gateway_trailer``) and the
-per-bot conversation defaults (``bots.<id>.backchannel`` / ``follow_up``;
-contracts §F.1 — add-on-owned, never new DisPatch bot fields) and the
+per-bot conversation defaults (``bots.<id>.backchannel`` / ``follow_up`` —
+add-on-owned, never new DisPatch bot fields) and the
 optional GPU rig (``rig.enabled`` / ``rig.url`` / its deadlines; the token
 is never a setting, see ``host/rig.py``). They
 live in ``<data>/voice.yaml`` and override the matching environment
@@ -165,21 +165,21 @@ class VoiceSettings:
     merge_window_s: float = 1.8
     patience: float = 1.0                 # multiplier; see PATIENCE presets
     #: Sustained speech needed to count as the driver talking OVER the server's
-    #: own audio (SPEC §4.6 layer 2, §13 C5: 0.25 s — the duck is reversible, and
+    #: own audio (0.25 s — the duck is reversible, and
     #: it only DUCKS the reply until the words are checked; the Silero margin is
     #: raised to 0.65 meanwhile). Over the phone's voice the session uses 0.6 s.
     barge_in_speech_s: float = 0.25
-    #: When the acknowledgement line goes out after the end of turn (SPEC §6.2:
-    #: 0.6 s). It must land INSIDE the client's turn-end tone hold
+    #: When the acknowledgement line goes out after the end of turn
+    #: (0.6 s). It must land INSIDE the client's turn-end tone hold
     #: (drive.js EOT_TONE_HOLD_MS, 800 ms) with room for the network, or every
-    #: acknowledged turn makes two sounds: the tone, then the line (FR-works 5:
-    #: 0.7 s here against a 650 ms hold played both, 50 ms apart).
+    #: acknowledged turn makes two sounds: the tone, then the line
+    #: (0.7 s here against a 650 ms hold played both, 50 ms apart).
     ack_after_s: float = 0.55
     barge_abort_turn: bool = True         # barge-in also aborts the agent turn
     voice_turn_thinking: str = "off"      # TurnOptions.thinking for voice turns ("" = agent default)
     threads: int = 6                      # onnxruntime intra-op threads (of 20)
     tts_threads: int = 8                  # onnxruntime threads for a local TTS engine
-    #: Load the speech models in the background at app startup (H5), so the
+    #: Load the speech models in the background at app startup, so the
     #: first voice chat after a restart does not pay for it.
     prewarm: bool = True
     #: Open voice chats at once (DisPatch's gate: 1013 "busy" beyond it).
@@ -197,14 +197,14 @@ class VoiceSettings:
     expressive_tags: bool = True
     #: Gateway agents get the full app note (``full``) or the bare tag (``tag``).
     gateway_trailer: str = "full"
-    #: The v3 wire's codec (contracts §F.1): ``auto`` = Opus with a client that can,
+    #: The v3 wire's codec: ``auto`` = Opus with a client that can,
     #: ``off`` = PCM16 both ways; and the first Opus rung each way.
     opus: str = "auto"
     opus_down_kbps: int = 24
     opus_up_kbps: int = 16
     #: Per-bot conversation defaults: ``{bot id: {backchannel: bool, follow_up: bool}}``.
     bots: dict = field(default_factory=dict)
-    #: The realtime pipeline's knobs (contracts §F.1 ``rt.*``; ``rt/settings.py``
+    #: The realtime pipeline's knobs (``rt.*``; ``rt/settings.py``
     #: validates and clamps them). ``hard_silence_s`` is copied in from the
     #: top-level key; ``power_hold`` mirrors the field above.
     rt: RtSettings = field(default_factory=RtSettings)
@@ -313,7 +313,7 @@ class VoiceSettings:
         return self.merge_window_s * (patience or self.patience)
 
     def rt_status(self) -> dict:
-        """The ``rt`` block of ``/api/voice/status`` (contracts §D): the knobs a
+        """The ``rt`` block of ``/api/voice/status``: the knobs a
         client shows, plus the hold."""
         rt = self.rt
         return {"stt": rt.stt_engine, "speculate": rt.speculate,
@@ -321,7 +321,7 @@ class VoiceSettings:
                 "addendum_s": rt.addendum_s, "power_hold": self.power_hold}
 
     def rt_settings(self) -> dict:
-        """The ``rt`` tree of ``GET/PATCH /api/voice/settings``: every §F.1 key."""
+        """The ``rt`` tree of ``GET/PATCH /api/voice/settings``: every key."""
         d = self.rt.to_dict()
         d.pop("bots", None)
         d.pop("hard_silence_s", None)        # a top-level key, not an rt one
@@ -331,7 +331,7 @@ class VoiceSettings:
     def bot(self, bot_id: str | None, *, backend: str | None = None) -> dict:
         """This bot's effective conversation defaults: ``backchannel`` is off
         unless opted in; ``follow_up`` is on unless the bot's backend is the
-        advisor or the file says otherwise (SPEC §6.1 L6, §4.7 M2)."""
+        advisor or the file says otherwise."""
         conf = self.bots.get(bot_id or "", {}) if isinstance(self.bots, dict) else {}
         return {"backchannel": bool(conf.get("backchannel", False)),
                 "follow_up": bool(conf.get("follow_up", backend != "advisor"))}

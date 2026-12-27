@@ -1,4 +1,4 @@
-"""Backchannel timing and the interruption classifier (SPEC §4.6–4.7, C-§B.3).
+"""Backchannel timing and the interruption classifier.
 
 ``BackchannelGate`` is pure timing: a backchannel ("Mm-hm.") may go out on a
 ``listen`` row when the turn is ≥ 4 s old, the pause ≥ 0.5 s, ≥ 6 s since the
@@ -9,8 +9,8 @@ last one and fewer than three this turn. The session owns the other gates
 ``classify_interruption`` decides what the first pause partial of speech over
 a reply means, in this order:
 
-* ``echo`` — its (non-digit) words are a run the bot just said (Amendment
-  T4-3): at least three tokens, found **in order and contiguously inside one
+* ``echo`` — its (non-digit) words are a run the bot just said:
+  at least three tokens, found **in order and contiguously inside one
   sentence** of ``recent_said``, starting and ending on matched tokens, with
   at most one interior token unmatched and ≥ 80 % matched overall. Loudspeaker
   bleed is a contiguous run of one sentence; words of two sentences mixed, or
@@ -20,9 +20,9 @@ a reply means, in this order:
 * ``stop`` — a command word or stop-intent phrase on its own ("stop", "wait",
   "no", "hold on", "okay okay", "got it, thanks", "that's enough", "never
   mind" …), or a second backchannel verdict within 3 s of the previous one
-  (experience M4: "okay okay / got it, thanks" over a long answer means *you
+  ("okay okay / got it, thanks" over a long answer means *you
   can stop*). Plain "okay" / "yeah" / "right" once is a backchannel, not a
-  stop (design §7);
+  stop;
 * ``backchannel`` — under 1.0 s, at most two tokens, none a command word.
   Neither Parakeet nor Moonshine transcribes "uh-huh" (the fixture gives
   "Odd High."), so this keys on duration and token count, never on the word;
@@ -45,7 +45,7 @@ BACKCHANNEL_MAX_S = 1.0
 BACKCHANNEL_MAX_TOKENS = 2
 SECOND_BACKCHANNEL_S = 3.0
 #: A stop utterance is at most this many tokens (fillers aside): "okay, okay, got it,
-#: thanks" is five, "alright that's enough, thank you" six (FR-works 7).
+#: thanks" is five, "alright that's enough, thank you" six.
 STOP_MAX_TOKENS = 8
 
 #: Single words that mean "stop" on their own or in a short run ("no no", "wait wait").
@@ -194,7 +194,7 @@ def _is_stop(words: list[str]) -> bool:
     acknowledgement words (fillers aside), at most :data:`STOP_MAX_TOKENS` long, with
     a stop phrase or command word in it, or one acknowledgement word repeated —
     "okay" once is a backchannel; "okay okay", "okay, okay, got it, thanks" and
-    "yeah no, that's enough" are stops (experience M4; FR-works 7: anything over
+    "yeah no, that's enough" are stops (anything over
     four tokens used to become a new turn)."""
     core = [w for w in words if w not in FILLERS]
     if not core or len(core) > STOP_MAX_TOKENS:

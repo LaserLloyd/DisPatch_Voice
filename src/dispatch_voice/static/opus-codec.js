@@ -1,9 +1,9 @@
 // DisPatch Voice: opus-codec.js — v3 binary framing + the browser's Opus (WebCodecs),
-// with a PCM fallback both ways (v3 contracts C-§C.1, C.2, C-§E.2).
+// with a PCM fallback both ways (C.2).
 //
 // What it does
 //   wire3.*          pack/unpack the v3 binary frames (DataView, pure). The Python
-//                    side (transport/wire3.py, track T6) reads the same fixture file.
+//                    side (transport/wire3.py) reads the same fixture file.
 //   opusSupport()    asks WebCodecs whether the two measured configurations work:
 //                    encode 16 kHz mono "voip"/"voice" complexity 5, decode at 48 kHz.
 //   createUplink()   mic frames (320 Int16 @ 16 kHz from the worklet, with `off`) →
@@ -22,7 +22,6 @@
 // AudioWorkletGlobalScope), so this module runs on the main thread. Every
 // WebCodecs class is injectable (`codecs`) so node --test drives it with fakes.
 //
-// Owner: track T8.
 
 // ---------------------------------------------------------------- wire3 (C.2)
 
@@ -275,10 +274,10 @@ function int16Of(frame) {
 const sdiff = (a, b) => ((a - b) | 0); // signed distance on the u32 sample clock
 
 /**
- * The one default clock of the T8 modules: monotonic epoch-ms. The same function as
+ * The one default clock of the audio modules: monotonic epoch-ms. The same function as
  * `link-monitor.js`'s `monoNow` (kept separate so neither module imports the other);
  * the downlink's `arrival` feeds `monitor.onChunk`, so both must read one clock — a
- * caller that injects `now` injects the same one into both (review T8 r2 L3).
+ * caller that injects `now` injects the same one into both.
  */
 export const monoNow = () => (globalThis.performance && typeof globalThis.performance.now === 'function'
   ? globalThis.performance.timeOrigin + globalThis.performance.now() : Date.now());
@@ -437,7 +436,7 @@ export function createUplink({
   };
 }
 
-/** C-§E.2 name: the Opus uplink (falls back to PCM16 itself). */
+/** The Opus uplink (falls back to PCM16 itself). */
 export function createOpusUplink(opts = {}) { return createUplink({ ...opts, codec: 'opus' }); }
 
 // ---------------------------------------------------------------- downlink
@@ -463,7 +462,7 @@ function pcm16ToFloat(bytes) {
  * same failure: when it holds at least `minStallPackets` packets and the oldest was fed more
  * than `stallMs` ago, or it holds `maxPending`, the downlink waits `confirmMs` more (so
  * decoder outputs queued behind a main-thread hitch can run) and fails when none came; a
- * `flush()` that does not settle within `stallMs` fails at once (review T8 r2 M2).
+ * `flush()` that does not settle within `stallMs` fails at once.
  * `player` is anything with push(msg) — the player worklet client.
  * `now` defaults to `monoNow`, the link monitor's clock: `arrival` goes to `onChunk`.
  */
@@ -593,5 +592,5 @@ export function createDownlink({
   };
 }
 
-/** C-§E.2 name: the Opus downlink (PCM16 frames pass straight through). */
+/** The Opus downlink (PCM16 frames pass straight through). */
 export function createOpusDownlink(opts = {}) { return createDownlink(opts); }

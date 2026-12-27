@@ -7,8 +7,8 @@
 * :class:`LazyEngine` — ``ChatterboxOnnx`` loads on first use (~3 s, ~700 MB
   of sessions), never at import, so an install that never opens voice chat
   pays nothing.
-* :class:`ChatterboxTTS` — streams 40 ms PCM16 frames at 24 kHz through T4's
-  :class:`~dispatch_voice.rt.tts_stream.PipelinedChatterbox` (SPEC §4.5: the
+* :class:`ChatterboxTTS` — streams 40 ms PCM16 frames at 24 kHz through the pipelined engine
+  :class:`~dispatch_voice.rt.tts_stream.PipelinedChatterbox` (the
   first chunk of a sentence is decoded while the language model is still
   writing the rest, so first audio arrives ≈ 1.3–1.5 s after the text at 2 GHz
   instead of after the whole sentence; ``rt.decoder_prompt_s`` /
@@ -32,7 +32,7 @@ from .. import _log, hostlink
 log = _log.get()
 
 SAMPLE_RATE = 24000
-#: SPEC §4.10 thread plan: language model 4, decoder 6 (5 each with two sessions).
+#: Thread plan: language model 4, decoder 6 (5 each with two sessions).
 LM_THREADS = 4
 DECODER_THREADS = {1: 6, 2: 5}
 
@@ -147,7 +147,7 @@ class ChatterboxTTS:
         self._pipe = None
         self._pipe_lock = threading.Lock()
 
-    # ---- the pipelined engine (T4) ------------------------------------- #
+    # ---- the pipelined engine ------------------------------------- #
     def _pipeline(self):
         """The :class:`PipelinedChatterbox` over the profile store's lazy engine,
         built on first use (never at import or setup)."""
@@ -174,7 +174,7 @@ class ChatterboxTTS:
 
     def prepare(self, profile_id: str | None) -> str:
         """A voice's one-off work (sliced prompt + LM prefix, ≈ 0.5 s) ahead of
-        its first sentence (Amendment T4-2). Raises LookupError for a voice
+        its first sentence. Raises LookupError for a voice
         this engine does not speak."""
         return self._pipeline().prepare(profile_id)
 
@@ -205,7 +205,7 @@ class ChatterboxTTS:
         if builtin_id(profile_id):
             if self.has_fallback:
                 # A built-in voice was chosen: not ours. LookupError = "use the
-                # fallback for this sentence", with no cooldown (review L6).
+                # fallback for this sentence", with no cooldown.
                 raise LookupError(f"{profile_id} is a built-in voice")
             profile_id = None          # no provider installed: degrade
         if profile_id and profile_id == sid:
@@ -257,7 +257,7 @@ class ChatterboxTTS:
         return to_pcm16(wav)
 
     def cache_tag(self, profile_id: str | None = None) -> str | None:
-        """``cb-<model sha8>-<profile>-<created>`` (the same tag T4's pipelined
+        """``cb-<model sha8>-<profile>-<created>`` (the same tag the pipelined
         engine uses, so the rendered lines carry over): a render of ``text`` in
         this voice is reusable. None for ids this engine does not speak. Never
         loads the engine or builds the stock voice (that is ``render_line``'s,

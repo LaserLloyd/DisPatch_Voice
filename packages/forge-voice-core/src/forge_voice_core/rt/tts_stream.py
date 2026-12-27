@@ -1,5 +1,4 @@
-"""``PipelinedChatterbox``: first audio from the first chunk, not the first sentence
-(SPEC §4.5, C-§B.3).
+"""``PipelinedChatterbox``: first audio from the first chunk, not the first sentence.
 
 Chatterbox-Turbo's language model is fast (≈ 0.3–0.45 s prefill then ≈ 12–13 ms per
 speech token; 25 tokens = 1 s of audio) but the conditional decoder re-decodes the
@@ -16,7 +15,7 @@ pipeline here is the one the design prototype measured:
   decoded for the same tokens;
 * with ``decoder_sessions: 2`` chunks alternate sessions and decode concurrently
   (the first chunk can shrink to 15 tokens: ≈ 1.03 s to first audio measured);
-  the default is 1 until the §4.10 contention run passes on that box;
+  the default is 1 until a contention run passes on that box;
 * the output is 40 ms int16 frames at 24 kHz, like the whole-sentence engine, so
   the session's ``audio``/``say`` protocol does not change; ``stop`` is checked per
   token and per chunk.
@@ -238,8 +237,8 @@ class PipelinedChatterbox:
         ``decoder_prompt_s`` / ``first_chunk_tokens`` / ``decoder_sessions`` live. Never
         blocks: a session-count change is built on a worker thread and swapped in
         (``engine.set_decoder_sessions`` builds before it swaps, so a sentence in flight
-        finishes on the sessions it has; the next sentence uses the new count — review
-        T4 #2); a prompt change drops the sliced-voice cache."""
+        finishes on the sessions it has; the next sentence uses the new count);
+        a prompt change drops the sliced-voice cache."""
         rt = getattr(settings, "rt", None)
         if rt is None and isinstance(settings, RtSettings):
             rt = settings

@@ -1,6 +1,6 @@
 /* Voice chat (DisPatch Voice add-on). Loaded by DisPatch's extension loader
    (`css: ["voice.css"]`) while the add-on is mounted, so an install without
-   the add-on never fetches it. Owner: track T7.
+   the add-on never fetches it.
 
    Theme tokens ONLY — no literal colours. Every state colour is a semantic
    token the app already uses for the same meaning: --live = hearing you
@@ -33,7 +33,7 @@ body.drive-open { overflow: hidden; }
    picture does not move at the first word and only drifts up as a reply grows
    (1.0.1: it used to jump to the top at the first partial and leave the lower
    half empty). Hang up stays on screen at every size and in a landscape car
-   mount (FR-ux H1/H2). The overlay still scrolls as a last resort on a tiny screen. */
+   mount. The overlay still scrolls as a last resort on a tiny screen. */
 .drive-col {
   box-sizing: border-box;
   display: flex; flex-direction: column; gap: 16px;
@@ -309,13 +309,13 @@ body.drive-open { overflow: hidden; }
 }
 /* Every select the add-on draws (Settings › Voice, the quick sheet, the Bots
    popover): DisPatch's .lang-select:focus only swaps the border for the accent,
-   fainter than the resting border on the default dark palette (FR-ux M4). */
+   fainter than the resting border on the default dark palette. */
 .drive-select:focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring);
   outline-offset: var(--focus-ring-offset);
 }
 /* Windows High Contrast drops backgrounds and box shadows: the chosen segment
-   keeps a system-colour outline (FR-ux L8). */
+   keeps a system-colour outline. */
 @media (forced-colors: active) {
   .drive-seg-btn[aria-checked="true"] { outline: 2px solid CanvasText; outline-offset: -2px; }
   .drive-road-icon { forced-color-adjust: none; background: Canvas; color: CanvasText; border-color: CanvasText; }
@@ -444,7 +444,7 @@ body.drive-open { overflow: hidden; }
 
 /* ------------------------------------------------------- Settings → Voice */
 .drive-settings[hidden] { display: none; }
-/* Settings opened from the voice chat screen sits OVER it (experience L8);
+/* Settings opened from the voice chat screen sits OVER it;
    toasts (1100, app.css) stay above both. */
 body.drive-open .modal-backdrop { z-index: 1050; }
 /* Voice off or not ready: the status row under the switch (what turning it
@@ -648,7 +648,7 @@ body.drive-open .modal-backdrop { z-index: 1050; }
 }
 /* A phone on its side (a landscape mount): the picture and its words on the
    start side, the captions on the end side, the buttons across the bottom —
-   everything inside the viewport (FR-ux H2). The first-run tip is dropped here. */
+   everything inside the viewport. The first-run tip is dropped here. */
 @media (orientation: landscape) and (max-height: 500px) {
   .drive-col {
     display: grid; max-width: none; gap: 8px 20px;

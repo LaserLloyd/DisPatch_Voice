@@ -1,5 +1,5 @@
-// DisPatch Voice: link-monitor.js — is the network keeping up? (v3 SPEC §5.3,
-// contracts C-§E.2, C.3 `link`). Pure; every clock is injected.
+// DisPatch Voice: link-monitor.js — is the network keeping up?
+// (C.3 `link`). Pure; every clock is injected.
 //
 // Inputs (fed by the client):
 //   onPong(rttMs, rxOff, sentOff)     every 2 s ping's answer: RTT EWMA/p90 and the uplink
@@ -28,7 +28,7 @@
 // Output: onChange({mode, downKbps, upKbps, why}) — send it as `link {mode, down_kbps,
 // up_kbps, why}` — and onChange({backlogS, slow}).
 //
-// Rules (SPEC §5.3). Degraded when any holds:
+// Rules. Degraded when any holds:
 //   · ≥ 2 underruns in one reply, or one gap > 400 ms, AND the skew has grown (the link) —
 //     a TTS hole (≈ 1.1–1.35 s inside a long Chatterbox sentence even on a direct link)
 //     has a flat skew and is never blamed on the network;
@@ -45,12 +45,11 @@
 // 5 min (cap 10 min). The codec ladder (24→16 down / 16→12 up) is the first step down when
 // Opus is on; a deadline miss or a stall goes straight to text (a lower bitrate cannot
 // rescue a sentence that is already 5 s late). A predictive cause (rtt, goodput) that fires
-// mid-reply is held until `say_end`, so the voice never changes mid-answer (experience
-// M12); a reactive one (underrun, deadline, stall) is emitted at once.
+// mid-reply is held until `say_end`, so the voice never changes mid-answer;
+// a reactive one (underrun, deadline, stall) is emitted at once.
 //
 // Never `bufferedAmount` (it read 0 while 5.4 s of audio sat in the kernel).
 //
-// Owner: track T8.
 
 export const LINK_THRESHOLDS = Object.freeze({
   pingEveryMs: 2000,
@@ -90,7 +89,7 @@ export const LINK_THRESHOLDS = Object.freeze({
   neededKbps: Object.freeze({ opusTop: 30, opusLow: 20, pcm16: 470 }),
   rungs: Object.freeze({ down: Object.freeze([24, 16]), up: Object.freeze([16, 12]) }),
   // Not '3g': Chrome reports it for RTT ≥ 270 ms, where the measured LTE/relay medians sit,
-  // and 28 kbps Opus carries fine there (review T8 L3).
+  // and 28 kbps Opus carries fine there.
   slowTypes: Object.freeze(['slow-2g', '2g']),
 });
 
@@ -103,18 +102,17 @@ function p90(xs) {
   return s[Math.min(s.length - 1, Math.ceil(0.9 * s.length) - 1)];
 }
 
-/** Heartbeat: ms without a pong before the socket is judged dead (SPEC §5.5). */
+/** Heartbeat: ms without a pong before the socket is judged dead. */
 export function heartbeatDeadMs(rttEwmaMs, th = LINK_THRESHOLDS) {
   const r = Number(rttEwmaMs) || 0;
   return r > th.deadScaleAboveMs ? Math.max(th.deadAfterMs, th.deadRttFactor * r) : th.deadAfterMs;
 }
 
 /**
- * The one clock every T8 module defaults to (link monitor, downlink, uplink): monotonic
+ * The one clock every audio module defaults to (link monitor, downlink, uplink): monotonic
  * epoch-ms, so a wall-clock step (NTP after a flight-mode spell) never splits a window in
  * two. `opus-codec.js` exports the same function under the same name; a caller that injects
- * its own `now` must inject the SAME one into `createDownlink` and `createLinkMonitor`
- * (review T8 r2 L3).
+ * its own `now` must inject the SAME one into `createDownlink` and `createLinkMonitor`.
  */
 export const monoNow = () => (globalThis.performance && typeof globalThis.performance.now === 'function'
   ? globalThis.performance.timeOrigin + globalThis.performance.now() : Date.now());
@@ -183,7 +181,7 @@ export function createLinkMonitor({
    * Switch to text. A new degraded spell (from the top rung, from a rung no spell put us on,
    * or after a recovery step — text → 16 kbps that fails again is a flap) doubles the dwell
    * within the flap window; the ladder → text step inside one spell only restarts it
-   * (review T8 r2 M1: a text ↔ 16 kbps flap never doubled).
+   * (a text ↔ 16 kbps flap never doubled).
    */
   const toText = (next, why) => {
     if (mode === 'text') return;
@@ -298,7 +296,7 @@ export function createLinkMonitor({
       if (kind === 'reply' && !replyActive) { replyActive = true; underruns = 0; resetReply(); }
       // Deadlines are for reply sentences only: an ack/tier line is one pre-rendered burst and a
       // notice ("Still there?") has no `say_end` — a missed one is a TTS fault, never worth a
-      // mode switch (review T8 r2 L4).
+      // mode switch.
       if (mode !== 'audio' || kind !== 'reply') return;
       // Just back in audio: the server may still be finishing a text-mode sentence.
       const t = now();
@@ -357,7 +355,7 @@ export function createLinkMonitor({
       if (answered && next && recoverable() && kbps >= th.probeFactor * neededFor(next)) {
         recoveredAt = now();
         // The dwell gates leaving the degraded spell, not each rung of the climb: an upward
-        // step keeps degradedAt, so the next probe (≥ 20 s later) can finish it (review L2).
+        // step keeps degradedAt, so the next probe (≥ 20 s later) can finish it.
         if (next.mode === 'audio' && next.downKbps === th.rungs.down[0]) { degradedAt = null; laddered = null; }
         commit(next, 'recovered');
       }

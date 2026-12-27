@@ -81,7 +81,7 @@ U16 = 0xFFFF
 U32 = 0xFFFFFFFF
 
 # --------------------------------------------------------------------------- #
-# Health and fallback numbers (ADDON-ENGINE §2-§3, SPEC-speechforge §4.3/§6)
+# Health and fallback numbers
 # --------------------------------------------------------------------------- #
 
 PING_S = 0.25                 # ping{t} cadence
@@ -138,7 +138,7 @@ URL_MAX = _schema.URL_MAX
 
 @dataclass(frozen=True)
 class RigSettings:
-    """``voice.yaml`` ``rig:`` (all optional; the defaults are ADDON-ENGINE §1's).
+    """``voice.yaml`` ``rig:`` (all optional; defaults below).
 
     ``url`` has no default: an address is a fact about one install, not a
     default of a public package. The switch is off until the owner turns it on."""
@@ -582,7 +582,7 @@ METRICS = RigMetrics()
 
 
 # --------------------------------------------------------------------------- #
-# The power hold, rig-aware (ADDON-ENGINE §3 "Power hold")
+# The power hold, rig-aware
 # --------------------------------------------------------------------------- #
 
 class _NoPower:
@@ -810,8 +810,8 @@ def sha_for_delete(store, pid: str) -> str | None:
 
 
 def delete_voice_async(sha: str) -> None:
-    """Profile deleted on the box -> ``DELETE /v1/voices/<sha>`` (deletion sync,
-    SPEC §8.4). Whenever a rig address and token are set (even with the switch off:
+    """Profile deleted on the box -> ``DELETE /v1/voices/<sha>`` (deletion sync).
+    Whenever a rig address and token are set (even with the switch off:
     an earlier session may have stored the voice there). Fire and forget."""
     target = _delete_target()
     if target is None:
@@ -1633,7 +1633,7 @@ class RigConnection:
 
     def cancel_gen(self, gen: int) -> None:
         """``cancel{gen}``: every ctx with gen <= ``gen`` stops (idempotent). Called on
-        the loop BEFORE abort_turn / Speculator.start (L8 order)."""
+        the loop BEFORE abort_turn / Speculator.start (order matters)."""
         g = gen & U16
         with self._lock:
             hit = [c for c in self.ctxs.values() if c.gen <= g]

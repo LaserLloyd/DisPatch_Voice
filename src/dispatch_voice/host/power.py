@@ -1,5 +1,5 @@
 """``PowerHold``: the ``performance`` power profile is held while at least one
-voice chat is open (SPEC §4.11; contracts §B.4, amendment A13).
+voice chat is open.
 
 Why: a screen-power daemon can park a mini-PC like this in ``power-saver`` whenever
 the screen is off, which is exactly when someone is talking to it from the car, and that
@@ -305,8 +305,8 @@ def state(settings=None) -> str:
 
 
 def platform_facts() -> dict:
-    """``platform_profile`` and ``max_mhz`` for the metrics line / the harness
-    (SPEC §4.11); empty values where the files do not exist."""
+    """``platform_profile`` and ``max_mhz`` for the metrics line / the harness;
+    empty values where the files do not exist."""
     out: dict = {"platform_profile": None, "max_mhz": None}
     with contextlib.suppress(OSError, ValueError):
         out["platform_profile"] = Path("/sys/firmware/acpi/platform_profile").read_text(encoding="utf-8").strip()

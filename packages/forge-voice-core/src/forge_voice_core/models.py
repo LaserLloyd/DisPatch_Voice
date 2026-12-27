@@ -16,7 +16,7 @@ refuses to overwrite). An explicit ``DISPATCH_SPEECH_MODELS`` / ``DISPATCH_VOICE
 an operator's choice of place: it is honoured and never moved.
 
 DisPatch 3.0 names its folder ``<data>/models`` (it was ``<data>/speech-models``, a name that
-held Chatterbox too, review F8) and moves the old folder across once. If that move has not
+held Chatterbox too) and moves the old folder across once. If that move has not
 happened (a host that predates it, or a move that failed) the add-on still finds, and can move,
 what sits in ``<data>/speech-models`` (:func:`legacy_host_root`).
 """
@@ -93,7 +93,7 @@ def _has_chatterbox(d: Path) -> bool:
 
 def parakeet_complete(d: Path) -> bool:
     """Is the whole Parakeet set in ``d``? (``status.ready`` and the STT provider's health use this,
-    so a download in progress is not "ready", review F6.)"""
+    so a download in progress is not "ready".)"""
     try:
         return all((Path(d) / n).exists() for n in PARAKEET_FILES)
     except OSError:

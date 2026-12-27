@@ -1,5 +1,5 @@
-"""``ReplyEngine``: the session's TTS engine when a SpeechForge rig is in play
-(ADDON-ENGINE §4). It has the ``host.tts.TTSEngine`` shape and wraps the CPU engine
+"""``ReplyEngine``: the session's TTS engine when a SpeechForge rig is in play.
+It has the ``host.tts.TTSEngine`` shape and wraps the CPU engine
 (``primary``), which keeps every job it had: acknowledgements, notices, previews,
 ``render_line`` and its disk cache stay on the CPU (background, cached per voice).
 
@@ -191,7 +191,7 @@ class ReplyEngine:
         return st
 
     def reply_done(self, rid: str | None) -> None:
-        """The reply's last sentence went out: close its rig context now (contract §4),
+        """The reply's last sentence went out: close its rig context now,
         not when the next reply starts. An open idle context holds up the rig's vacate
         for its whole drain window."""
         with self._lock:

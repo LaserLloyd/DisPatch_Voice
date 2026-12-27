@@ -1,5 +1,5 @@
-"""``RigStreamingSTT``: the ``StreamingSTT`` seam (C-§B.3) on a SpeechForge rig, with
-the CPU recogniser behind it (ADDON-ENGINE §3).
+"""``RigStreamingSTT``: the ``StreamingSTT`` seam on a SpeechForge rig, with
+the CPU recogniser behind it.
 
 Per utterance, never per call: at the utterance's first frame the adapter asks
 the connection whether a NEW turn may start on the rig (``link.usable()``: ready,

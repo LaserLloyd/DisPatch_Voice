@@ -1,12 +1,12 @@
-"""``rt.*`` settings (C-§F.1), validated with the ranges the contract lists.
+"""``rt.*`` settings, validated with the ranges the contract lists.
 
-The host (T3) reads ``<data>/voice.yaml``'s ``rt:`` mapping and hands the result
+The host reads ``<data>/voice.yaml``'s ``rt:`` mapping and hands the result
 of :meth:`RtSettings.from_mapping` to the realtime engines; the engines never
 read files themselves. Unknown keys are dropped, out-of-range values are
 clamped, wrong types fall back to the default — so a hand-edited file can
 never put the endpointer outside the measured envelope.
 
-Every default is the measured one from SPEC §4 (see the field comments).
+Every default is the measured one (see the field comments).
 """
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ STT_ENGINES = _schema.STT_ENGINES
 SPECULATE_MODES = _schema.SPECULATE_MODES
 POWER_HOLDS = _schema.POWER_HOLD_MODES
 
-#: (lo, hi) for the numeric keys, straight from C-§F.1: generated from the settings table
+#: (lo, hi) for the numeric keys, generated from the settings table
 #: (``host/settings_schema.py``), which is the one place a range is written.
 RANGES: dict[str, tuple[float, float]] = _schema.rt_ranges()
 
@@ -28,15 +28,15 @@ RANGES: dict[str, tuple[float, float]] = _schema.rt_ranges()
 @dataclass(frozen=True)
 class RtSettings:
     stt_engine: str = "parakeet"            # parakeet (tail mode) | moonshine (optional extra)
-    speculate: str = "advisor"              # advisor | all | off (hardening M7: metered bots opt in)
+    speculate: str = "advisor"              # advisor | all | off (metered bots opt in)
     speculate_max_per_turn: int = 2         # ≤ 2 speculations per turn
     speculate_min_gap_s: float = 3.0        # ≥ 3 s between two starts in one turn
     preemptive_tts: bool = False            # a wasted first chunk costs ≈ 1 s of decoder time
     decoder_prompt_s: float = 4.0           # reference prompt the decoder re-decodes per chunk (2–10 s)
     first_chunk_tokens: int = 25            # 25 with one decoder session; 15 with two
-    decoder_sessions: int = 1               # 2 only after the §4.10 contention run passes on that box
-    stt_spinning: bool = False              # ORT intra-op spinning for STT/Smart Turn (lead-measured: off)
-    power_hold: str = "performance"         # performance | off (T3 owns the hold itself)
+    decoder_sessions: int = 1               # 2 only after a contention run passes on that box
+    stt_spinning: bool = False              # ORT intra-op spinning for STT/Smart Turn (measured: off)
+    power_hold: str = "performance"         # performance | off (the host owns the hold itself)
     probe_silence_s: float = 0.25           # pause that triggers Smart Turn + at_pause()
     hold_min_s: float = 0.3                 # learned-hold clamp
     hold_max_s: float = 1.2
@@ -48,7 +48,7 @@ class RtSettings:
     #: ``hard_silence_s`` of voice.yaml; the host copies it in so the policy
     #: has every number it needs without reading the host's settings.
     hard_silence_s: float = 1.4
-    #: Server-side bound on an idle voice chat (FR-hardening L3): with no utterance and
+    #: Server-side bound on an idle voice chat: with no utterance and
     #: no reply sentence for this long, the session stops keeping the unlocked
     #: session alive and ends the chat (close 4002 "quiet"). Above the longest
     #: device "Hang up when quiet" choice (30 min + its 20 s grace), so the polite

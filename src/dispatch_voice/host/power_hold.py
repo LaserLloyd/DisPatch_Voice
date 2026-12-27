@@ -1,4 +1,4 @@
-"""Child-process holder of the ``performance`` power profile (SPEC §4.11).
+"""Child-process holder of the ``performance`` power profile.
 
 Run on the SYSTEM interpreter, by ``host/power.py``, with a fixed argv::
 
@@ -38,7 +38,7 @@ BUS = "net.hadess.PowerProfiles"
 PATH = "/net/hadess/PowerProfiles"
 APP_ID = "dispatch-voice"
 REASON = "voice chat"
-#: Fewest seconds between two holds (feasibility H1 / SPEC §4.11: "<= 1 per 10 s").
+#: Fewest seconds between two holds ("<= 1 per 10 s").
 MIN_REHOLD_GAP_S = 10.0
 #: How often the holder double-checks that its hold still exists.
 CHECK_EVERY_S = 10.0

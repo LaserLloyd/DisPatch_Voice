@@ -19,7 +19,7 @@ Rules every line follows (``acks.validate_line`` enforces the mechanical ones,
   then opens with "Yeah, …" sounds like a stutter);
 * no digits, emoji or markdown: these lines go to the speech engine verbatim.
 
-Operators override any list in ``<data>/voice-acks.yaml`` (contracts F.2).
+Operators override any list in ``<data>/voice-acks.yaml``.
 """
 from __future__ import annotations
 

@@ -1,6 +1,6 @@
 // DisPatch Voice: voice-worklet.js — mic capture (AudioWorklet processor `drive-mic`)
-// with the energy gate, sample offsets and speech edges (v3 contracts C-§E.2, SPEC §4.6,
-// §5.6). Runs on the audio thread; the pure helpers at the bottom run on the main thread.
+// with the energy gate, sample offsets and speech edges.
+// Runs on the audio thread; the pure helpers at the bottom run on the main thread.
 //
 // Output: Int16 mono at 16 kHz in 20 ms frames (320 samples), the format /ws/voice takes.
 //   worklet → main  {off, buf}                 one frame; buf (ArrayBuffer, 640 B) is transferred;
@@ -21,15 +21,15 @@
 //                   {gate: {on, preRollMs, hangoverS}}   on with `ready.gate`; off for v2
 //                   {localSpeaking}            the phone's voice is playing → echoBiasDb applies
 //                   {echoBiasDb}               extra dB the speech threshold needs during local speech
-//                   {hold}                     (amendment T8-1) the server says hearing/transcribing:
+//                   {hold}                     the server says hearing/transcribing:
 //                                              the gate must not close
-//                   {restart: true}            (amendment T8-1) a new stream: off back to 0
+//                   {restart: true}            a new stream: off back to 0
 //
 // Rates: ≥ 16 kHz → a 31-tap windowed-sinc low-pass (cutoff 7 kHz) evaluated only at
 // the output instants, then decimation. < 16 kHz (Bluetooth SCO/HFP at 8 kHz) → linear
-// upsampling and no decimation (feasibility M3); `off` still counts 16 kHz samples.
+// upsampling and no decimation; `off` still counts 16 kHz samples.
 //
-// The gate (SPEC §5.6): frame energy in dBFS against a noise floor (initialised from
+// The gate: frame energy in dBFS against a noise floor (initialised from
 // the first 300 ms, then a slow EWMA, τ ≈ 2 s, of frames under floor + 6 dB). Speech
 // starts after 60 ms (3 frames) above floor + 9 dB (+ echoBiasDb while localSpeaking),
 // ends after 200 ms under floor + 6 dB (+ bias) — the −3 dB hysteresis. The gate opens
@@ -38,7 +38,6 @@
 // the server (`ready.gate.hangover_s`), so the server always hears the silence its
 // end-of-turn decision needs, and its offset tracker zero-fills the rest.
 //
-// Owner: track T8.
 
 export const MIC_PROCESSOR = 'drive-mic';
 export const OUT_RATE = 16000;
@@ -344,7 +343,7 @@ export function isBluetoothOutput({ label = '', outputLatency = 0 } = {}) {
 }
 
 /**
- * The phone-voice echo bias (SPEC §5.4): starts at +6 dB on Bluetooth output (else 0),
+ * The phone-voice echo bias: starts at +6 dB on Bluetooth output (else 0),
  * +3 dB per `echo_ignored` during local speech, −1 dB per clean turn, between 0 and +9.
  * Post `{echoBiasDb: bias.value}` to the worklet after each change.
  */

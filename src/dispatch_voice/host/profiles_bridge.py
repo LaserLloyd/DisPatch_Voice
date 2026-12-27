@@ -7,9 +7,9 @@ speaks with which profile, the profile fillers, and the Voices API router
   is :class:`engines.chatterbox.LazyEngine` (loads on first use).
 * :func:`install` registers the ``chatterbox`` engine and the profile
   resolver with ``registry`` and returns the profile router for
-  ``/api/voice/profiles`` (contracts §D: moved from ``/api/voices``,
+  ``/api/voice/profiles`` (moved from ``/api/voices``,
   no alias; the standalone page's ``/ui`` routes stay in ``dispatch-voice
-  serve`` only, amendment A12). With the Chatterbox models missing nothing is
+  serve`` only). With the Chatterbox models missing nothing is
   registered and None is returned: ``/api/voice/status.missing`` says what to
   run, and a restart after ``fetch-models`` mounts it.
 * The resolver: the bot's ``voice:`` (config.yaml, read through the context)
@@ -63,7 +63,7 @@ class LazyStore:
 
 class _RigAwareStore(LazyStore):
     """The Voices manager's store. Deleting a profile also deletes its conditionals
-    from the GPU rig (SPEC §8.4 deletion sync) when a rig address and token are set."""
+    from the GPU rig (deletion sync) when a rig address and token are set."""
 
     def delete(self, pid: str) -> None:
         from . import acks, rig
@@ -271,8 +271,8 @@ def ensure_engine() -> bool:
     """Register the ``chatterbox`` engine and the profile resolver if they are not yet and the
     Chatterbox models are all on disk. Called at setup (:func:`install`) AND lazily by
     ``tts.build_engine`` / ``registry.resolve_profile``: a download finished in the app puts the
-    models on disk after setup ran, and speech must work then without restarting DisPatch
-    (review F6). Idempotent and cheap (a few ``stat`` calls); False while the models are missing."""
+    models on disk after setup ran, and speech must work then without restarting DisPatch.
+    Idempotent and cheap (a few ``stat`` calls); False while the models are missing."""
     from . import registry
     from .engines import chatterbox
     with _ENSURE_LOCK:
@@ -306,7 +306,7 @@ def install():
     if not ensure_engine():
         return None
     # The profile fillers are NOT registered as acknowledgements any more: the
-    # session plays the render queue's lines (SPEC §6.2, host/acks.py).
+    # session plays the render queue's lines (host/acks.py).
     log.info("voice: cloned voices mounted at /api/voice/profiles")
     st = _RigAwareStore()
     return build_router(st, allow_open=True, ui=False, fillers=False, access=voice_access.Access(st))

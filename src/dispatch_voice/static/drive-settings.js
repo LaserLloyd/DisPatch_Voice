@@ -1,6 +1,5 @@
 // Voice chat settings: what can be changed, and where it is stored.
-// Owner: track T7. Contracts: C-§E.2 (`drive-settings.js`), C-§F.3 (the
-// device blob and its migration), C-§C.3 (`start`), SPEC §7.1–§7.3.
+// Covers the device blob and its migration, and the `start` frame (protocol.md C.3).
 //
 // Three scopes, kept apart on purpose (docs/voice-chat/client.md, "Settings"):
 //   device  one JSON blob in localStorage (`dispatch-drive`), sent to the
@@ -15,8 +14,8 @@
 // The pure half (load/migrate/normalise, the start payload, voice labels,
 // setup steps) is exported for tests/js/settings.test.js. The DOM half builds
 // three surfaces that must look like the rest of DisPatch: Settings → Voice
-// (19 rows in 6 groups + a collapsed Status, SPEC §7.1), the voice chat
-// screen's quick sheet (§7.3) and the Bots-tab voice popover (§7.4). All of
+// (19 rows in 6 groups + a collapsed Status), the voice chat
+// screen's quick sheet and the Bots-tab voice popover. All of
 // it is the Settings modal's own .dev-group / .dev-row markup.
 //
 // Internal names keep the old "drive" word on purpose (the blob key, the
@@ -164,7 +163,7 @@ export function onDriveSettings(fn) {
 }
 
 /**
- * The WS `start` frame for these settings (C-§C.3). `after` is the newest
+ * The WS `start` frame for these settings. `after` is the newest
  * reply the listener heard; `afterIds` the recent ones, newest first.
  * `extra` carries the per-connection fields (`cursor`, `after_partial`).
  * `follow_up` is sent only when this device chose; otherwise the bot's own
@@ -186,16 +185,16 @@ export function startPayload(s, after = null, afterIds = null, extra = null) {
       optimistic_duck: v.optimisticDuck,
     },
   };
-  // Learned endpointing (SPEC §4.3, Amendment T3s3-1): the server keeps the learned
+  // Learned endpointing: the server keeps the learned
   // pause per device and its value wins; this device's copy seeds a server that has
   // none (a restart). The Voice lab's Reset is a one-shot `learned_reset` that makes
-  // the server forget too (Amendment T7a-6); drive.js clears it once it is sent.
+  // the server forget too; drive.js clears it once it is sent.
   if (v.learnedReset) frame.rt.learned_reset = true;
   else if (v.learned) frame.rt.learned = { probe_ms: v.learned.probeMs, hold_ms: v.learned.holdMs };
   if (typeof v.followUp === 'boolean') frame.follow_up = v.followUp;
   let ids = Array.isArray(afterIds) ? afterIds.slice() : [];
   if (extra && extra.after_partial && extra.resume && typeof extra.resume === 'object') {
-    // Resuming a cut reply (review-T7b H1): the session speaks only replies stored
+    // Resuming a cut reply: the session speaks only replies stored
     // AFTER `after`, so `after` is the user row that reply answers — or, unknown,
     // the newest reply heard in full — and the cut reply's ids are left out.
     const skip = new Set(Array.isArray(extra.resume.skip) ? extra.resume.skip : []);
@@ -212,10 +211,10 @@ export function startPayload(s, after = null, afterIds = null, extra = null) {
 }
 
 /**
- * The uplink offset a reconnect resumes from (C.5 #10, hardening M3): the
+ * The uplink offset a reconnect resumes from (C.5 #10): the
  * highest of what the server acknowledged and the two transcript offsets.
  * Delegates to the ring's wrap-aware version (the offsets are a u32 sample
- * clock, Amendment T8-1); the plain max is the fallback.
+ * clock); the plain max is the fallback.
  */
 export function cursorFrom(offsets = {}) {
   if (ringCursorFrom) return ringCursorFrom(offsets);
@@ -266,7 +265,7 @@ export async function lockedVoiceStatus() {
 export const voiceLab = () => voiceJson('/api/voice/lab');
 export const voiceSettings = () => voiceJson('/api/voice/settings');
 export const patchVoiceSettings = (patch) => voiceJson('/api/voice/settings', jsonBody('PATCH', patch));
-/** The voice profile store (moved from /api/voices in v3, no alias — C-§D). */
+/** The voice profile store (moved from /api/voices in v3, no alias). */
 export const PROFILES_API = '/api/voice/profiles';
 export { voiceJson };
 
@@ -323,7 +322,7 @@ export function mergeInto(target, patch) {
 /**
  * "Couldn't save that setting." plus the server's reason for a refusal it
  * explained (a 400/409/422 `detail`), so an older server's "Unknown setting"
- * is visible (review L7). Long validation dumps are cut.
+ * is visible. Long validation dumps are cut.
  */
 export function saveErrorText(e) {
   const base = t('drive.err_save');
@@ -396,7 +395,7 @@ export function narratorOptions(status, current = '') {
 
 // --------------------------------------------------------- phone voice ---
 
-/** Android? (Chrome Android lists one speech entry per locale — feasibility H2.) */
+/** Android? (Chrome Android lists one speech entry per locale.) */
 export function isAndroid(ua = (globalThis.navigator && navigator.userAgent) || '') {
   return /Android/i.test(String(ua || ''));
 }
@@ -422,7 +421,7 @@ export function phoneVoices(synth = globalThis.speechSynthesis, waitMs = 400) {
   });
 }
 
-/** "English (United States)" for "en-US", in the UI language (SPEC §5.4: labels from `lang`). */
+/** "English (United States)" for "en-US", in the UI language (labels from `lang`). */
 export function langLabel(lang, uiLang = language()) {
   const tag = String(lang || '').replace(/_/g, '-');
   try {
@@ -517,7 +516,7 @@ let rowSeq = 0;
 /**
  * One settings row: name + hint on the start side, controls on the end. Each
  * control is described by the row's hint (`aria-describedby`), so a screen
- * reader hears "Turn this off if…" too, not only the name (FR-ux L8).
+ * reader hears "Turn this off if…" too, not only the name.
  */
 export function row(title, hint, controls = [], { id, block = false } = {}) {
   const hintId = hint ? `${id || `drive-row-${++rowSeq}`}-hint` : null;
@@ -616,7 +615,7 @@ function sensitivityRow(s, set, { id = 'drive-interrupt-sensitivity' } = {}) {
 }
 const replyOptions = () => REPLY_STYLES.map((v) => ({ value: v, label: t(`drive.reply_${v}`) }));
 const reactionOptions = () => REACTIONS.map((v) => ({ value: v, label: t(`drive.acks_${v}`) }));
-/** Follow-up is three-state (Amendment T7a-4): the bot's default, or this device's On/Off. */
+/** Follow-up is three-state: the bot's default, or this device's On/Off. */
 const followUpOptions = () => ['bot', 'on', 'off'].map((v) => ({ value: v, label: t(`drive.follow_up_${v}`) }));
 export const followUpValue = (f) => (f === true ? 'on' : f === false ? 'off' : 'bot');
 const SLOW_KEYS = { phone: 'drive.slow_phone', wait: 'drive.slow_wait', text: 'drive.slow_text', always_phone: 'drive.slow_always' };
@@ -666,10 +665,10 @@ function micRow(s, set) {
 // --------------------------------------------------------- quick sheet ---
 
 /**
- * The overlay gear's bottom sheet (SPEC §7.3): only what changes on the
+ * The overlay gear's bottom sheet: only what changes on the
  * road, 56 px rows, applied at once (the voice chat re-sends `start` through
  * onDriveSettings). The voice row sets THIS thread's bot voice — never the
- * server-wide default, which stays in Settings › Voices (experience M8).
+ * server-wide default, which stays in Settings › Voices.
  *
  * opts: { status, bot, onClose, onAllSettings, notify, setBotVoice(botId, v),
  *         voices: speechSynthesis voices (for "Phone voice"), android, lang }
@@ -711,13 +710,13 @@ export function buildQuickSheet({
       [segmented(t('drive.reply_length'), replyOptions(), s.replyStyle, (v) => set({ replyStyle: v }))], { block: true }),
   );
   // "Phone voice" only when this device has one; "Always…" is Settings-only
-  // (SPEC §15 #9) unless it is what this device already chose.
+  // unless it is what this device already chose.
   const phone = hasPhoneVoice(voices, lang, { android });
   const values = [phone ? 'phone' : null, 'wait', 'text', phone && s.slowLink === 'always_phone' ? 'always_phone' : null].filter(Boolean);
   // What the device will actually do: without a phone voice, "Phone voice" and
   // "Always use the phone's voice" both fall back to text (drive-audio
   // localPath), so that is what is highlighted, with the reason under it
-  // (FR-ux L4: it used to highlight Wait while the engine routed to text).
+  // (it used to highlight Wait while the engine routed to text).
   const slowVal = values.includes(s.slowLink) ? s.slowLink : (s.slowLink === 'wait' ? 'wait' : 'text');
   const slowRow = row(t('drive.slow_link'), t('drive.slow_link_hint'),
     [segmented(t('drive.slow_link'), slowLinkOptions(values), slowVal, (v) => set({ slowLink: v }))],
@@ -916,8 +915,7 @@ export function group(titleKey, rows, { extraClass = '', id = null, hint = null 
 /**
  * The engines in words, as short sentences: "Your voices, with a built-in
  * fallback. Turn detection on. Speech recognition: Parakeet." (the Status
- * row and the Voice lab). No middle-dot meta string and no raw engine id
- * (FR-ux L6, SPEC §7.5).
+ * row and the Voice lab). No middle-dot meta string and no raw engine id.
  */
 export function engineLine(st) {
   const s = st || {};
@@ -943,7 +941,7 @@ export function engineLine(st) {
   return parts.join(' ');
 }
 
-/** The read-only "Voice chats" lines: sessions open and the power hold (§4.11). */
+/** The read-only "Voice chats" lines: sessions open and the power hold. */
 export function sessionLines(st) {
   const s = st || {};
   const out = [];
@@ -999,7 +997,7 @@ export function rigStatusLine(rg) {
 }
 
 /**
- * The Voice lab's rig line (ADDON-ENGINE §5), as sentences: "GPU rig: ready on RTX
+ * The Voice lab's rig line, as sentences: "GPU rig: ready on RTX
  * 3090 (GPU 3). First audio p50 140 ms. Partial lag p90 190 ms. 92 % of turns on the
  * rig. Last fallback: none." / "GPU rig: busy, using this computer." / "…
  * misconfigured (token)." / "… off."
@@ -1111,7 +1109,7 @@ function openGroupIn(host, id) {
 }
 
 /**
- * Settings → Voice (SPEC §7.1, UI-STANDARD 1). `host` is the pane body. Re-callable: it
+ * Settings → Voice (UI-STANDARD 1). `host` is the pane body. Re-callable: it
  * rebuilds from scratch whenever the status changes.
  *
  * ctx: {
@@ -1158,7 +1156,7 @@ export function mountDriveSettings(host, ctx) {
   /**
    * Save server settings. `row`: where a refusal is shown (else a toast); `onError(msg)` for a
    * form's result line. Only what was sent goes into the status copy (the PATCH answer is the
-   * settings view, not the status shape: review L3); the owner then re-reads the status.
+   * settings view, not the status shape); the owner then re-reads the status.
    */
   const save = async (patch, { row: r = null, onError = null } = {}) => {
     try {
@@ -1442,7 +1440,7 @@ export function focusCharacter(root, botId) {
   return sections.focusCharacter(root, botId);
 }
 
-/** Connection: when the link is slow, and the phone voice (§5.4, §7.1). */
+/** Connection: when the link is slow, and the phone voice. */
 function connectionSection(s, set, ctx) {
   const card = K().card();
   const android = ctx.android != null ? !!ctx.android : isAndroid();

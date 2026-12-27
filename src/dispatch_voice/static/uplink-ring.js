@@ -1,5 +1,5 @@
 // DisPatch Voice: uplink-ring.js — the last 30 s of what the mic sent, for replay
-// after a reconnect (v3 SPEC §5.5, contracts C-§E.2, C.5 #10).
+// after a reconnect (C.5 #10).
 //
 // Every uplink message (a wire3 frame from opus-codec.js) is kept here, keyed by
 // its 16 kHz sample offset. On reconnect the client sends
@@ -7,7 +7,7 @@
 // (= max(client_from, committed)) and the client replays the ring from there,
 // re-packed with the `replay` flag (bit1) and up to 50 Opus packets per message.
 // Staleness is judged per burst (a run of offset-contiguous packets, i.e. one stretch
-// the gate let through) by the burst's LAST sample (amendment T6-1): a burst that ended
+// the gate let through) by the burst's LAST sample: a burst that ended
 // more than 20 s before the live mic clock is not replayed — that speech is stale, and
 // the UI says "That got cut off. Say it again." — and a burst is never cut in half, so
 // the server never gets the tail of a sentence without its head. The server's
@@ -18,10 +18,10 @@
 // Budget: 30 s of Opus ≈ 59 KB; PCM keeps 10 s (320 KB) — pass `seconds: 10` and
 // `maxBytes` for it. The ring is per stream id (`s` in the socket URL).
 //
-// Owner: track T8. Pure, no DOM; node --test-able.
+// Pure, no DOM; node --test-able.
 
 // Siblings load through this module's own query (`?v=<assets hash>`), so the browser keeps
-// ONE instance of opus-codec.js (amendment T7a-3); in node the query is empty.
+// ONE instance of opus-codec.js; in node the query is empty.
 const Q = new URL(import.meta.url).search;
 const {
   CODEC, MAX_UP_PACKETS, UP_FLAGS, isV3, packUp, packetSamples16k, unpackUp,
@@ -32,7 +32,7 @@ const sdiff = (a, b) => ((a - b) | 0); // signed distance on the u32 sample cloc
 
 /**
  * The cursor a reconnect sends: max(lastRxOff, lastTranscriptUpto, lastEotUpto)
- * (hardening M3: the two transcript offsets stop a restart inside the 2 s pong gap
+ * (the two transcript offsets stop a restart inside the 2 s pong gap
  * from replaying an utterance the server already submitted). Missing values are
  * ignored; compared on the wrapping u32 clock. All missing → 0.
  */
@@ -94,7 +94,7 @@ export function createUplinkRing({ seconds = 30, maxBytes = Infinity, stream = n
      * server drops the overlap). With `nowOff` (the live mic clock), a burst whose
      * last sample is more than `maxAgeS` before it is skipped whole and `cutOff`
      * turns true; a burst that ended inside the window is replayed whole from `off`,
-     * even if it began earlier (T6-1: never half a burst).
+     * even if it began earlier (never half a burst).
      * Opus: ≤ 50 packets per message; PCM: 1 × 640 B per message (C.2).
      */
     replayFrom(off, { nowOff = null, maxAgeS = 20 } = {}) {

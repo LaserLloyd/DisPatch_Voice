@@ -144,7 +144,7 @@ class FetchJob:
             if state == "done":
                 self.percent = 100.0
                 # Speech needs no restart (tts.build_engine registers the engine once the models are
-                # on disk, review F6); only the sealed cloned-voices router, mounted at setup when the
+                # on disk); only the sealed cloned-voices router, mounted at setup when the
                 # models were already there, waits for the next start.
                 self.restart_required = self.only in (None, "chatterbox") and not _router_mounted()
             self.log.append({"done": "finished", "cancelled": "cancelled", "failed": "failed"}[state])

@@ -2,7 +2,7 @@
 DisPatch 2.3.4 locked ones on the bots they can chat with).
 
 This package is the host side of the DisPatch Voice add-on: what plugs into
-DisPatch's extension host (``app/extensions.py``, contracts §B.1). DisPatch
+DisPatch's extension host (``app/extensions.py``). DisPatch
 discovers the add-on through the ``dispatch.extensions`` entry point, checks
 the API handshake and calls :func:`setup` with an ``ExtensionContext``.
 
@@ -34,7 +34,7 @@ STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
 
 def setup(ctx) -> None:
-    """Wire the add-on into DisPatch (contracts §B.4, in this order):
+    """Wire the add-on into DisPatch (in this order):
     (``register_voice_access`` / ``register_profile_data`` when the host has them) →
     ``serve_static`` → ``include_router("/api/voice")`` →
     ``thread_websocket("voice", ws.serve, max_total=max_sessions)`` →

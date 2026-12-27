@@ -187,7 +187,7 @@ class ChatterboxOnnx:
                  decoder_sessions: int = 1):
         """``threads`` is the budget for the encoder/embedding sessions (and the default
         for the other two); ``lm_threads`` / ``decoder_threads`` set the language model
-        and the conditional decoder separately (SPEC §4.10: LM 4, decoder 6 — or 5 each
+        and the conditional decoder separately (LM 4, decoder 6 — or 5 each
         with ``decoder_sessions=2``). Decoder sessions share the weight file; a second
         one costs ≈ 93 MB (measured) and lets two chunks decode at once."""
         from tokenizers import Tokenizer
@@ -255,10 +255,10 @@ class ChatterboxOnnx:
         takes ≈ 1 s and ≈ 93 MB; dropping it frees that. ``self._s["conditional_decoder"]``
         stays the first session for whole-sentence synthesis.
 
-        Safe while chunks decode (review T4 #2): the new sessions are built first, then
+        Safe while chunks decode: the new sessions are built first, then
         the list is swapped under ``_dec_swap``; a decode in flight keeps the session it
         picked and finishes on it. Session 0 is kept unless ``threads`` differs from the
-        count it was built with (the §4.10 plan has 6 threads for one session, 5 each for
+        count it was built with (the thread plan has 6 threads for one session, 5 each for
         two) — then every session is rebuilt, still before the swap. Calls serialise."""
         n = max(1, min(2, int(n)))
         with self._dec_build:

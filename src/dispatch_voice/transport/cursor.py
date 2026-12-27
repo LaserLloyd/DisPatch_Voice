@@ -1,4 +1,4 @@
-"""The commit cursor: how far each uplink stream has been submitted (contracts C-§B.3, A10).
+"""The commit cursor: how far each uplink stream has been submitted.
 
 Keyed by ``(slot_key, stream)``: the slot (device/thread) and the client's random
 per-voice-chat stream id. ``upto`` is the uplink sample offset of the end of the
@@ -7,7 +7,7 @@ last utterance that became a turn. On reconnect the server answers
 from there, so an utterance is never submitted twice and a transcript the client
 missed can be re-sent with ``replayed: true`` (the optional ``meta`` dict holds it).
 
-**Unfinished utterances** (Amendment T6-1): the client's ``from`` includes
+**Unfinished utterances**: the client's ``from`` includes
 ``lastRxOff``, but audio the old socket received for an utterance that had not
 ended yet lived only in that session's detector and dies with it; replaying from
 ``rxOff`` would hand the new session the tail of a sentence without its head. So
@@ -19,8 +19,8 @@ client's ``from`` — the client's ring still holds it (it trims only while idle
 
 Persisted in ``ctx.paths.state_dir / "cursor.sqlite"`` (WAL, ``synchronous=NORMAL``,
 one row write per ``set``) because every backend deploy restarts the process and a
-restart between ``transcript`` and the next ``pong`` must not replay an utterance
-(hardening M3). LRU of 256 entries, TTL 600 s since the last ``set``. Fail-soft: if
+restart between ``transcript`` and the next ``pong`` must not replay an utterance.
+LRU of 256 entries, TTL 600 s since the last ``set``. Fail-soft: if
 the file cannot be opened the cursor keeps working in memory and logs once.
 Thread-safe; one instance per process, shared by every session.
 """
@@ -98,7 +98,7 @@ class CommitCursor:
                 db.execute("PRAGMA synchronous=NORMAL")
             db.execute(_SCHEMA)
             cols = {r[1] for r in db.execute("PRAGMA table_info(cursor)")}
-            if "open_from" not in cols:                 # a file from before Amendment T6-1
+            if "open_from" not in cols:                 # a file from before the open mark
                 db.execute("ALTER TABLE cursor ADD COLUMN open_from INTEGER")
             db.execute("SELECT count(*) FROM cursor").fetchone()
         except BaseException:
@@ -249,7 +249,7 @@ class CommitCursor:
     def resume_from(self, key, client_from: int) -> int:
         """The ``cursor {from}`` answer: ``max(client_from, committed)`` on the u32 ring —
         except when an unfinished utterance started at ``o`` with ``committed <= o < client_from``:
-        then ``o``, so the new session hears that utterance from its start (Amendment T6-1)."""
+        then ``o``, so the new session hears that utterance from its start."""
         e = self.entry(key)
         client_from = int(client_from) & U32
         if e is None:

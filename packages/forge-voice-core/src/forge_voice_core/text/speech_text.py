@@ -1,6 +1,6 @@
 """What a reply sounds like: sentence spans, speech normalisation and role-play segments.
 
-Per reply, in this order (SPEC §6.3; the order matters, see the four traps below):
+Per reply, in this order (the order matters, see the four traps below):
 
 1. :class:`SentenceSplitter` cuts the streamed markdown into sentences as soon as
    each is complete. It holds back while a code fence, a ``[[…]]`` directive, a
@@ -49,8 +49,8 @@ __all__ = [
 # Spans
 # --------------------------------------------------------------------------- #
 
-# ONE Span class for the whole add-on: rt.heard defines it (contracts B.3, T4's
-# heard map consumes it), the splitter fills it. Amendment T5-2: the splitter
+# ONE Span class for the whole add-on: rt.heard defines it (the
+# heard map consumes it), the splitter fills it. The splitter
 # sets ``text`` (and ``source``) to the raw source slice, ``source[start:end]``;
 # the session swaps ``text`` for the normalised speech (``dataclasses.replace``)
 # before it registers the span in the heard map, so the time map runs over what
@@ -585,7 +585,7 @@ _HOUR_AMPM = re.compile(r"\b(\d{1,2})\s?([AaPp])\.?\s?[Mm]\b\.?")
 _ISO_DATE = re.compile(r"\b(1\d{3}|20\d{2})-(\d{2})-(\d{2})\b")
 # Numeric dates with a year: 12/24/2025, 12/24/25 (en-US month/day; a first field
 # over 12 is read day/month: 24/12/2025), and 2025/12/24. Without a year "3/4" is a
-# fraction, never a date (FR-works 8: "12/24/2025" became "12/24/twenty twenty-five").
+# fraction, never a date ("12/24/2025" became "12/24/twenty twenty-five").
 _SLASH_DATE = re.compile(r"(?<![\w/.])(\d{1,2})/(\d{1,2})/(\d{4}|\d{2})(?![\w/]|\.\d)")
 _MY_SLASH = re.compile(r"(?<![\w/.])(\d{1,2})/(1\d{3}|20\d{2})(?![\w/]|\.\d)")   # expires 12/2025
 _YMD_SLASH = re.compile(r"(?<![\w/.])(1\d{3}|20\d{2})/(\d{1,2})/(\d{1,2})(?![\w/]|\.\d)")
@@ -918,11 +918,11 @@ def _clause_start(text: str, i: int) -> bool:
 
 
 def _is_action(text: str, m: _Mark) -> bool:
-    """The emphasis rule (contracts B.3, A7): an asterisk span is an action only
+    """The emphasis rule: an asterisk span is an action only
     when it is ≥ 2 words or starts a sentence; a span with word characters on
     both sides, or a one-word span elsewhere, is emphasis. After a comma or dash
     only a known gesture (:data:`GESTURES`) is an action: "Well, *that* was
-    fun." keeps "that" (experience H2)."""
+    fun." keeps "that"."""
     end = m.close if m.close is not None else len(text)
     inner = text[m.open + 1:end]
     before = text[m.open - 1] if m.open > 0 else ""

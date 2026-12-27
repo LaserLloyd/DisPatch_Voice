@@ -1,4 +1,4 @@
-"""Speculative LLM start with cancel/merge (SPEC §4.4, C-§B.3 ``Speculator``).
+"""Speculative LLM start with cancel/merge (``Speculator``).
 
 The session starts a run on the first ``end``/``hold`` decision taken AFTER
 ``at_pause()`` returned (the Speculator needs text — feasibility C2), never
@@ -7,18 +7,18 @@ host hook (``start``) runs the same advisor/API call the real turn would,
 persists and broadcasts nothing, and returns a ``SpeculativeRun`` or ``None``
 (gateway bots, or a real turn holding the thread).
 
-Spend cap (hardening M7): at most ``max_per_turn`` (2) runs per turn, none
+Spend cap: at most ``max_per_turn`` (2) runs per turn, none
 within ``min_gap_s`` (3 s) of the previous attempt, nothing on fewer than four
 words, and a run older than ``timeout_s`` (20 s) is discarded unread.
 
 ``start()`` is fail-soft: a host hook that raises or takes longer than
 ``start_timeout_s`` (5 s) counts as ``refused`` and the turn goes on without
-speculation — an optimisation never fails the turn-end path (review T4 #8).
+speculation — an optimisation never fails the turn-end path.
 
 Commit (``commit(final_text)``): the run is handed back when
 ``similar(final, started) ≥ threshold`` (0.95, end-weighted), else discarded.
 Pass ``head_id`` (the thread's current last message id) when known: a run
-whose ``head_id`` moved is stale (hardening M1) — discarded and counted
+whose ``head_id`` moved is stale — discarded and counted
 separately, because DisPatch would refuse to adopt it anyway.
 
 ``stats`` feeds ``metrics.speculation`` on the Voice lab line
@@ -141,7 +141,7 @@ class Speculator:
         """Start a run and return True; False (nothing started) when the turn's cap
         or gap blocks it, when ``text`` has fewer than four words, or when the
         host declined, raised or did not answer within ``start_timeout_s`` (all
-        counted as ``refused``). Starting discards the previous run first (A8)."""
+        counted as ``refused``). Starting discards the previous run first."""
         async with self._lock:
             await self._reap()
             now = self._clock()

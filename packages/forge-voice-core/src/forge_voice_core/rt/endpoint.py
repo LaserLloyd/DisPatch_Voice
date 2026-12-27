@@ -1,10 +1,10 @@
-"""Semantic end-of-turn: ``TurnPolicy`` + per-device ``Learned`` endpointing (SPEC §4.3, C-§B.3).
+"""Semantic end-of-turn: ``TurnPolicy`` + per-device ``Learned`` endpointing.
 
 The flat 1.8 s merge hold retires. At every pause ≥ ``probe_silence_s`` the
 session gathers two signals — Smart Turn's P(done) on the last 8 s and the
 streaming partial (does it end in terminal punctuation, does it end on a
 continuation word) — and asks :meth:`TurnPolicy.decide` once with both in.
-The table (measured basis in SPEC §4.3: Smart Turn scores complete clauses
+The table (measured basis: Smart Turn scores complete clauses
 0.76–0.99 and mid-clause 0.01–0.2; the one misfire class, "…maybe we could"
 at 0.58, has no terminal punctuation / ends on a continuation word):
 
@@ -22,7 +22,7 @@ Parakeet appends a full stop to almost every utterance ("I was thinking that
 maybe we could." in the fixture baseline), so the continuation-word test is
 what actually catches the misfire class; punctuation alone would not.
 
-``partial=None`` (feasibility M1): Smart Turn is in but the tail transcript
+``partial=None``: Smart Turn is in but the tail transcript
 is still in flight. P ≥ 0.90 ends the turn at once (no text, so no
 speculation); anything else is ``listen`` — wait for the partial.
 
@@ -81,8 +81,8 @@ class Signals:
 class Decision:
     action: Action
     hold_s: float = 0.0           # for "hold": clamp(EMA of resume gaps, hold_min, hold_max) × patience
-    speculate: bool = False       # start the LLM now — end/hold rows only, NEVER on reprobe (A8)
-    backchannel_ok: bool = False  # "listen" row only; the session applies the §4.6 limits
+    speculate: bool = False       # start the LLM now — end/hold rows only, NEVER on reprobe
+    backchannel_ok: bool = False  # "listen" row only; the session applies the rate limits
     reason: str = ""              # which table row fired (metrics/tests)
 
 

@@ -7,7 +7,7 @@ context: the paths then come from the environment, which is also where a
 DisPatch install keeps them (``DISPATCH_DATA_DIR``, ``DISPATCH_SPEECH_MODELS``).
 
 The add-on never imports ``app.*`` (DisPatch): everything it needs from the
-host arrives through the context (v3 contracts §B.1), and this module is the
+host arrives through the context, and this module is the
 one place that holds it.
 """
 from __future__ import annotations
@@ -23,7 +23,7 @@ log = logging.getLogger("dispatch.voice")
 
 @dataclass(frozen=True)
 class Paths:
-    """The add-on's files, by name (mirrors contracts §B.1 ``ExtPaths``)."""
+    """The add-on's files, by name (``ExtPaths``)."""
     voice_yaml: Path
     acks_yaml: Path
     voices_dir: Path
@@ -104,7 +104,7 @@ def paths() -> Paths:
 
 
 # --------------------------------------------------------------------------- #
-# Bots (contracts §B.1 ``ctx.bots``: get(id) -> BotView | None, all() -> [BotView])
+# Bots (``ctx.bots``: get(id) -> BotView | None, all() -> [BotView])
 # --------------------------------------------------------------------------- #
 
 def bots_all() -> list:

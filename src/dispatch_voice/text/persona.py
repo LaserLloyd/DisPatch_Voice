@@ -1,7 +1,7 @@
 """Spoken-reply instructions: how a voice turn tells the bot to talk, without the bot talking about it.
 
 ``build(...)`` returns a :class:`VoiceInstructions` with two placements of one
-wording (SPEC §6.1, design-conversation §2.3, measured on MiniMax M3):
+wording (measured on MiniMax M3):
 
 * ``system`` — a *Spoken replies* section for backends with a system slot
   (advisor and API bots). DisPatch places it after the bot's persona and rules
@@ -60,7 +60,7 @@ __all__ = [
 class VoiceInstructions:
     """The add-on's mirror of DisPatch's ``app.extensions.VoiceInstructions``.
 
-    DisPatch reads it by attribute only (contracts Amendment T0-2). ``system`` goes
+    DisPatch reads it by attribute only. ``system`` goes
     into the system slot of advisor/API bots; ``trailer`` is appended to the
     composed user text of gateway agents as ``f"{composed}\\n\\n{trailer}"``.
     Empty string = omit that placement."""
@@ -70,7 +70,7 @@ class VoiceInstructions:
 
 SYSTEM_MAX = 1600
 #: The one turn after an interruption also carries the heard tail (≤ 160) and
-#: the unheard text (≤ 240) in full (Amendment T5-1).
+#: the unheard text (≤ 240) in full.
 SYSTEM_MAX_INTERRUPTED = 2200
 TRAILER_MAX = 320
 TRAILER_MAX_INTERRUPTED = 560
@@ -293,7 +293,7 @@ def _system(who: str, style: str, follow: bool, tags: bool, note: dict | None,
         length,
         "- The first sentence is seven words or fewer.",
         # No "the details are in the chat": the line above says nothing written is seen,
-        # and a hands-free listener is never sent to a screen (experience M5, FR-works 11).
+        # and a hands-free listener is never sent to a screen.
         ("- Plain spoken sentences: no lists, bullets, headings, tables, code, URLs, markdown, emoji "
         "or symbols. When something really needs a list, a link or code, give the gist in a "
         "sentence."),
@@ -336,7 +336,7 @@ def _fit_note(who: str, note: dict, budget: int) -> str:
 
 def _trailer(style: str, follow: bool, note: dict | None, langs: Sequence[str],
              persona_own: bool, mode: str) -> str:
-    """The gateway app note: the measured C2 wording (design-conversation §2.5),
+    """The gateway app note: the measured C2 wording,
     kept short on purpose. The English-only line does not fit next to it, so
     gateway agents get that from the standing rule (:data:`STANDING_RULE`) and
     the app's own English-only hint."""
@@ -357,7 +357,7 @@ def _trailer(style: str, follow: bool, note: dict | None, langs: Sequence[str],
 def _fit_trailer_note(head: str, end: str, note: dict) -> str:
     """Trailer + interruption note within TRAILER_MAX_INTERRUPTED. The rule is
     never dropped; the heard tail shrinks first (it is only an anchor), then the
-    unheard text (experience M6: it must be carried)."""
+    unheard text (it must be carried)."""
     rule = " " + _INTERRUPT_RULE
     text = head + " You were cut off." + rule + end
     for h, u in ((60, 240), (40, 200), (32, 160), (32, 120), (24, 100), (24, 80), (16, 60),

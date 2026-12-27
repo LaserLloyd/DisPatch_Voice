@@ -103,9 +103,9 @@ def build_router(store: ProfileStore, dependencies: Sequence[DependsParam] = (),
 
     ``fillers`` (default: the same as ``ui``): render the six per-profile
     ``fillers/<n>.wav`` after a create. Only the standalone page plays them;
-    inside DisPatch the acknowledgement lines come from the host's render queue
-    (SPEC C12), so the add-on mounts this with ``fillers=False`` and a new
-    clone costs no extra Chatterbox renders (FR-works 14).
+    inside DisPatch the acknowledgement lines come from the host's render queue,
+    so the add-on mounts this with ``fillers=False`` and a new
+    clone costs no extra Chatterbox renders.
 
     ``access`` (DisPatch 4.0 and later; ``host.voice_access.Access``): per-profile
     ownership. Without it every route behaves as before (one tenant). With it, each

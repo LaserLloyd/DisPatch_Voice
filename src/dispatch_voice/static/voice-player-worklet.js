@@ -1,5 +1,5 @@
 // DisPatch Voice: voice-player-worklet.js — the reply player (AudioWorklet processor
-// `drive-player`) and its main-thread client (v3 contracts C-§E.2, SPEC §4.6, §4.8).
+// `drive-player`) and its main-thread client.
 //
 // Replaces the createBufferSource scheduler: one ring of sentences on the audio
 // thread, so pause / resume / rewind are sample-accurate and `played` is exactly
@@ -20,9 +20,9 @@
 //                   {type:'gain', value, rampMs} master gain
 //                   {type:'prebuffer', ms}       hold a new sentence until this much is buffered
 //                                                ("Wait" on a slow link: the whole sentence)
-//                   {type:'end', gen, seq}       (amendment T8-1) no more audio for this seq:
+//                   {type:'end', gen, seq}       no more audio for this seq:
 //                                                a drain after it is the end, not an underrun
-//                   {type:'reset'}               (amendment T8-1) a new socket: gens start over
+//                   {type:'reset'}               a new socket: gens start over
 //   worklet → main  {type:'played', gen, seq, ms, leadMs}  every 100 ms while a sentence is current
 //                   {type:'underrun', gen, seq, gapMs}     once per hole inside one sentence, when
 //                                                          the audio resumes (the exact gap)
@@ -33,13 +33,12 @@
 // Priorities notice > reply > backchannel > ack. Fillers (ack, backchannel) never
 // queue behind or interrupt a reply/notice — they are dropped. A reply never cuts an
 // ack of ≤ 1.3 s (it queues behind it); it cuts a longer ack (a tier line), a notice
-// line or a backchannel with a 50 ms fade (SPEC §6.2, §10; experience L7). The rule
-// lives here, in the one place that owns the queue (amendment T8-1).
+// line or a backchannel with a 50 ms fade. The rule
+// lives here, in the one place that owns the queue.
 //
 // `gen` is the wire's u16 (C.4): compared with serial arithmetic, so a wrap never
 // strands the player.
 //
-// Owner: track T8.
 
 export const PLAYER_PROCESSOR = 'drive-player';
 export const PRIORITY = Object.freeze({ ack: 0, backchannel: 1, reply: 2, notice: 3 });
@@ -247,7 +246,7 @@ export class PlayerCore {
     if (i >= 0) this.items.splice(i, 1);
     if (this.drained && this.drained.item === it) this.drained = null;
     // Gone for good (played out, cut, or dropped): a late chunk for it must not start it
-    // again after the next sentence (review T8 r2 L5). Bounded; insertion order = age.
+    // again after the next sentence. Bounded; insertion order = age.
     this.done.add(doneKey(it.gen, it.seq));
     if (this.done.size > DONE_KEEP) this.done.delete(this.done.values().next().value);
   }
@@ -256,7 +255,7 @@ export class PlayerCore {
     let pcm = d.pcm;
     if (pcm instanceof Int16Array) pcm = Float32Array.from(pcm, (v) => v / 32768);
     if (!(pcm instanceof Float32Array)) return;
-    if (!pcm.length) return;   // nothing to play: never create an empty item (review T8 r2 L2)
+    if (!pcm.length) return;   // nothing to play: never create an empty item
     const gen = (Number(d.gen) || 0) & 0xffff;
     if (this.minGen !== null && genOlder(gen, this.minGen)) return;   // from before a barge-in
     if (this.minGen === null || genNewer(gen, this.minGen)) this.flush(gen);
@@ -483,7 +482,7 @@ export function createPlayerClient(port, { onPlayed, onUnderrun, onIdle, onLevel
     /** `pcm`: a Float32Array in [-1, 1], or an Int16Array (scaled by the worklet), or numbers. */
     push({ gen, seq, kind = 'reply', rate, pcm, totalMs }) {
       // An Int16Array goes through as is — the worklet divides by 32768; copying it into a
-      // Float32Array here would play full-scale noise (review T8 r2 L1).
+      // Float32Array here would play full-scale noise.
       let p = pcm instanceof Float32Array || pcm instanceof Int16Array ? pcm : Float32Array.from(pcm);
       if (p.byteOffset !== 0 || p.byteLength !== p.buffer.byteLength) p = p.slice();
       const m = { type: 'push', gen: gen & 0xffff, seq: seq >>> 0, kind, rate, pcm: p };
@@ -503,7 +502,7 @@ export function createPlayerClient(port, { onPlayed, onUnderrun, onIdle, onLevel
   };
 }
 
-/** The optimistic-duck restore delay: max(700, 400 + RTT EWMA) ms (hardening L11). */
+/** The optimistic-duck restore delay: max(700, 400 + RTT EWMA) ms. */
 export function duckRestoreMs(rttEwmaMs) {
   const r = Number(rttEwmaMs);
   return Math.max(700, 400 + (Number.isFinite(r) && r > 0 ? r : 0));
@@ -521,7 +520,7 @@ export function heardPlayedMs(playedMs, ctx = {}, sentenceMs = Infinity) {
 }
 
 /**
- * The phone-side optimistic duck (SPEC §4.6 layer 1). On a mic speech edge while a
+ * The phone-side optimistic duck. On a mic speech edge while a
  * reply plays: `apply(true)` (the caller ramps the duck gain to 0.15 over 40 ms and
  * pauses the player) and `notify(true)` (send `duck_local {on: true}`); restore after
  * duckRestoreMs(rtt()) unless the server sent `duck`/`barge_in`. Never in the first
@@ -532,7 +531,7 @@ export function heardPlayedMs(playedMs, ctx = {}, sentenceMs = Infinity) {
  * The rewind rule (> 800 ms paused → restart the sentence) is judged by THIS
  * side's own pause when the phone ducked first: the server measures from its
  * later `duck` and under-counts by the detection delay, so a 1.08 s pause came
- * back as `resume {rewind: false}` mid-word (FR-works 9). `rewind` from the
+ * back as `resume {rewind: false}` mid-word. `rewind` from the
  * server is honoured as well; a pause the phone did not start is the server's call.
  */
 export const REWIND_AFTER_MS = 800;
@@ -587,7 +586,7 @@ export function createOptimisticDuck({
         state = 'server';
       } else {
         // `duck off` comes just before the server's `resume`: a pause this side
-        // started > 800 ms ago restarts the sentence here (FR-works 9).
+        // started > 800 ms ago restarts the sentence here.
         restore({ rewind: localAt !== null && now() - localAt > REWIND_AFTER_MS });
       }
     },
@@ -610,7 +609,7 @@ export function createOptimisticDuck({
      * A new socket (`ready`): whatever duck was in force is over — the new session will never
      * send `duck off` for it. Restores the gain/player (`apply(false, {flushed: true})`); the
      * echo streak and `disabled` stand (they are about the car, not the socket). Call it beside
-     * `player.reset()`, `claims.reset()` and `localVoice.reset()` (review T8 r2 M3).
+     * `player.reset()`, `claims.reset()` and `localVoice.reset()`.
      */
     reset() {
       stopTimer();

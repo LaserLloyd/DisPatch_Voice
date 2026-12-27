@@ -1,4 +1,4 @@
-// DisPatch Voice: seq-claims.js — who plays each sentence (v3 contracts C-§E.2, C.5 #1, #9).
+// DisPatch Voice: seq-claims.js — who plays each sentence (C.5 #1, #9).
 //
 // A sentence (`seq`) can reach the listener on three paths: the server's audio,
 // the phone's own voice (speechSynthesis) or captions only. The first path to
@@ -8,11 +8,11 @@
 //
 // Claims are keyed by (sid, seq). `seq` restarts at 1 in every server
 // VoiceSession, and `ready.sid` names the session, so a new session's seq 1 is
-// never mistaken for the old session's (hardening M2: every reconnect lost its
+// never mistaken for the old session's (every reconnect lost its
 // first sentence otherwise). The client calls reset() on every `ready`;
 // cross-session dedup is `start.after_partial`'s job, never this module's.
 //
-// Owner: track T8. Pure, no DOM; node --test-able.
+// Pure, no DOM; node --test-able.
 
 /** The three paths a sentence can take. */
 export const CLAIM_PATHS = Object.freeze(['server', 'phone', 'text']);

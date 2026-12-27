@@ -1,5 +1,5 @@
-"""The opt-in voice tools the add-on registers with DisPatch (contracts §B.1
-``register_tools`` / ``ToolSpec``; amendment T0-2: DisPatch reads these by
+"""The opt-in voice tools the add-on registers with DisPatch
+(``register_tools`` / ``ToolSpec``; DisPatch reads these by
 attribute, never ``isinstance``, so the mirror below is the add-on's own).
 
 A tool row is a ``tools.yaml`` builtin (``kind: builtin``): off until the

@@ -11,7 +11,7 @@
 Everything the session needs from the app comes through :class:`VoiceHost`, so
 the module never imports DisPatch and the tests drive it with fakes.
 
-The realtime turn (SPEC §4.1–4.7; slice 3)
+The realtime turn
 -------------------------------------------
 With a streaming STT (``sstt``) the detector runs in ``probe_events`` mode: at
 every pause ≥ the (learned) probe silence it emits a ``Pause`` and the session
@@ -47,16 +47,16 @@ runs Smart Turn and ``at_pause()`` in parallel, then asks ``TurnPolicy``:
   them; the values travel in ``ready.rt.learned`` (the server's win over the
   device blob's ``start.rt.learned``; ``start.rt.learned_reset`` forgets them).
 
-What this hub does per reply (SPEC §4.1, §5.2, §6.2–6.3, §4.8)
+What this hub does per reply
 -----------------------------------------------------------------
 * every sentence gets its ``seq`` AT ENQUEUE and a ``say`` frame the instant
   its hold releases — before (or instead of) its first audio; ``say_end``
   closes the reply. In text mode (``link {mode: text}``, or ``start.slow_link:
   always_phone``) the engine is never called: the phone reads the ``say``;
-* the reply text is T5's speech text (markdown → words, numbers read out,
+* the reply text is the speech text (markdown → words, numbers read out,
   tags filtered) rendered per the bot's role-play mode: a narrator segment is
   its own ``seq`` in the narrator voice, ``role: narrator``;
-* acknowledgements are T5's timing gate (``TurnAcks``): one rendered line at
+* acknowledgements are the timing gate (``TurnAcks``): one rendered line at
   +0.6 s only when the reply is really going to take a while, the 5 s / 15 s
   wait lines, and a spoken status per gateway tool call ("Searching"),
   rendered through the host's queue — never synthesised at play time. In
@@ -68,8 +68,8 @@ What this hub does per reply (SPEC §4.1, §5.2, §6.2–6.3, §4.8)
   while the row has no id yet). The heard/unheard note feeds the NEXT turn's
   instructions once; merges, undo and echoes write nothing.
 
-Turn merging (the road-noise simulation's main finding)
--------------------------------------------------------
+Turn merging (measured with simulated road noise)
+----------------------------------------------------
 Smart Turn scored mid-sentence pauses as "finished" in 4 of 10 runs. So after
 a turn ends we KEEP LISTENING for ``merge_window`` seconds (× patience):
 
@@ -82,7 +82,7 @@ a turn ends we KEEP LISTENING for ``merge_window`` seconds (× patience):
 * a cough or an empty transcript just releases the hold.
 
 Wire protocol on ``/ws/voice/{thread_id}``: ``docs/voice-chat/protocol.md``
-(contracts §C) is normative. In short — client → server: binary PCM16LE mono
+is normative. In short — client → server: binary PCM16LE mono
 16 kHz, and JSON ``start`` (re-sendable settings: patience, barge_in,
 reply_style, follow_up (null = the bot's default), acks, slow_link, after,
 after_ids), ``pause``, ``stop_playback``, ``playback_done {gen, seq?}``,
@@ -153,14 +153,14 @@ class VoiceHost:
     #: (a SpeculativeRun to adopt, or None)}``.
     submit: Callable[..., Awaitable[str | None]]
     #: ``speculate(thread_id, text, opts) -> SpeculativeRun | None``: start the
-    #: model call before the turn is committed (contracts §B.1 ``speculate_turn``,
+    #: model call before the turn is committed (``speculate_turn``,
     #: same instructions as ``submit`` would build). None = no speculation.
     speculate: Callable[..., Awaitable[object | None]] | None = None
     #: Is the unlocked session that opened this socket still valid?
     session_live: Callable[[], bool] = lambda: True
     #: Stop the voice turns this thread is waiting on: every one that has not
     #: started yet is cancelled, the running one is aborted. May take
-    #: ``keep_partial`` (contracts §B.1: True = an interruption, the spoken
+    #: ``keep_partial`` (True = an interruption, the spoken
     #: prefix is persisted and its row id returned; False = a merge, nothing).
     abort: Callable[..., Awaitable[str | None]] | None = None
     #: Remove a user row this session submitted (turn merge, undo).
@@ -172,8 +172,8 @@ class VoiceHost:
     #: once per ``TOUCH_EVERY_S``, so a drive longer than the idle lock does
     #: not lock the session mid-sentence.
     touch: Callable[[], None] | None = None
-    #: ``note_heard(thread_id, message_id, *, heard_upto, heard_text, unheard_text) -> bool``
-    #: (contracts §B.1): stamp how much of a reply was heard; False = unknown id.
+    #: ``note_heard(thread_id, message_id, *, heard_upto, heard_text, unheard_text) -> bool``:
+    #: stamp how much of a reply was heard; False = unknown id.
     note_heard: Callable[..., Awaitable[bool]] | None = None
 
 
@@ -192,11 +192,11 @@ TURN_TIMEOUT_S = 120.0
 #: deciding the reply had nothing to say out loud.
 NOTHING_SPOKEN_GRACE_S = 1.0
 #: The unlocked session is re-checked at least this often, even when the
-#: socket is silent (paused) — review M7.
+#: socket is silent (paused).
 LIVE_CHECK_S = 15.0
 #: A client that pings and then goes silent this long is gone (half-open).
 DEAD_AFTER_S = 30.0
-#: A duck (possible barge-in) that never turns into a verdict is undone (SPEC §4.6).
+#: A duck (possible barge-in) that never turns into a verdict is undone.
 DUCK_MAX_S = 4.0
 #: A reply paused this long resumes from the start of its sentence (``resume {rewind}``).
 REWIND_AFTER_S = 0.8
@@ -206,17 +206,17 @@ FALSE_END_S = 1.0
 PARTIAL_MIN_GAP_S = 0.5
 #: ``quiet_check`` is answered at most once per this long (C.3).
 QUIET_CHECK_EVERY_S = 60.0
-#: Idle-touch policy (SPEC §5.6): an attached chat with the mic enabled and a
+#: Idle-touch policy: an attached chat with the mic enabled and a
 #: client frame (pings count) younger than this slides the idle window.
 IDLE_TOUCH_FRESH_S = 10.0
 #: Close code for a voice chat the server ended because nothing was said either way
-#: for ``rt.quiet_max_s`` (FR-hardening L3). Not a network drop: the client stops and
-#: does not reconnect (Amendment FINAL-FIX-2).
+#: for ``rt.quiet_max_s``. Not a network drop: the client stops and
+#: does not reconnect.
 QUIET_CLOSE = 4002
 QUIET_REASON = "quiet"
-#: A backchannel line plays at −6 dB (SPEC §4.7).
+#: A backchannel line plays at −6 dB.
 BACKCHANNEL_GAIN = 0.5
-#: The echo verdict applies only while audio is actually playing (Amendment T4-3):
+#: The echo verdict applies only while audio is actually playing:
 #: speaking, or within this long of the last reply audio stopping.
 ECHO_PLAYING_GRACE_S = 1.0
 #: A tick partial (speech still going over a reply) confirms a REAL interruption
@@ -226,39 +226,39 @@ TICK_MIN_WORDS = 3
 #: While speech runs over a reply the tail is re-read this often (captions alone:
 #: the STT's own 1 s). Natural interruptions rarely pause ≥ 0.25 s in their first
 #: second ("Wait, stop, that's…" has one 0.13 s gap), so the word verdict comes
-#: from these ticks, not from a probe: onset → `barge_in` ≤ 1.0 s (SPEC §12).
+#: from these ticks, not from a probe: onset → `barge_in` ≤ 1.0 s.
 TICK_OVER_REPLY_S = 0.5
-#: Sustained speech before the server ducks a reply, by output path (SPEC §4.6
-#: layer 2, §13 C5): the server's own audio is reversible (paused, resumed), so
+#: Sustained speech before the server ducks a reply, by output path (
+#: the server's own audio is reversible (paused, resumed), so
 #: 0.25 s; the phone's voice has no echo reference over a car kit and cannot be
 #: paused, so 0.6 s (and the duck is only informational there).
 SERVER_AUDIO_BARGE_IN_S = 0.25
 PHONE_VOICE_BARGE_IN_S = 0.6
-#: Silero margin while our own voice may reach the mic (SPEC §4.6 layer 2).
+#: Silero margin while our own voice may reach the mic.
 SPEAKING_VAD_THRESHOLD = 0.65
 #: Per-seq bookkeeping (heard map, seq → reply id/text) kept for this many pieces;
-#: hours of chat must not grow it without bound (review-T3s2 #10).
+#: hours of chat must not grow it without bound.
 SEQ_KEEP = 256
 #: Reply streams remembered (sentence state, provisional → row ids).
 REPLIES_KEEP = 64
 #: A stored row whose content starts with a streaming reply's first characters is that reply.
 HEAD_CHARS = 80
-#: The uplink audio queue is bounded in BYTES (contracts §C.2, A11): 2 s of 16 kHz PCM.
+#: The uplink audio queue is bounded in BYTES: 2 s of 16 kHz PCM.
 AUDIO_QUEUE_BYTES = 64_000
 #: While replayed uplink audio (the client's ring after a reconnect, flags bit1) is queued
-#: the queue's bound is this instead (review-T3s4 #8): a replay is a burst by design and a
+#: the queue's bound is this instead: a replay is a burst by design and a
 #: dropped piece of it is a lost utterance; the client's ring is ≤ 320 KB (10 s of PCM16,
 #: 30 s of Opus). Live audio is dropped at once otherwise (the CPU is behind).
 REPLAY_QUEUE_BYTES = 512_000
-#: Control-frame budget (L9): a bucket of RATE_BURST frames refilled at RATE_PER_S.
+#: Control-frame budget: a bucket of RATE_BURST frames refilled at RATE_PER_S.
 RATE_BURST = 40
 RATE_PER_S = 10.0
-#: `ping` has its own bucket (review-T3s4 #9): a burst of control frames must never cost
+#: `ping` has its own bucket: a burst of control frames must never cost
 #: the heartbeat its `pong` (the client counts unanswered pings toward "the link is dead");
 #: the client pings every 2 s, so 10 then 2/s still bounds a flood.
 PING_BURST = 10
 PING_PER_S = 2.0
-#: `start.after_partial` entries kept (review-T3s4 #9) and the longest message id accepted.
+#: `start.after_partial` entries kept and the longest message id accepted.
 AFTER_PARTIAL_KEEP = 8
 ID_MAX_CHARS = 64
 #: A JSON control frame longer than this is not parsed (a `start` is < 2 KB): it is a
@@ -267,14 +267,14 @@ CONTROL_MAX_CHARS = 16_384
 #: A `typed` frame's text (C.3, 1.2.0): the same bound as a spoken utterance.
 TYPED_MAX_CHARS = MAX_UTTERANCE_CHARS
 #: After a `barge_in` the client sends one exact `heard` for the new gen at
-#: once; the session waits at most this long for it before `note_heard`
-#: (SPEC §4.8, hardening L7); past that the last periodic `heard` is used.
+#: once; the session waits at most this long for it before `note_heard`;
+#: past that the last periodic `heard` is used.
 HEARD_WAIT_S = 1.5
 #: A periodic `heard` older than this is not trusted as "where they were".
 HEARD_STALE_S = 3.0
 #: A deferred note (the row had no id yet) is dropped after this long.
 DEFERRED_NOTE_S = 30.0
-#: `replay_last` / "say that again" (SPEC §4.6 item 4, C.3): the last reply (and the
+#: `replay_last` / "say that again" (C.3): the last reply (and the
 #: last cut) stays replayable this long after its last piece was said.
 REPLAY_KEEP_S = 120.0
 #: The last reply's synthesised audio kept for an instant replay, at most this many
@@ -289,7 +289,7 @@ REPLAY_CHUNK_S = 0.5
 #: A listener at least this far into the cut piece heard it: a continue starts at the next.
 REPLAY_HEARD_FRACTION = 0.95
 #: The whole utterance, fillers aside, is one of these: say the last reply again
-#: without a turn (SPEC §4.6 item 4; "while listening" — never over a reply).
+#: without a turn ("while listening" — never over a reply).
 REPLAY_COMMANDS = frozenset({
     "say that again", "say it again", "say again", "say that one more time",
     "repeat that", "repeat it", "repeat", "repeat that again",
@@ -297,7 +297,7 @@ REPLAY_COMMANDS = frozenset({
     "could you say that again", "come again", "what did you say", "pardon", "pardon me",
     "one more time",
 })
-#: ... or only its last sentence (review-T3s4 #11: "the last part" replayed the whole reply).
+#: ... or only its last sentence.
 REPLAY_LAST_COMMANDS = frozenset({
     "repeat the last part", "repeat the last bit", "repeat the last sentence",
     "say the last part again", "say the last bit again", "say the last sentence again",
@@ -307,7 +307,7 @@ REPLAY_LAST_COMMANDS = frozenset({
 #: Words a replay command may carry around it ("sorry, say that again please").
 REPLAY_FILLERS = frozenset({"um", "uh", "erm", "er", "hmm", "oh", "please", "sorry", "hey",
                             "so", "just", "okay", "ok"})
-#: Send-ahead pacing on a v3 socket (T3s4): reply audio goes out at most this many
+#: Send-ahead pacing on a v3 socket: reply audio goes out at most this many
 #: seconds ahead of real-time playback. The engine makes speech 3-10x faster than it
 #: plays; unpaced, a whole reply's audio sat in the socket's buffers, so on a slow link
 #: everything sent after it — the phone voice's `say` frames after a switch to text,
@@ -315,32 +315,32 @@ REPLAY_FILLERS = frozenset({"um", "uh", "erm", "er", "hmm", "oh", "please", "sor
 #: (measured: 3g-weak with a PCM downlink, 400 KB queued, pongs 9-12 s late, the
 #: client's dead-socket rule fired mid-reply).
 SEND_AHEAD_S = 4.0
-#: The lead on a PCM16 downlink (review-T3s4 #7; a client without WebCodecs Opus): the
+#: The lead on a PCM16 downlink (a client without WebCodecs Opus): the
 #: lead's BYTES are what queues pongs and control frames behind audio on a slow link.
 PCM_SEND_AHEAD_S = 1.25
 #: Paced audio goes out in slices of at most this many seconds (an engine that yields a
 #: whole sentence as one chunk — Kokoro — would otherwise put all of it in flight at once).
 PACE_SLICE_S = 0.25
 #: A merge hold with no utterance open and no turn end in progress is stuck after this
-#: long (the speech it waited for is gone): released by the watchdog (review-T3s3 #1(d);
-#: the longest real hold is the addendum window, 3 s × patience, while speech is open).
+#: long (the speech it waited for is gone): released by the watchdog
+#: (the longest real hold is the addendum window, 3 s × patience, while speech is open).
 HOLD_STUCK_S = 4.0
 #: The detector is fed at most this much audio per call (1 s of 16 kHz PCM16).
 FEED_MAX_BYTES = 32_000
 #: A coalesced uplink batch bigger than this (messages or bytes) is decoded in a worker
-#: thread (review-T3s4 #10); live audio (one 100 ms message at a time) stays inline.
+#: thread; live audio (one 100 ms message at a time) stays inline.
 DECODE_INLINE_ITEMS = 4
 DECODE_INLINE_BYTES = 8_000
 #: Frames of the next utterance kept while a turn end reads the stream (≈ 60 s of 32 ms
 #: frames; a turn end takes ≲ 5 s even with a slow gateway abort).
 SINK_BUF_MAX = 2000
-#: Reactions modes (`start.acks`, contracts §C.3).
+#: Reactions modes (`start.acks`).
 ACK_MODES = ("off", "sometimes", "often")
 #: `start.slow_link` values the server reads (`always_phone` = text mode for the session).
 SLOW_LINK_MODES = ("phone", "wait", "text", "always_phone")
 
-#: What the driver hears when a turn ends with nothing to say (H1), and the
-#: "Hang up when quiet" check (experience M9).
+#: What the driver hears when a turn ends with nothing to say, and the
+#: "Hang up when quiet" check.
 NOTICE_LINES = {
     "agent_failed": "Sorry, that didn't go through.",
     "no_speech_in_reply": "Nothing to read out. It's in the chat.",
@@ -367,8 +367,8 @@ class _Reply:
 
     The text is handed to the splitter canonically (:func:`feed_canonical`), so the pieces
     depend on the text alone, never on how the deltas happened to be cut: a resume that
-    splits the stored row or a snapshot whole gets exactly the pieces the listener heard
-    (review-T3s4 #1)."""
+    splits the stored row or a snapshot whole gets exactly the pieces the listener heard.
+    """
     splitter: SentenceSplitter = field(default_factory=SentenceSplitter)
     renderer: RpRenderer = field(default_factory=RpRenderer)
     consumed: int = 0               # = len(text)
@@ -387,7 +387,7 @@ class _Reply:
     text: str = ""                  # the reply's text as received (what the pieces come from)
     pending: str = ""               # received text not handed to the splitter yet (no whitespace after it)
     #: A continue (`replay_last`): pieces whose source span ends at or before this offset were
-    #: heard before the cut and are skipped — by source offset, never by count (review-T3s4 #1).
+    #: heard before the cut and are skipped — by source offset, never by count.
     skip_upto: int | None = None
     #: After a rewrite: words the listener already has that the new text has not confirmed
     #: yet (its splitter needs the whitespace after a sentence): a new piece made of the next
@@ -404,7 +404,7 @@ class _Reply:
 class _ReplyText:
     """A reply's text as this session knows it, kept even while the reply is muted (a
     tap-stop silences the rest of a run that goes on into the chat): `replay_last`
-    continues a cut reply from it, or says a finished one again (SPEC §4.6 item 4)."""
+    continues a cut reply from it, or says a finished one again."""
     text: str = ""
     done: bool = False              # the final content (stream_done / message)
     mid: str | None = None          # the persisted row id, once known
@@ -414,7 +414,7 @@ class _ReplyText:
 
 @dataclass
 class _Say:
-    """One queued spoken piece; ``seq`` is assigned when it is queued (SPEC §5.2)."""
+    """One queued spoken piece; ``seq`` is assigned when it is queued."""
     gen: int
     seq: int
     text: str                       # exactly what the TTS gets / the say frame carries
@@ -425,7 +425,7 @@ class _Say:
     rid: str | None = None          # the reply stream it belongs to
     intent: str | None = None       # ack lines: the intent they answer
     pcm: np.ndarray | None = None   # pre-rendered (acks, notices): no engine call
-    dropped: bool = False           # a rewrite replaced it before its `say` went out (review-T3s4 #5)
+    dropped: bool = False           # a rewrite replaced it before its `say` went out
     say_sent: bool = False          # its `say` is going out / went out: the listener hears it
 
 
@@ -463,13 +463,13 @@ class _Heard:
 class _Utt:
     """One utterance's own state, from its SpeechStart to its end. A turn end that is
     still running (or queued behind the previous one) when the NEXT utterance begins
-    keeps reading ITS utterance — never the new one's freshly reset flags (review-T3s3
-    #1(c): a queued end lost its stop-cut abort and abandoned the cut run without its
+    keeps reading ITS utterance — never the new one's freshly reset flags
+    (a queued end lost its stop-cut abort and abandoned the cut run without its
     spoken prefix)."""
     uid: int = 0
     started_at: float | None = None
     #: began while our voice was playing (None = no SpeechStart seen): only such an
-    #: utterance can be an echo (Amendment T4-3)
+    #: utterance can be an echo
     while_playing: bool | None = None
     interrupted: bool = False       # already cut the reply (a real verdict)
     stop_cut: bool = False          # a tick's stop word cut the reply (the run goes on)
@@ -491,7 +491,7 @@ def _log_task_failure(task: asyncio.Task) -> None:
 
 
 def _platform_facts() -> dict:
-    """C.4 ``metrics.platform_profile`` / ``max_mhz`` (SPEC §4.11: every timing is read
+    """C.4 ``metrics.platform_profile`` / ``max_mhz`` (every timing is read
     beside the power profile it ran in); never raises."""
     try:
         from .power import platform_facts
@@ -556,7 +556,7 @@ def feed_canonical(splitter: SentenceSplitter, pending: str, new: str, *,
     character (each push ends right after it), the tail without whitespace kept back as the
     new ``pending``; ``final`` pushes the tail and flushes. The splitter therefore sees the
     same sequence of prefixes however the text arrived — deltas of any size, a snapshot,
-    the stored row — and its pieces depend on the text alone (review-T3s4 #1: its
+    the stored row — and its pieces depend on the text alone (the splitter's
     first-sentence clause cut fires on a prefix without the full stop, so a reply streamed
     as deltas and the same reply split whole came out as different pieces, and a resume
     that skips ``after_partial.sentences`` pieces lost a sentence). A sentence end is only
@@ -588,7 +588,7 @@ def split_reply(text: str) -> list[Span]:
 def subspans(span: Span, pieces: list[tuple[str, str]]) -> list[Span]:
     """The source span shared out over the role-play pieces of one sentence,
     proportionally to their text, so every spoken piece keeps a source range
-    (Amendment T5-2: ``text`` = the words the engine said, ``source`` = the
+    (``text`` = the words the engine said, ``source`` = the
     markup). One piece = the whole span with its text replaced."""
     n = len(span)
     if len(pieces) <= 1:
@@ -637,7 +637,7 @@ class VoiceSession:
         self.host = host
         self.profile_id = profile_id      # opaque voice id for the TTS engine
         self.bot_id = bot_id
-        # ---- the wire (slice 4, SPEC §5): every frame goes out through the transport
+        # ---- the wire: every frame goes out through the transport
         # (v2 exactly as before without `v=3`); the commit cursor makes a reconnect
         # replay-safe (C.5 #8/#10). Without a transport the session speaks v2.
         self.tr = transport if transport is not None else Transport(
@@ -665,7 +665,7 @@ class VoiceSession:
         #: that ends inside it at or below the stream's committed offset was submitted by an
         #: earlier socket — never submitted twice (C.5 #8, the belt to the cursor answer).
         self._replay_hi: int | None = None
-        # ---- `replay_last` / "say that again" (SPEC §4.6 item 4): the reply texts, the
+        # ---- `replay_last` / "say that again": the reply texts, the
         # last reply said, its audio for an instant replay, and the last cut.
         self._texts: OrderedDict[str, _ReplyText] = OrderedDict()
         self._last_said_rid: str | None = None
@@ -679,7 +679,7 @@ class VoiceSession:
         #: The reply a continue is playing (stream id): when its last piece drains, its row is
         #: noted as heard in full (the cut's note no longer holds).
         self._continued: str | None = None
-        # ---- the realtime pieces (slice 3; every one optional: without a
+        # ---- the realtime pieces (every one optional: without a
         # streaming STT the 2.1 whole-utterance path runs unchanged) ----
         self.rt = rt if rt is not None else (getattr(settings, "rt", None) or RtSettings())
         if sstt is not None and not hasattr(detector, "frame_sink"):
@@ -688,7 +688,7 @@ class VoiceSession:
             # empty and every turn would transcribe to "". Whole-utterance path instead.
             log.info("voice: the turn detector has no frame sink; whole-utterance transcription")
             sstt = None
-        self.sstt = sstt                  # StreamingSTT (C-§B.3), or None
+        self.sstt = sstt                  # StreamingSTT, or None
         self.policy = policy or TurnPolicy(self.rt)
         self.bot_backend = bot_backend
         self.bot_backchannel = bool(bot_backchannel)
@@ -735,7 +735,7 @@ class VoiceSession:
         self._last_quiet_check = float("-inf")
         self._audio_stopped_at = float("-inf")
         self._spec_run = None             # the run handed to the last submit (stale check)
-        #: Thread head as the frames show it (hardening M1): bumps on every persisted
+        #: Thread head as the frames show it: bumps on every persisted
         #: row (`message`, `stream_done`) so a speculation whose thread moved under it
         #: is dropped before DisPatch has to refuse it.
         self._head_id: str | None = None
@@ -768,7 +768,7 @@ class VoiceSession:
 
         self.listening = False
         self.gen = 0                      # bumps on every barge-in
-        self.seq = 0                      # assigned at enqueue (SPEC §5.2)
+        self.seq = 0                      # assigned at enqueue
         self.speaking = False             # audio (or a say) sent and not yet confirmed played
         self.patience = settings.patience
         self.barge_in_enabled = True      # start.barge_in
@@ -782,7 +782,7 @@ class VoiceSession:
         #: Reply frames wait for the client's first `start`: it carries `after_partial`, and
         #: the subscribe snapshot of a reply still streaming is queued BEFORE the receive
         #: loop reads that frame (the client sends it on open). Spoken any earlier, a
-        #: reconnect said the cut reply from its start (measured, T3s4: advisor, stall-5s).
+        #: reconnect said the cut reply from its start (measured, advisor, stall-5s).
         self._started = asyncio.Event()
         self._replies: dict[str, _Reply] = {}
         #: Reply texts that did not extend what was received (`_apply_rewrite`), in order.
@@ -798,7 +798,7 @@ class VoiceSession:
         self._last_live_check = 0.0
         self._closed = False
         self._last_touch = float("-inf")
-        #: The last utterance or reply sentence (the quiet backstop, FR-hardening L3).
+        #: The last utterance or reply sentence (the quiet backstop).
         self._last_exchange = clock()
         self._tts_busy = False            # the TTS worker is on a sentence
         self._client_drained = True       # last playback_done matched our gen
@@ -813,15 +813,15 @@ class VoiceSession:
         #: end of every utterance in its frame sink (a ``None`` frame, under its lock, in
         #: order with the frames): from that mark until the turn end that owns it has read
         #: the stream (``final()``) and reset it, the next utterance's frames wait here and
-        #: then go into the fresh stream — never lost, never filed under the previous turn
-        #: (review-T3s3 #2). ``None`` items in the buffer are later utterances' end marks.
+        #: then go into the fresh stream — never lost, never filed under the previous turn.
+        #: ``None`` items in the buffer are later utterances' end marks.
         self._sink_lock = threading.Lock()
         self._sink_pending = 0
         self._sink_buf: deque = deque()
         if self.sstt is not None:
             # Probe mode: the detector hands every utterance frame to the
             # streaming STT and emits Pause/Resumed at the (learned) marks; the
-            # session decides (SPEC §4.1). A detector without the attributes
+            # session decides. A detector without the attributes
             # (a scripted double) simply keeps emitting TurnEnd.
             cfg = detector.ep.cfg
             if hasattr(cfg, "probe_events"):
@@ -843,20 +843,20 @@ class VoiceSession:
         self._hold = False                # held while the driver is mid-resume
         self._last_submit: tuple[str, str | None] | None = None   # (text, msg id)
         self._await_user_id: str | None = None   # ignore replies until this row echoes
-        # soft barge-in (H3)
+        # soft barge-in
         self._duck = False
         self._duck_at = 0.0
         #: The duck is informational (the phone's own voice is the output: it cannot
         #: pause and keeps speaking, so the server neither holds `say` frames nor
-        #: rewinds; feasibility H4).
+        #: rewinds).
         self._duck_informational = False
-        # turn tracking (H1, M3, M4, undo, cancel)
+        # turn tracking (undo, cancel)
         self._turns: deque[_Turn] = deque(maxlen=16)   # submitted, not started yet
         self._owner: _Turn | str | None = None   # whose run the reply frames are from
         self._current: _Turn | None = None
         self._turn_tasks: set[asyncio.Task] = set()
         self._echoed_ids: deque[str] = deque(maxlen=16)
-        # acknowledgements (SPEC §6.2)
+        # acknowledgements
         self._turn_acks: TurnAcks | None = None
         self._ack_task: asyncio.Task | None = None
         self._ack_earcon_done = False
@@ -864,11 +864,11 @@ class VoiceSession:
         self._last_turn_at: float | None = None
         self._last_acked = False
         self._ack_metrics: dict = {}
-        # heard tracking (SPEC §4.8)
+        # heard tracking
         self.heard = HeardMap()
         #: The GPU rig's reply engine (host/engines/rig_tts.py) when one is in play, else
         #: None: cancel{gen} before the host abort, pause/resume with the duck, credit
-        #: from `heard`, and its word timings for the heard map (ADDON-ENGINE §4).
+        #: from `heard`, and its word timings for the heard map.
         self.rig = rig
         if rig is not None and callable(getattr(rig, "words_for", None)):
             self.heard.words_of = rig.words_for
@@ -876,11 +876,11 @@ class VoiceSession:
         self._heard_fut: asyncio.Future | None = None
         self._heard_gen: int | None = None
         #: The exact post-barge_in `heard` may land after the fallback position was
-        #: used: kept reachable until the refine window closes (review-T3s2 #4).
+        #: used: kept reachable until the refine window closes.
         self._refine_fut: asyncio.Future | None = None
         #: The gen and reply stream id of the reply the last interruption cut: a
         #: periodic `heard` counts as its position only when it names that reply
-        #: (review-T3s2 #2 — never the previous reply's words).
+        #: (never the previous reply's words).
         self._cut_gen: int | None = None
         self._cut_rid: str | None = None
         self._cut_at_seq: int | None = None
@@ -932,8 +932,8 @@ class VoiceSession:
         await self.send({"type": "error", "code": code, "message": message})
 
     def _idle_state(self) -> str:
-        """The state to report when nothing just changed: a re-sent ``start``
-        (amendment B4), an empty transcript, an echo. A turn still waiting on
+        """The state to report when nothing just changed: a re-sent ``start``,
+        an empty transcript, an echo. A turn still waiting on
         its answer stays ``thinking`` — reporting ``listening`` there made the
         client drop its Thinking counter and cancel affordance mid-turn."""
         if self.speaking:
@@ -1049,7 +1049,7 @@ class VoiceSession:
                 # Not an extension of what this reply received: a rewrite (the advisor's
                 # provider fallback, a sanitised text, a gateway buffer that changed what
                 # it sent; the final content differing from the deltas). Speaking
-                # `full[consumed:]` spliced two texts mid-word (review-T3s4 #5): the frames
+                # `full[consumed:]` spliced two texts mid-word: the frames
                 # worker re-splits it and compares the spoken pieces (`_apply_rewrite`).
                 self._rewrites.append((rid, full, final, message_id))
                 return []
@@ -1095,7 +1095,7 @@ class VoiceSession:
             if not mid:
                 return []
             if f.get("replace"):
-                # The subscribe snapshot (A5): the full text so far. A reply that was
+                # The subscribe snapshot: the full text so far. A reply that was
                 # waiting as "late" is caught up by it, so its next deltas count again.
                 late = self._replies.get(mid)
                 if late is not None and late.late:
@@ -1117,7 +1117,7 @@ class VoiceSession:
             return []
         mid = msg.get("id")
         if (msg.get("metadata") or {}).get("voice_heard"):
-            # The H3 partial row of a reply this session cut (the spoken prefix,
+            # The partial row of a reply this session cut (the spoken prefix,
             # persisted by abort_turn): it was heard already, never re-spoken.
             self._mute_frame(f)
             return []
@@ -1157,7 +1157,7 @@ class VoiceSession:
         """A run began on this thread. It belongs to the oldest voice turn of
         ours whose row has echoed and that has not started — except a turn we
         abandoned and had the host cancel: a `started` that arrived AFTER that
-        cancel cannot be its run (review M3/M4: no double answers)."""
+        cancel cannot be its run (no double answers)."""
         while self._turns:
             t = self._turns[0]
             if not t.echoed:
@@ -1196,7 +1196,7 @@ class VoiceSession:
         await self._turn_failed(t, "agent_failed", detail)
 
     async def _turn_failed(self, t: _Turn | None, reason: str, detail: str | None = None) -> None:
-        """turn_error + a short spoken line + back to listening (H1)."""
+        """turn_error + a short spoken line + back to listening."""
         if t is not None:
             if t.closed:
                 return
@@ -1357,7 +1357,7 @@ class VoiceSession:
             if (t in ("message", "stream_done") and isinstance(msg.get("id"), str) and msg["id"]
                     and msg["id"] != self._head_id):
                 # A persisted row: the thread head moved (a typed message, a reply
-                # landing). A speculative prompt built before it is stale (M1).
+                # landing). A speculative prompt built before it is stale.
                 self._head_id = msg["id"]
                 self._head_moves += 1
             if t == "message" and msg.get("role") == "user":
@@ -1415,7 +1415,7 @@ class VoiceSession:
 
     def _on_progress(self, f: dict) -> None:
         """A gateway tool call (`progress {item.kind: "tool"}`): one spoken
-        status per distinct tool, ≤ 2 per turn (SPEC §6.2, experience M10)."""
+        status per distinct tool, ≤ 2 per turn."""
         item = f.get("item") or {}
         if not isinstance(item, dict) or item.get("kind") != "tool":
             return
@@ -1443,7 +1443,7 @@ class VoiceSession:
             await self.state("listening" if self.listening else "paused")
 
     def _render_pieces(self, r: _Reply, span: Span) -> list[tuple[Span, str, str]]:
-        """A sentence span → its spoken pieces ``(source sub-span, role, words)``: T5's speech
+        """A sentence span → its spoken pieces ``(source sub-span, role, words)``: the speech
         text, then the role-play renderer (stateful per reply: call in order). Empty when the
         sentence has nothing to say."""
         spoken = normalise(span.text, tags_ok=self.tags_ok)
@@ -1494,7 +1494,7 @@ class VoiceSession:
                     self._after_partial.pop(skip_key, None)
                 skip = True
             else:
-                # a continue: heard before the cut (by source offset, review-T3s4 #1)
+                # a continue: heard before the cut (by source offset)
                 skip = r.skip_upto is not None and piece_span.end <= r.skip_upto
             if skip:
                 r.skipped += 1
@@ -1505,7 +1505,7 @@ class VoiceSession:
             seq = self.seq
             # Every piece of one reply is noted under its STREAM id, so the heard map
             # sees the whole reply even when the stream's provisional id turns into
-            # the row id mid-reply (review-T3s2 #3); `_persisted_id` translates at use.
+            # the row id mid-reply; `_persisted_id` translates at use.
             self.heard.note(seq, message_id=rid, span=piece_span, audio_ms=0)
             self._remember_seq(seq, rid)
             r.last_seq = seq
@@ -1535,7 +1535,7 @@ class VoiceSession:
 
     async def _apply_rewrite(self, rid: str, full: str, final: bool, message_id: str | None) -> int:
         """A reply whose text was REWRITTEN (`stream_chunk {replace}` or the final content
-        not extending what was received; review-T3s4 #5). The new text is split from scratch,
+        not extending what was received). The new text is split from scratch,
         exactly as a fresh stream of it would be, and lined up with what this reply already
         has by its SPOKEN WORDS — a change of markup or whitespace (a directive, a link's URL,
         a stripped row) changes nothing audible, even where it moves a sentence boundary:
@@ -1660,7 +1660,7 @@ class VoiceSession:
                 self._seq_rid.pop(p.seq, None)
 
     def _remember_seq(self, seq: int, rid: str | None) -> None:
-        """Per-seq bookkeeping, bounded (SEQ_KEEP pieces; review-T3s2 #10)."""
+        """Per-seq bookkeeping, bounded (SEQ_KEEP pieces)."""
         if rid is not None:
             self._seq_rid[seq] = rid
         self._seqs_noted.append(seq)
@@ -1679,7 +1679,7 @@ class VoiceSession:
     async def _maybe_say_end(self, rid: str) -> None:
         """`say_end {gen, message_id, last_seq}` once the reply is complete and
         its last sentence's `say` went out (C.4) — and, with server audio, after
-        that sentence's last audio message (Amendment T8-1: the player's `end` and
+        that sentence's last audio message (the player's `end` and
         the phone voice's `final` rely on that order). A reply whose last piece is
         still being sent gets it from `_stream_sentence` when the piece ends."""
         r = self._replies.get(rid)
@@ -1709,7 +1709,7 @@ class VoiceSession:
         policy's hold, the addendum), or someone is talking over the server's
         audio (the duck). A duck over the PHONE's voice holds nothing: the phone
         keeps speaking what it has, and starving it of the next `say` would only
-        put gaps into its own echo (feasibility H4)."""
+        put gaps into its own echo."""
         return ((self._hold or (self._duck and not self._duck_informational))
                 or self.clock() < self._merge_until)
 
@@ -1742,7 +1742,7 @@ class VoiceSession:
             await asyncio.sleep(min(0.05, ahead - lead))
         if gen != self.gen or self._closed:
             # Dropped while waiting (a barge-in, the hang-up): this piece is never sent, so
-            # it never counts as audio the client is playing (review-T3s4 #2).
+            # it never counts as audio the client is playing.
             return False
         if self._pace_t0 is None:                 # a barge-in reset the clock meanwhile
             self._pace_t0, self._pace_sent = time.monotonic(), 0.0
@@ -1751,7 +1751,7 @@ class VoiceSession:
 
     def _send_ahead_now(self) -> float:
         """The send-ahead lead for the next piece: ``send_ahead_s`` (4 s), but at most
-        PCM_SEND_AHEAD_S on a PCM16 downlink (review-T3s4 #7): 384 kbps of PCM keeps the
+        PCM_SEND_AHEAD_S on a PCM16 downlink: 384 kbps of PCM keeps the
         bytes of the whole lead in flight, and on an EDGE-class link 4 s of it is ~13 s of
         airtime — every `pong`, `say` and `barge_in` queued behind it and the client's
         dead-socket rule fired mid-reply. 1.25 s (+ one 0.25 s slice) is ≈ 72 KB."""
@@ -1798,8 +1798,8 @@ class VoiceSession:
         """The listener can hear a reply sentence: its first audio went out (server
         audio — the `say` precedes it by the engine's first-chunk time, during which
         nothing is audible), or its `say` went out (the phone's voice reads it at
-        once). From here the turn can no longer be merged with an addendum (SPEC
-        §4.3: once a sentence plays, more speech is an interruption), and it was a
+        once). From here the turn can no longer be merged with an addendum (once
+        a sentence plays, more speech is an interruption), and it was a
         clean turn for the learned endpointing (a false end would have merged before)."""
         t = self._owner if isinstance(self._owner, _Turn) else self._current
         if t is None or t.said:
@@ -1825,8 +1825,8 @@ class VoiceSession:
         """Synthesise ``item.text`` and ship every chunk as it is produced.
 
         Synthesis starts AT ONCE, even while playback is held (merge window,
-        duck): only the sending waits (review M1); the ``say`` frame goes out
-        the instant the hold releases (SPEC §5.2), before the first audio.
+        duck): only the sending waits; the ``say`` frame goes out
+        the instant the hold releases, before the first audio.
         Returns False when the engine failed before any audio."""
         loop = asyncio.get_running_loop()
         q: asyncio.Queue = asyncio.Queue()
@@ -1946,7 +1946,7 @@ class VoiceSession:
                 if parts and complete[0]:
                     self._keep_pcm(item, parts)
         if n:
-            # v3: the sentence's padded tail + `audio_end` (Amendment T6-2), before the
+            # v3: the sentence's padded tail + `audio_end`, before the
             # next sentence's `say`; a no-op on v2 and for a gen a barge-in dropped.
             await self.tr.end_sentence(kind=kind, gen=gen, seq=item.seq)
         if said and kind == "reply" and item.rid:
@@ -2078,7 +2078,7 @@ class VoiceSession:
                 await self.state(self._idle_state())
 
     def _interrupt_metrics(self) -> dict:
-        """What an interruption cost (review-T3s2 #9, re-measured per review-T3s3 #8):
+        """What an interruption cost:
         ``cut_settle_ms`` = the `barge_in` that cut a reply → its note settled (the abort,
         ≤ 1.5 s on a gateway bot, then the wait for the exact `heard`, ≤ 1.5 s), and
         ``interrupt_to_submit_ms`` = the end of the words that cut it (`eot`) → their
@@ -2158,7 +2158,7 @@ class VoiceSession:
             self._ack_task = None
 
     def _start_turn_acks(self, text: str, t0: float) -> None:
-        """The ack plan for the turn just sent (T5's pure gate, SPEC §6.2)."""
+        """The ack plan for the turn just sent (the pure gate)."""
         self._cancel_ack_task()
         self._ack_earcon_done = False
         kit = self.acks
@@ -2204,7 +2204,7 @@ class VoiceSession:
     def _listener_talking(self) -> bool:
         """The listener is talking now — an utterance confirmed since the last `eot` and
         still open — or a merge hold waits for more of their turn: no acknowledgement,
-        wait or tool line may play over them (review-T3s3 #3: a premature end at a comma
+        wait or tool line may play over them (a premature end at a comma
         acked 0.6 s into the listener's second clause)."""
         if self._hold:
             return True
@@ -2236,8 +2236,8 @@ class VoiceSession:
             # but none can play: this voice's lines are not rendered yet (the
             # render-in window of a new voice), are too long for the time left, or
             # there are no lines at all (the pools or the queue are unavailable).
-            # The earcon stands in (SPEC §6.2, §10). A Reactions roll that SKIPPED
-            # sends nothing (review-T3s2 #5: one rendered line elsewhere in the voice
+            # The earcon stands in. A Reactions roll that SKIPPED
+            # sends nothing (one rendered line elsewhere in the voice
             # no longer silences the gate, and a skip is never an earcon).
             self._ack_earcon_done = True
             self._last_acked = False
@@ -2268,7 +2268,7 @@ class VoiceSession:
         if mode == "text":
             if kind == "ack":
                 # The earcon: nothing was spoken, so nothing can echo — the line never
-                # goes into `_recent_said` (review-T3s2 #6: a user who then says
+                # goes into `_recent_said` (a user who then says
                 # "let me think" must not be dropped as our echo).
                 await self.send({"type": "ack"})
             else:
@@ -2319,15 +2319,15 @@ class VoiceSession:
         return self._mode_next == "text" or self._local_speaking
 
     def _apply_threshold(self) -> None:
-        """Layer 2 of the barge-in (SPEC §4.6, §13 C5), set while our own voice may
+        """Layer 2 of the barge-in, set while our own voice may
         reach the mic — a reply playing (server audio or the phone's voice) or the
         uplink's ``local_speaking`` flag: the sustained speech that counts as the
         driver talking over it is 0.25 s with server audio (the duck is reversible)
         and 0.6 s while the phone's voice speaks (no echo reference, no pause), and
         the Silero margin is 0.65. Otherwise the configured values."""
         cfg = self.detector.ep.cfg
-        # An acknowledgement, notice or backchannel clip counts too (SPEC §6.2: playback
-        # counts as speaking for the barge-in threshold; review-T3s2 #10).
+        # An acknowledgement, notice or backchannel clip counts too (playback
+        # counts as speaking for the barge-in threshold).
         ours = self.speaking or self._local_speaking or self.clock() < self._line_until
         if ours:
             cfg.min_speech_s = (PHONE_VOICE_BARGE_IN_S if self._phone_voice_out()
@@ -2350,12 +2350,12 @@ class VoiceSession:
         self.gen += 1
         self._stop_tts.set()
         if self.rig is not None:
-            # cancel{gen} to the rig first (L8 order: before abort_turn / Speculator.start).
+            # cancel{gen} to the rig first (order matters: before abort_turn / Speculator.start).
             self.rig.cancel_gen(self.gen - 1)
         self._duck = False
         # The client flushes everything older than the new gen (C.4 `barge_in`): nothing it
         # holds is playing any more, so the send-ahead clock starts over at the next audio
-        # (review-T3s4 #2: the reply after a tap waited 1.4-4.4 s for discarded audio).
+        # (the reply after a tap waited 1.4-4.4 s for discarded audio).
         self._pace_t0 = None
         for r in self._replies.values():
             r.muted = True
@@ -2364,7 +2364,7 @@ class VoiceSession:
             self._say_q.get_nowait()
         self._set_speaking(False)
         # Audio of the cut gens that is still pending (never sent) is forgotten, and
-        # whatever the engine still produces for them is dropped (Amendment T6-4).
+        # whatever the engine still produces for them is dropped.
         await self.tr.drop_older_gens(self.gen)
         await self.send({"type": "barge_in", "gen": self.gen})
         do_abort = (by_user_voice and self.settings.barge_abort_turn) if abort is None else abort
@@ -2373,11 +2373,11 @@ class VoiceSession:
         return None
 
     async def _set_duck(self, on: bool) -> None:
-        """Soft barge-in (H3). ``on``: someone may be talking over the reply —
+        """Soft barge-in. ``on``: someone may be talking over the reply —
         hold further audio and ask the client to duck/pause playback. Nothing
         is cancelled until the words prove it was not our own echo.
         With the phone voice (text mode) it is informational: the phone keeps
-        speaking and cancels only on `barge_in` (feasibility H4)."""
+        speaking and cancels only on `barge_in`."""
         if self._duck == on:
             return
         self._duck = on
@@ -2393,10 +2393,10 @@ class VoiceSession:
     async def _resume_reply(self, *, why: str = "") -> None:
         """A false interruption (echo, backchannel, noise, the timeout): end the
         duck and continue the PAUSED reply — ``resume {gen, rewind}`` rewinds
-        the sentence when the pause lasted > 0.8 s (experience M3). Nothing to
+        the sentence when the pause lasted > 0.8 s. Nothing to
         resume when no reply was playing (a plain ``duck off`` then). Over the
         phone's voice nothing was paused: ``rewind`` is never set there, so the
-        phone never re-speaks a sentence because the mic heard it (H4)."""
+        phone never re-speaks a sentence because the mic heard it."""
         if not self._duck:
             return
         paused_s = self.clock() - self._duck_at
@@ -2424,7 +2424,7 @@ class VoiceSession:
     async def _decode_batch(self, items: list[bytes]) -> list:
         """Decode a coalesced batch. A replay burst of Opus is ~1,500 packets (≈ 0.1 s of
         CPU, more under the cap): decoded in a worker thread, never on DisPatch's event
-        loop (review-T3s4 #10). A live message or two (≈ 0.3 ms each) stays inline."""
+        loop. A live message or two (≈ 0.3 ms each) stays inline."""
         if len(items) > DECODE_INLINE_ITEMS or sum(len(b) for b in items) > DECODE_INLINE_BYTES:
             return await asyncio.to_thread(lambda: [self._decode_up(b) for b in items])
         return [self._decode_up(b) for b in items]
@@ -2491,7 +2491,7 @@ class VoiceSession:
         # v3, the received-sample count on v2). Each ≤ 1 s piece is fed with the offset
         # just past it, and `_pos` follows the piece being fed while its events are acted
         # on: `eot.upto`, the commit cursor and the open mark come from the detector's own
-        # position, never from the end of a coalesced batch (review-T3s4 #3: a replay
+        # position, never from the end of a coalesced batch (a replay
         # burst of 30 s put them seconds late and the C.5 #8 belt then dropped a real
         # second utterance). The batch end is restored on the way out.
         end = self._pos
@@ -2505,7 +2505,7 @@ class VoiceSession:
                 self._pos = at
                 # ≤ 1 s of audio per call: the detector holds its lock for the whole call and
                 # the decision calls (end_turn, reprobe) take it on the event loop — a 30 s
-                # replay burst in one call stalled the loop (review-T3s3 #13).
+                # replay burst in one call stalled the loop.
                 if self._feed_takes_end:
                     events = await asyncio.to_thread(self.detector.feed, piece, end=at)
                 else:
@@ -2687,7 +2687,7 @@ class VoiceSession:
 
     def _mergeable(self, prev: _Turn | None, *, onset: float | None = None) -> bool:
         """Can ``prev`` still take an addendum: sent, answer not failed, nothing of
-        its reply audible yet (SPEC §4.3: once a sentence plays it is an interruption)
+        its reply audible yet (once a sentence plays it is an interruption)
         — judged at the speech ``onset`` when known: a reply that became audible only
         after the driver had started talking did not interrupt them."""
         if prev is None or self._last_submit is None or prev.abandoned or prev.failed:
@@ -2698,7 +2698,7 @@ class VoiceSession:
 
     def _addendum_open(self, now: float, prev: _Turn | None, *, onset: float | None = None) -> bool:
         """The "oh, and…" window: within ``rt.addendum_s`` × patience of the previous
-        transcript while nothing of its reply was heard (experience H1)."""
+        transcript while nothing of its reply was heard."""
         if not self._mergeable(prev, onset=onset) or self.sstt is None:
             return False
         return now - prev.at < self.rt.addendum_s * max(0.1, self.patience)
@@ -2706,7 +2706,7 @@ class VoiceSession:
     def _playing_now(self, now: float) -> bool:
         """Our voice is actually playing (or stopped a moment ago) — server audio,
         or the phone's voice per the uplink flag: the only time the echo verdict is
-        trusted (Amendment T4-3)."""
+        trusted."""
         return (self.speaking or self._local_speaking
                 or (now - self._audio_stopped_at) < ECHO_PLAYING_GRACE_S
                 or (now - self._line_until) < ECHO_PLAYING_GRACE_S)   # an ack/notice/backchannel clip
@@ -2718,7 +2718,7 @@ class VoiceSession:
         sentences the speaker has not reached yet. With a fresh `heard` of this gen:
         the piece the listener is at and its two neighbours; without one: every piece
         of this gen said since the client last drained (at most six). Plus the last
-        two said (Amendment T4-3's default)."""
+        two said."""
         out: list[str] = []
 
         def add(t: str | None) -> None:
@@ -2744,12 +2744,12 @@ class VoiceSession:
     async def _on_speech_start(self) -> None:
         now = self.clock()
         # A new utterance: its own state object. A turn end still running for the
-        # previous one keeps that one's object (review-T3s3 #1(c)).
+        # previous one keeps that one's object.
         self._utt_seq += 1
         self._utt = _Utt(self._utt_seq, started_at=now, while_playing=self._playing_now(now),
                          over_reply=self._talking() or self._playing_now(now))
         self._interrupt_at = None             # a metric left over from an utterance that never became a turn
-        self.bc_gate.new_turn()               # ≤ 3 backchannels per utterance (SPEC §4.7)
+        self.bc_gate.new_turn()               # ≤ 3 backchannels per utterance
         prev = self._current
         if self._ending:
             # The utterance before this one is being turned into a turn right now
@@ -2814,7 +2814,7 @@ class VoiceSession:
             return
         # Words that ran over our voice: the same verdict as at a pause (echo,
         # backchannel, stop or real — classify_interruption, the echo rule only
-        # for an utterance that began while our voice played; Amendment T4-3).
+        # for an utterance that began while our voice played).
         cut = (self._duck or self._talking()) and not merging
         if ((cut or self._utt_while_playing) and not merging
                 and await self._consumed_over_reply(text, self._speech_s_of(ev), self.clock(),
@@ -2833,7 +2833,7 @@ class VoiceSession:
             # Abandon the early turn: stop it, mute anything it already said,
             # take its user row back, then send the whole utterance once.
             # A merge persists nothing (keep_partial=False) and writes no
-            # heard note (SPEC §4.8).
+            # heard note.
             await self.barge_in(by_user_voice=False, abort=False)
             await self._abandon(prev, abort=True)
             if prev_id and self.host.retract:
@@ -2845,7 +2845,7 @@ class VoiceSession:
             await self._interrupt(prev, by_user_voice=True, abort=self.settings.barge_abort_turn)
             self._after_barge_in = True
         elif prev is not None and not prev.closed:
-            # Speech while still waiting on the last answer (review M4): the
+            # Speech while still waiting on the last answer: the
             # new question replaces it — never two answers back to back.
             await self._abandon(prev, abort=True)
         self._hold = False
@@ -2896,7 +2896,7 @@ class VoiceSession:
 
     def _utterance_start(self) -> int:
         """The uplink offset where the open utterance started (pre-roll included): what
-        a reconnect must replay from if the socket drops mid-utterance (Amendment T6-1)."""
+        a reconnect must replay from if the socket drops mid-utterance."""
         frames_l = getattr(getattr(self.detector, "ep", None), "_frames", None)
         buf = getattr(self.detector, "_buf", None)
         frames = len(frames_l) if frames_l is not None else 0
@@ -2905,7 +2905,7 @@ class VoiceSession:
         return (self._pos - back) & wire3.U32
 
     def _cursor_open(self, start: int | None = None) -> None:
-        """The open mark (Amendment T6-1) at the utterance's first frame: ``start`` from the
+        """The open mark at the utterance's first frame: ``start`` from the
         detector's SpeechStart when it carries one, else computed from its state now."""
         if self.cursor is not None:
             try:
@@ -2937,7 +2937,7 @@ class VoiceSession:
         """A probe mark inside a pause: Smart Turn (thread A) and the tail
         transcript (thread B) in parallel, then — if speech did not resume
         meanwhile — the interruption verdict when a reply is playing, and the
-        end-of-turn decision (SPEC §4.1, §4.3, §4.6)."""
+        end-of-turn decision."""
         loop = asyncio.get_running_loop()
         turn_fn = self.detector.ep.turn_fn
         rig_turn = getattr(self.sstt, "turn_fn_for", None)
@@ -2970,7 +2970,7 @@ class VoiceSession:
         # Speech over a reply that is playing (or still on its way): the words
         # decide what it was. Not while the turn is a merge candidate (the policy's
         # hold, the "oh, and…" addendum: nothing of the reply was said, so the
-        # words join the turn — SPEC §4.3), and not twice for one utterance.
+        # words join the turn), and not twice for one utterance.
         over_reply = (self._duck or self._talking()) and not self._hold
         if over_reply and not self._interrupted_utt:
             verdict = self._classify(partial.text if partial else "", ev.speech_s, now,
@@ -2979,7 +2979,7 @@ class VoiceSession:
                 await self._false_or_stop(verdict, partial.text if partial else "")
                 return
             # A real interruption: cut the reply and the run FIRST (abort before
-            # Speculator.start, hardening L8), note what was heard; the words
+            # Speculator.start), note what was heard; the words
             # become the next turn through the decision below.
             self._interrupted_utt = True
             self._duck_verdict = True
@@ -3015,7 +3015,7 @@ class VoiceSession:
                   utt: _Utt | None = None, level_db: float | None = None,
                   final: bool = True) -> str:
         """``classify_interruption`` over the last two sentences said, with the
-        echo rule only while audio is playing (Amendment T4-3). No words at all
+        echo rule only while audio is playing. No words at all
         (a cough, road noise) is a false interruption, never a backchannel for
         the two-in-3-s rule. ``utt``: the utterance the words are (its own
         "began while our voice played"; default the open one)."""
@@ -3084,7 +3084,7 @@ class VoiceSession:
         except AttributeError:
             self.detector.reset()
         self._sstt_drop_open()
-        # The open mark (Amendment T6-1) goes with it: a reconnect must never replay
+        # The open mark goes with it: a reconnect must never replay
         # our own echo or a backchannel into the next session as a turn.
         self._cursor_clear()
 
@@ -3188,7 +3188,7 @@ class VoiceSession:
             # Our own bleed so far: the reply resumes at once — but the utterance stays
             # open. A listener who starts by quoting the bot ("Dentist at three? Can we
             # move it?") goes on, and the words at the pause or the end decide; a true
-            # echo is dropped there (review-T3s3 #4: discarding here threw away the turn).
+            # echo is dropped there (discarding here threw away the turn).
             self._duck_verdict = True
             await self._resume_reply(why="echo (tick)")
         elif verdict == "stop" or (verdict == "real" and self._early_stop(partial.text)):
@@ -3226,7 +3226,7 @@ class VoiceSession:
 
     async def _maybe_backchannel(self, ev: Pause, now: float) -> None:
         """A ``listen`` row: one pre-rendered line at −6 dB, ``kind: backchannel``,
-        never bumping ``gen`` (SPEC §4.7) — only with Interrupt-by-talking on,
+        never bumping ``gen`` — only with Interrupt-by-talking on,
         Reactions Often (``start.rt.backchannels``) and the bot opted in, never
         over our own reply, never for the phone voice (its lines are earcons)."""
         if not (self.barge_in_enabled and self.rt_backchannels and self.bot_backchannel):
@@ -3271,7 +3271,7 @@ class VoiceSession:
         Turn ends are serialised (a second utterance that ends while the first is
         still being submitted waits for it, so its merge/replace decision sees the
         turn it follows), and speech that starts while one is in progress holds
-        every reply and joins that turn (the false end, SPEC §4.3). ``utt`` is the
+        every reply and joins that turn (the false end). ``utt`` is the
         ending utterance's own state, taken when its end was decided (the next
         utterance may begin before this end runs). The stream is released exactly
         once per end, after its ``final()`` (or on the way out of a failure), so the
@@ -3304,7 +3304,7 @@ class VoiceSession:
             if not getattr(self.detector, "active", True):
                 # The speech that resumed during the turn end has ended already (its own
                 # turn end, serialised after this one, merged it): nothing left to hold
-                # for — re-arming here held the merged reply for ever (review-T3s3 #1).
+                # for — re-arming here held the merged reply for ever.
                 return
             now = self.clock()
             prev = self._current
@@ -3321,15 +3321,15 @@ class VoiceSession:
 
     async def _spec_drop(self) -> None:
         """A turn end that submits nothing: its speculative run (if any) is discarded and
-        the Speculator's per-turn counters start over (review-T3s3 #9)."""
+        the Speculator's per-turn counters start over."""
         if self.spec is not None:
             with contextlib.suppress(Exception):
                 await self.spec.discard()
             self.spec.new_turn()
 
     async def _spec_start_after(self, abort_task: asyncio.Task | None, text: str):
-        """Speculator.start, but only once a stop-cut run is aborted (hardening L8:
-        abort before the speculative start; the abort itself runs beside ``final()``)."""
+        """Speculator.start, but only once a stop-cut run is aborted (abort
+        before the speculative start; the abort itself runs beside ``final()``)."""
         if abort_task is not None:
             with contextlib.suppress(Exception):
                 await asyncio.shield(abort_task)
@@ -3349,7 +3349,7 @@ class VoiceSession:
         # Speech that resumed while the previous turn end was still being sent is more of
         # that turn — also when it ENDED before that turn end finished (this end was
         # queued behind it): the earlier end cleared the hold before its submit, so the
-        # hold alone would make it a second, replacing question (review-T3s3 #1).
+        # hold alone would make it a second, replacing question.
         merging = ((self._hold or self._resumed_during_end)
                    and self._mergeable(prev, onset=utt.hold_onset))
         if merging:
@@ -3369,12 +3369,12 @@ class VoiceSession:
         if (utt.stop_cut and partial is not None and partial.text
                 and not self._stop_only(partial.text)):
             # More than "stop" was said after a stop cut: the run the cut left going is
-            # aborted — beside final() (review-T3s3 #2: an inline abort of up to 1.5 s
+            # aborted — beside final() (an inline abort of up to 1.5 s
             # was a window for the next words to land in the wrong turn), and always
-            # BEFORE the speculation starts on the new words (L8).
+            # BEFORE the speculation starts on the new words.
             abort_task = asyncio.create_task(self._abort_after_stop_cut(utt))
         if (speculate and partial is not None and partial.text and self._speculation_allowed()
-                and not merging and self._check_live()):     # fail closed first (review-T3s3 #10)
+                and not merging and self._check_live()):     # fail closed first
             spec_task = asyncio.create_task(self._spec_start_after(abort_task, partial.text))
         try:
             try:
@@ -3386,7 +3386,7 @@ class VoiceSession:
                 text = ""
         finally:
             # This end has read its stream: reset it, and the next utterance's frames
-            # that waited go into the fresh one (review-T3s3 #2).
+            # that waited go into the fresh one.
             stream_done()
         text = (text or "").strip()
         if abort_task is not None:
@@ -3446,7 +3446,7 @@ class VoiceSession:
             else:
                 # The thread head moved since the speculative prompt was built (a typed
                 # message, the previous reply landing): pass the head the frames show,
-                # so the Speculator drops the run as stale (hardening M1); unchanged →
+                # so the Speculator drops the run as stale; unchanged →
                 # no claim either way, DisPatch's own check at adoption is the law.
                 moved = self._head_moves != head_at_start[0]
                 run = await self.spec.commit(text, head_id=self._head_id if moved else None)
@@ -3473,7 +3473,7 @@ class VoiceSession:
             self._after_barge_in = True
         elif prev is not None and not prev.closed and not utt.interrupted:
             # Speech while still waiting on the last answer, past the addendum
-            # window (review M4): the new question replaces it.
+            # window: the new question replaces it.
             await self._abandon(prev, abort=True)
         if own or not getattr(self.detector, "active", False):
             self._hold = False
@@ -3543,7 +3543,7 @@ class VoiceSession:
     def _turn_opts(self, *, consume: bool) -> dict:
         note = self._pending_note
         if consume:
-            self._pending_note = None            # one turn only (SPEC §4.8)
+            self._pending_note = None            # one turn only
         return {"reply_style": self.reply_style, "follow_up": self.follow_up, "interrupted": note}
 
     async def _submit(self, text: str, prefetched=None, *, typed: bool = False) -> str | None:
@@ -3586,8 +3586,8 @@ class VoiceSession:
         reply spoken, Undo and the acks as usual — without audio, STT, a hold or a
         speculative start. For a headset or a quiet room: the microphone is usually
         muted, and its state is left alone either way. A message typed over a
-        playing reply cuts it, as spoken words would (SPEC §4.6); one typed while
-        the last answer is still pending replaces that question (review M4)."""
+        playing reply cuts it, as spoken words would; one typed while
+        the last answer is still pending replaces that question."""
         text = raw.strip() if isinstance(raw, str) else ""
         if not text or len(text) > TYPED_MAX_CHARS:
             await self._limited("bad_frame", "That message wasn't understood.")
@@ -3635,7 +3635,7 @@ class VoiceSession:
         """`heard {gen, seq, played_ms, source}` (C.3), standalone or as the
         sub-object of stop_playback / cancel / undo (C.3a). The exact answer to a
         `barge_in` (the NEW gen) resolves the wait — or, when the fallback was
-        already used, the refine that re-notes the row (review-T3s2 #4)."""
+        already used, the refine that re-notes the row."""
         if not isinstance(msg, dict):
             return
         gen = _int_field(msg, "gen")
@@ -3662,7 +3662,7 @@ class VoiceSession:
         """Before the `barge_in` frame goes out: the client answers it with one
         exact `heard` for the NEW gen (C.3). Also notes WHICH reply is being cut
         (its gen and stream id), so a periodic `heard` of another reply is never
-        taken for this one's position (review-T3s2 #2)."""
+        taken for this one's position."""
         loop = asyncio.get_running_loop()
         old = self._refine_fut
         if old is not None and not old.done():
@@ -3706,9 +3706,9 @@ class VoiceSession:
         `heard` (waited ≤ heard_wait_s — only from a client that sends `heard`
         frames at all; a 2.1 client never does and must not pay the wait),
         else the last periodic one when it names the reply being cut, else the
-        piece being sent (everything before it heard — SPEC §10 "heard never
+        piece being sent (everything before it heard — "heard never
         arrives"). A hang-up during the wait cancels the caller: the
-        CancelledError propagates (review-T3s2 #1 — swallowing it kept a dead
+        CancelledError propagates (swallowing it kept a dead
         session's worker alive and submitted the cut words after the socket
         was gone)."""
         fut = self._heard_fut
@@ -3751,14 +3751,14 @@ class VoiceSession:
                          background: bool = False) -> dict | None:
         """A real interruption of a playing reply (words over it, a tap, a
         cancel): `barge_in` → with ``abort``, abort(keep_partial=True) → the
-        exact `heard` → `note_heard` (SPEC §4.6/§4.8, hardening H3/L7; without
-        ``abort`` the reply finishes into the chat and the note waits for its
+        exact `heard` → `note_heard`
+        (without ``abort`` the reply finishes into the chat and the note waits for its
         row). Returns the note for the next turn.
 
         When NOTHING of the reply reached the listener yet (still synthesising,
         or held), there is nothing to annotate: the queued pieces are dropped and,
         with ``abort``, the turn is abandoned without keeping a partial — the new
-        words replace the pending answer (review M4), and no heard note is written.
+        words replace the pending answer, and no heard note is written.
 
         ``background``: the cut (`barge_in`, the reply muted, the turn abandoned)
         happens now; the host abort and the wait for the exact `heard` run in a
@@ -3885,7 +3885,7 @@ class VoiceSession:
 
     async def _resolve_deferred_note(self, f: dict) -> None:
         """A note waiting for its row id: the `stream_done` that maps the
-        provisional id, or the row itself (A7: `note_heard` was False)."""
+        provisional id, or the row itself (`note_heard` was False)."""
         d = self._deferred_note
         if d is None:
             return
@@ -3907,7 +3907,7 @@ class VoiceSession:
         self._deferred_note = None
         await self._call_note_heard(mid, pos)
 
-    # ----------------------------------------------- replay_last (SPEC §4.6) #
+    # ----------------------------------------------- replay_last #
     async def _drop_submitted_utterance(self, utt: _Utt | None = None) -> None:
         """The utterance that just ended was submitted by an earlier socket (see
         :meth:`_already_submitted`): no `eot`, no transcript, no turn. (The streaming
@@ -3942,7 +3942,7 @@ class VoiceSession:
     async def _maybe_replay_command(self, text: str, prev: _Turn | None) -> bool:
         """"Say that again" / "repeat that" while nothing is being said or awaited (C.3
         "while listening"): the last reply again, from its kept audio — no LLM turn, no
-        row (SPEC §4.6 item 4); "repeat the last part": its last sentence. True =
+        row; "repeat the last part": its last sentence. True =
         consumed. Over a reply, or with a turn pending, the words are a turn as before
         (the agent hears them with the heard note)."""
         mode = self._replay_command(text)
@@ -3997,7 +3997,7 @@ class VoiceSession:
 
         A continue starts at the START of the piece the listener was in (the cut's best
         `heard`, else the piece being sent), or after it when they had heard it to its end
-        (≥ 95 %). By source offset, never by a count of pieces (review-T3s4 #1). A cut with
+        (≥ 95 %). By source offset, never by a count of pieces. A cut with
         no known piece falls back to the pieces heard before a reconnect. ``last``: the
         reply's last piece only."""
         if r is None:
@@ -4031,7 +4031,7 @@ class VoiceSession:
                 self._seq_rid.pop(p.seq, None)
 
     async def _do_replay(self, mode: str = "continue") -> None:
-        """`replay_last` / "say that again" (SPEC §4.6 item 4, C.3), on the frames worker:
+        """`replay_last` / "say that again" (C.3), on the frames worker:
         the reply is rebuilt from its text under the current gen with new seqs (C.5 #8:
         never one seq twice) — split exactly as it was spoken (`feed_canonical`). A
         continue skips what was heard before the cut, takes the cut's note back (the
@@ -4086,7 +4086,7 @@ class VoiceSession:
     async def _renote_full(self, rid: str) -> None:
         """A continued reply played to its end: its row is noted as heard in full, so the
         next turn's history is not cut at the old interruption (`voice_heard.upto` ≥ the
-        content's length means "all of it", C-§B.2)."""
+        content's length means "all of it")."""
         rt = self._texts.get(rid)
         row = (rt.mid if rt is not None else None) or self._persisted_id(rid)
         if rt is None or not rt.done or not row:
@@ -4115,7 +4115,7 @@ class VoiceSession:
             # `after_partial` names a reply that was cut by the drop, but the client sent
             # no `after` to anchor it (a stored reply is found only AFTER something): the
             # last utterance this stream submitted is the anchor — the commit cursor keeps
-            # its user row — and only the reply `after_partial` names is spoken (T3s4).
+            # its user row — and only the reply `after_partial` names is spoken.
             anchor = self._cursor_turn_id()
             if anchor:
                 candidates, only_named = [anchor], True
@@ -4132,7 +4132,7 @@ class VoiceSession:
             return
         # `start.after_partial` may name the cut reply by the provisional id the OLD
         # socket saw (the drop came before its `say_end`); this session only knows the
-        # stored row. The reply that answers `after` (the user row, Amendment T7b-3) is
+        # stored row. The reply that answers `after` (the user row) is
         # the first one stored after it: the count applies to that row.
         orphans = [k for k in self._after_partial
                    if k.startswith("run:") and k not in self._replies and k not in self._final_ids]
@@ -4196,7 +4196,7 @@ class VoiceSession:
             self.reply_style = v if v in REPLY_STYLES else "normal"
         if "follow_up" in msg:
             v = msg.get("follow_up")
-            self.follow_up = v if isinstance(v, bool) else None     # null = the bot's default (T7a-7)
+            self.follow_up = v if isinstance(v, bool) else None     # null = the bot's default
         if "acks" in msg:
             v = msg.get("acks")
             self.acks.set_mode(v if v in ACK_MODES else "sometimes")
@@ -4206,7 +4206,7 @@ class VoiceSession:
             if v in SLOW_LINK_MODES:
                 self.slow_link = v
                 if v == "always_phone":
-                    self._mode_next = "text"     # the server never synthesises (SPEC §5.4)
+                    self._mode_next = "text"     # the server never synthesises
                 elif self.slow_link == "always_phone":
                     self._mode_next = "audio"
         rt = msg.get("rt")
@@ -4215,8 +4215,8 @@ class VoiceSession:
 
     async def _apply_resume_fields(self, msg: dict) -> None:
         """``start.cursor`` and ``start.after_partial`` (C.3; re-read only when their value
-        changes, B4). ``cursor {stream, from}`` → ``cursor {from: resume_from}`` (C.5 #10,
-        Amendment T6-1) plus the committed transcript again (``replayed: true``) when the
+        changes). ``cursor {stream, from}`` → ``cursor {from: resume_from}`` (C.5 #10)
+        plus the committed transcript again (``replayed: true``) when the
         client never saw it. ``after_partial {message_id, sentences}`` → that reply's first
         ``sentences`` pieces were heard on the old socket: never spoken again (C.5 #11)."""
         cur = msg.get("cursor")
@@ -4244,7 +4244,7 @@ class VoiceSession:
             mid = ap.get("message_id")
             n = _int_field(ap, "sentences", 0)
             if isinstance(mid, str) and 0 < len(mid) <= ID_MAX_CHARS and n:
-                # Bounded (review-T3s4 #9): a client re-sending `start` with ever-new values
+                # Bounded: a client re-sending `start` with ever-new values
                 # must not grow per-session state; the newest few are all a resume needs.
                 self._after_partial.pop(mid, None)
                 self._after_partial[mid] = min(n, 500)
@@ -4253,9 +4253,9 @@ class VoiceSession:
 
     def _apply_start_rt(self, rt: dict) -> None:
         """``start.rt {partials, speculate, backchannels, optimistic_duck, learned,
-        learned_reset}`` (C.3, F.3, Amendment T7a-6): bools keep their value when
+        learned_reset}`` (C.3, F.3): bools keep their value when
         absent; the device blob's learned values apply only when the server has
-        none of its own (SPEC §4.3); ``learned_reset`` forgets them (one-shot)."""
+        none of its own; ``learned_reset`` forgets them (one-shot)."""
         for key, attr in (("partials", "rt_partials"), ("speculate", "rt_speculate"),
                           ("backchannels", "rt_backchannels"), ("optimistic_duck", "rt_optimistic_duck")):
             if isinstance(rt.get(key), bool):
@@ -4263,7 +4263,7 @@ class VoiceSession:
         if self.sstt is None:
             return
         if rt.get("learned_reset") is True:
-            # The Voice lab's Reset (one-shot, Amendment T7a-6): back to the configured
+            # The Voice lab's Reset (one-shot): back to the configured
             # defaults, here and in the per-device store; the device's blob is not
             # read again in this session.
             self.policy.reset()
@@ -4308,7 +4308,7 @@ class VoiceSession:
         t = self._current
         # Once the reply has started (a sentence queued) or the turn is
         # answered, Undo would delete the question and orphan the stored
-        # answer below it (review M1): too late, like the 8 s window.
+        # answer below it: too late, like the 8 s window.
         if (t is None or not t.msg_id or t.abandoned or t.spoke or t.closed
                 or self.clock() - t.at > UNDO_WINDOW_S):
             await self.error("undo_expired", "Too late to take that back.")
@@ -4317,7 +4317,7 @@ class VoiceSession:
         stop = self._abandon(t, abort=True)
 
         async def take_back() -> None:
-            # Abort FIRST, then retract (Amendment T2-4: the retract also removes a
+            # Abort FIRST, then retract (the retract also removes a
             # direct reply that answered the row, so it must see the turn stopped).
             # In the background: an abort may wait for a reply row that was already
             # being delivered (≤ 3 s), and the receive loop must keep reading.
@@ -4433,8 +4433,8 @@ class VoiceSession:
                 self._turn_tasks.add(task)
                 task.add_done_callback(self._turn_tasks.discard)
         elif t == "replay_last":
-            # "Tap to continue" after a stop, or "say that again": no LLM turn (C.3,
-            # SPEC §4.6 item 4). Ignored while a reply or a turn is under way.
+            # "Tap to continue" after a stop, or "say that again": no LLM turn (C.3).
+            # Ignored while a reply or a turn is under way.
             # (`_tts_busy` alone does not count: right after a tap-stop the engine is
             # still winding down the cut piece, and the replay simply queues behind it.)
             if self.listening and not (self._ending or self._awaiting_reply or self.speaking
@@ -4462,7 +4462,7 @@ class VoiceSession:
             log.exception("voice: session touch failed")
 
     def _prepare_voices(self) -> None:
-        """A voice's one-off work (sliced prompt + LM prefix, Amendment T4-2) in
+        """A voice's one-off work (sliced prompt + LM prefix) in
         the background at the first ``start`` — never on the ready path, never
         awaited (a stock voice not built yet takes seconds there)."""
         if self._prepared or self._prepare_fn is None:
@@ -4484,7 +4484,7 @@ class VoiceSession:
         """The client's "Hang up when quiet" timer fired (C.3): the bot's voice
         asks "Still there?" as a notice line (``say {kind: notice}`` + audio, a
         ``say`` alone in phone/text mode); ≤ 1 per 60 s. If nobody answers
-        within 20 s the CLIENT hangs up (experience M9)."""
+        within 20 s the CLIENT hangs up."""
         now = self.clock()
         if now - self._last_quiet_check < QUIET_CHECK_EVERY_S:
             return
@@ -4494,7 +4494,7 @@ class VoiceSession:
         await self._say_notice(NOTICE_LINES["quiet_check"])
 
     async def _enqueue_audio(self, buf: bytes) -> None:
-        """One uplink message into the audio queue (contracts §C.2, A11): over 64 KB it
+        """One uplink message into the audio queue: over 64 KB it
         is dropped BEFORE queueing (``bad_frame``, rate-limited); the queue is bounded in
         bytes. Live audio that finds it full is dropped (the CPU is behind: dropping beats
         unbounded lag). A replay (the client's ring after a reconnect, flags bit1) is a
@@ -4502,7 +4502,7 @@ class VoiceSession:
         audio is queued the bound is REPLAY_QUEUE_BYTES (512 KB, above the client's 320 KB
         ring) for it AND for the live audio behind it (dropping that would leave a hole
         mid-utterance). Nothing here ever waits: the receive loop must keep reading
-        pings, `heard` and `stop_playback` (review-T3s4 #8: a full queue blocked it for up
+        pings, `heard` and `stop_playback` (a full queue blocked it for up
         to 5 s per replayed message)."""
         if Transport.too_big(buf):
             self.tr.stats["bad_frames"] += 1
@@ -4576,8 +4576,8 @@ class VoiceSession:
 
     async def _watchdog(self) -> None:
         """Timers that must fire even when the socket is silent: the session
-        re-check (M7), the heartbeat (H2), a turn that never answers (H1) and
-        a duck that never became a transcript (H3)."""
+        re-check, the heartbeat, a turn that never answers and
+        a duck that never became a transcript."""
         while True:
             await asyncio.sleep(self.watch_tick_s)
             now = self.clock()
@@ -4591,7 +4591,7 @@ class VoiceSession:
                 log.info("voice: no heartbeat for %.0f s; closing", now - self._last_rx)
                 self.end(1001, "heartbeat lost")
                 return
-            # The server's own bound on an idle chat (FR-hardening L3): the
+            # The server's own bound on an idle chat: the
             # client's "Hang up when quiet" is a device setting ("Never" is a
             # choice), so with nothing said either way for rt.quiet_max_s the
             # session stops sliding the unlocked session and ends the chat.
@@ -4602,7 +4602,7 @@ class VoiceSession:
                 log.info("voice: nothing said for %.0f s; voice chat ended", now - self._last_exchange)
                 self.end(QUIET_CLOSE, QUIET_REASON)
                 return
-            # Idle-touch policy (SPEC §5.6, hardening M8): an attached chat with
+            # Idle-touch policy: an attached chat with
             # the mic enabled and a client frame (pings count) < 10 s old is
             # activity — a gated driver who says nothing for ten minutes must
             # not be locked at the wheel. A half-open socket stops touching
@@ -4624,11 +4624,10 @@ class VoiceSession:
                 await self._turn_failed(t, "timeout")
             if self._duck and not (self._hold and getattr(self.detector, "active", False)):
                 # (A merge hold over open speech is the addendum still being spoken: its own
-                # end decides — the timeout resumed over the listener and broke the merge,
-                # review-T3s3 #5.)
+                # end decides — the timeout resumed over the listener and broke the merge.)
                 ducked_s = now - self._duck_at
                 if not self._duck_verdict and ducked_s > self.rt.false_interrupt_timeout_s:
-                    # No word verdict this long after the duck (SPEC §4.6): a false
+                    # No word verdict this long after the duck: a false
                     # interruption — the reply resumes (rewound, the pause was long).
                     await self._resume_reply(why="timeout")
                 elif ducked_s > DUCK_MAX_S:
@@ -4657,12 +4656,12 @@ class VoiceSession:
                 "sample_format": getattr(self.tts, "sample_format", "pcm_s16le"),
                 "streaming_tts": bool(getattr(self.tts, "streaming", False)),
                 "sid": self.sid, "langs": ["en"], "say": True,
-                "replay_last": True,          # C.3: answered (Amendment T7a-6 / T3s4-1)
+                "replay_last": True,          # C.3: answered
                 "acks": self.acks.mode, "power_hold": power,
-                # C.4: the realtime facts and the client mic gate's timings (SPEC §5.6)
+                # C.4: the realtime facts and the client mic gate's timings
                 "rt": {"stt": self._stt_name(), "speculate": self._speculation_allowed(),
                        # null when the server has nothing of its own for the device: the
-                       # client keeps its blob (review-T3s3 #6: the defaults overwrote it)
+                       # client keeps its blob (the defaults overwrote it)
                        "learned": self.policy.learned.as_dict() if self._learned_from_server else None,
                        "decoder_prompt_s": self.rt.decoder_prompt_s,
                        "backchannels": bool(self.bot_backchannel),
@@ -4745,10 +4744,10 @@ class VoiceSession:
             await asyncio.gather(*tasks, *self._turn_tasks, return_exceptions=True)
             if self.spec is not None:
                 # A speculative run nobody will adopt must not run on for its 60 s TTL (a
-                # metered reply generated for no one; review-T3s3 #9).
+                # metered reply generated for no one).
                 with contextlib.suppress(Exception):
                     await asyncio.shield(self.spec.discard())
             # The speaking task is gone: free the codecs (idempotent; waits ≤ 2 s for an
-            # encode still running in a worker thread — review-T6 H1).
+            # encode still running in a worker thread).
             with contextlib.suppress(Exception):
                 await self.tr.close()

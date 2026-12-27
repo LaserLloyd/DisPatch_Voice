@@ -1,9 +1,8 @@
 // DisPatch Voice: drive-audio.js — the voice chat's audio and link engine.
-// Owner: track T7 (part 2). Contracts: C-§C (the client half of the wire:
+// The client half of the wire protocol:
 // every frame it sends, `cursorFrom`, deferred predictive `link`, the
-// post-`barge_in` `heard`), C-§E.2 (the T8 modules it drives, all reached
-// through bridge.js), C.5 invariants 1, 4, 9–12, amendments T6-1/T6-2,
-// T8-1..T8-3, T7a-7. SPEC §4.6 (duck/resume/barge-in), §5.2–§5.6.
+// post-`barge_in` `heard`; the audio modules it drives are all reached
+// through bridge.js. protocol.md C.5 invariants 1, 4, 9–12.
 //
 // No DOM. drive.js owns the screen and the socket's life; this engine owns
 // what moves through it:
@@ -20,7 +19,7 @@
 //
 // Every browser object (worklet port, WebCodecs, speechSynthesis) and every
 // clock is injected, so tests/js/drive-audio.test.js runs it under node with
-// the real T8 modules and T8's fakes.
+// the real audio modules and fake audio modules.
 
 const Q = new URL(import.meta.url).search;
 const B = await import(`./bridge.js${Q}`);
@@ -43,11 +42,11 @@ export const OLD_AUDIO_MAX_MS = 15000;
  * this only bounds a long one.
  */
 export const OLD_PHONE_MAX_MS = 60000;
-/** The PCM16 uplink ring holds 10 s (SPEC §5.5: 30 s of Opus ≈ 59 KB, 10 s of PCM ≈ 320 KB). */
+/** The PCM16 uplink ring holds 10 s (30 s of Opus ≈ 59 KB, 10 s of PCM ≈ 320 KB). */
 export const RING_MAX_BYTES = 320000;
 /** "Wait" (prebuffer the whole sentence): the player worklet's prebuffer cap. */
 export const WAIT_PREBUFFER_MS = 10000;
-/** The duck gain (SPEC §4.6 layer 1: ramp to 0.15 over 40 ms). */
+/** The duck gain (ramp to 0.15 over 40 ms). */
 export const DUCK_GAIN = 0.15;
 export const DUCK_RAMP_MS = 40;
 /**
@@ -58,7 +57,7 @@ export const DUCK_RAMP_MS = 40;
  */
 export const PHONE_VOICE_MUTE_TAIL_MS = 400;
 
-/** Which voice a sentence goes to when the link is degraded (§5.4): 'phone' | 'text'. */
+/** Which voice a sentence goes to when the link is degraded: 'phone' | 'text'. */
 export function localPath({ slowLink = 'phone', phoneOk = false } = {}) {
   if (slowLink === 'text') return 'text';
   return phoneOk ? 'phone' : 'text';
@@ -86,17 +85,17 @@ export function wireLink(e, slowLink, th = B.LINK_THRESHOLDS) {
 }
 
 /**
- * `start.after_partial.sentences` (T6-2): how many leading sentences of reply
+ * `start.after_partial.sentences`: how many leading sentences of reply
  * `mid` the listener WILL hear in full — the ones whose audio arrived complete
  * (`audio_end`, not "played": the player keeps playing across a reconnect),
- * that the phone holds (it keeps speaking across a reconnect, review-T7b M2),
+ * that the phone holds (it keeps speaking across a reconnect),
  * or that were shown as text — counting on from
  * `base` (what an earlier resume already skipped). A cut sentence stops the
  * count: it comes again from its start.
  */
 export function completeSentences(records, mid, base = 0) {
   // `mid` may be a set of ids: a reply announced under its provisional `run:…`
-  // id goes on under its row id once `stream_done` names it (T3s2-1).
+  // id goes on under its row id once `stream_done` names it.
   const has = mid instanceof Set ? (x) => mid.has(x) : (x) => x === mid;
   let n = base;
   for (const r of records) {
@@ -176,8 +175,8 @@ export function createBufferPlayerClient(ac, out, { onPlayed, onIdle } = {}) {
  *   codecs                    WebCodecs classes (tests)
  *   latency() -> {outputLatency, baseLatency}   the AudioContext's, for `heard`
  *   stream                    this voice chat's stream id (the ring key, C.1 `s`)
- *   now, setTimer, clearTimer one monotonic clock for everything (T8-3)
- *   ui                        callbacks: onSay, onSentence, onPlaying, onLevel, onDuck,
+ *   now, setTimer, clearTimer one monotonic clock for everything
+ * ui                        callbacks: onSay, onSentence, onPlaying, onLevel, onDuck,
  *                             onLink, onCutOff, onSpeech, onMicLevel, onStats, onPhoneFailed
  */
 export function createDriveAudio({
@@ -225,11 +224,11 @@ export function createDriveAudio({
   const order = [];            // records in arrival order (after_partial counts them)
   const keyOf = (s, seq) => `${s}:${seq >>> 0}`;
   // The reply in flight: {mid (newest id), ids (every id it went by: the provisional
-  // `run:…` and then the row id, T3s2-1), sid, gen, lastSeq|null, ended}. `ended`
+  // `run:…` and then the row id), sid, gen, lastSeq|null, ended}. `ended`
   // means "nothing of it is left to resume": said in full (`say_end`), cut
   // (`barge_in`, a tap-stop), failed (`turn_error`), or followed by a new turn.
   // `turn` is the user row the reply answers (`transcript.message_id`): a reconnect
-  // that resumes the reply names it as `after` (review-T7b H1). `abandoned` = cut,
+  // that resumes the reply names it as `after`. `abandoned` = cut,
   // failed or followed by a new turn; `ended` alone (say_end) = the server said it all.
   let reply = null;
   let lastTurnRow = null;      // the newest `transcript.message_id` (a user row)
@@ -279,8 +278,8 @@ export function createDriveAudio({
   let phoneShown = null;
   let wireMode = 'audio';              // what the server was last asked for
   // After a reconnect the phone goes on speaking what the old session gave it
-  // (after_partial counted it, review-T7b M2); the new session's sentences wait
-  // behind it, as the player's do (T6-2). [['say', record] | ['end', {gen, last_seq}]]
+  // (after_partial counted it); the new session's sentences wait
+  // behind it, as the player's do. [['say', record] | ['end', {gen, last_seq}]]
   let phoneResetPending = false;
   let phoneHeld = [];
   let phoneResetTimer = null;
@@ -318,17 +317,17 @@ export function createDriveAudio({
       flushHeld();
     };
     if (immediate || !player || !playerBusy) { doReset(); return; }
-    // T6-2: the sentences that arrived complete keep playing across a reconnect
+    // the sentences that arrived complete keep playing across a reconnect
     // (after_partial skipped them); the new session's audio waits behind them.
     resetPending = true;
     doResetFn = doReset;
     resetTimer = setTimer(doReset, OLD_AUDIO_MAX_MS);
   }
 
-  // ---- T8 modules ---------------------------------------------------------------
+  // ---- audio modules ------------------------------------------------------------
   const claims = B.createSeqClaims();
   // 30 s of Opus fits well inside the byte cap; PCM16 (640 B per 20 ms) stops at
-  // 10 s (SPEC §5.5, review-T7b L1). The codec can change mid-chat, so one ring
+  // 10 s. The codec can change mid-chat, so one ring
   // with both bounds.
   const ring = B.createUplinkRing ? B.createUplinkRing({ seconds: 30, maxBytes: RING_MAX_BYTES, stream }) : null;
   const pump = B.createReplayPump && ring
@@ -443,7 +442,7 @@ export function createDriveAudio({
     if (r) {
       show(r);
       if (r.kind === 'reply') {
-        cb('onNow', r.key);                    // the sentence being read is highlighted (§7.4)
+        cb('onNow', r.key);                    // the sentence being read is highlighted
         cb('onActivity');
         if (!replyActive) replyActive = true;
       }
@@ -508,7 +507,7 @@ export function createDriveAudio({
   }
   function onPhoneFail() {
     phoneFailed = true;
-    // Two failures: text for the rest of this voice chat (§5.4); what the phone
+    // Two failures: text for the rest of this voice chat; what the phone
     // still held is shown as text.
     const moved = [];
     if (phoneResetPending) {
@@ -640,7 +639,7 @@ export function createDriveAudio({
     if (r.kind === 'notice' && sayCap && ready) send({ type: 'playback_done', gen: r.gen, seq: r.seq });
   }
 
-  /** The next `say` (or `say_end`) means the previous sentence's audio is all here (T8-1 `end`). */
+  /** The next `say` (or `say_end`) means the previous sentence's audio is all here (the `end` message). */
   function endPrevious() {
     if (!lastSayKey) return;
     const p = says.get(lastSayKey);
@@ -686,8 +685,8 @@ export function createDriveAudio({
 
   function onSayEnd(m) {
     // v3: the session sends `say_end` right after the last sentence's `say`, often
-    // while its audio still streams; only `audio_end` completes a sentence there
-    // (T6-2). Ending it early would make the player drop its later audio and the
+    // while its audio still streams; only `audio_end` completes a sentence there.
+    // Ending it early would make the player drop its later audio and the
     // resume count it as heard. v2 has no `audio_end`: the next frame ends it.
     if (proto < 3) endPrevious();
     // The resumed reply was said to its end on this socket: `after` goes back to
@@ -695,7 +694,7 @@ export function createDriveAudio({
     if (ready) resumeAnchor = null;
     const gen = (Number(m.gen) || 0) & 0xffff;
     // `say_end.message_id` is the row id when known, while the reply may have been
-    // announced under its provisional id (T3s2-1): the same gen is the same reply.
+    // announced under its provisional id: the same gen is the same reply.
     if (reply && reply.sid === sid && !reply.ended
         && (!m.message_id || reply.ids.has(m.message_id) || reply.gen === gen)) {
       reply.ended = true;
@@ -777,7 +776,7 @@ export function createDriveAudio({
     }
     playerBusy = false;
     if (proto < 3) {
-      // v2: every drain is reported (the server ignores the stale ones, B6).
+      // v2: every drain is reported (the server ignores the stale ones).
       const done = { type: 'playback_done', gen: d.gen };
       if (typeof d.seq === 'number') done.seq = d.seq;
       if (ready) send(done);
@@ -909,7 +908,7 @@ export function createDriveAudio({
      * What every `start` on this socket carries besides the settings. While the
      * reply named by `after_partial` is still unsettled, `resume` says how to
      * anchor `after`: the real session speaks only replies stored AFTER `after`,
-     * so naming the cut reply there would lose the rest of it (review-T7b H1).
+     * so naming the cut reply there would lose the rest of it.
      * `resume.after` is the user row it answers (null: unknown); `resume.skip`
      * are the cut reply's ids, never sent as `after`/`after_ids`.
      */
@@ -933,15 +932,15 @@ export function createDriveAudio({
       // Sentence keys are per session (C.5 #9): a server without `sid` gets a local one.
       sid = typeof m.sid === 'string' && m.sid ? m.sid : `s${sessions}`;
       lastSayKey = null;
-      // A new session numbers from seq 1 / gen 0 again (C.5 #9, T8-2): the old
+      // A new session numbers from seq 1 / gen 0 again (C.5 #9): the old
       // session's gen must not gate this one's `resume`, nor raise the floor a
-      // tap-stop flushes to (review-T7b H3).
+      // tap-stop flushes to.
       curGen = 0;
       stopHeard = null;
       claims.reset();
       if (duck) duck.reset();
       replyActive = false;
-      // v2: no carry-over. v3: what the old session left plays out first (T6-2).
+      // v2: no carry-over. v3: what the old session left plays out first.
       resetPhone({ now: proto < 3 });
       resetPlayer({ now: proto < 3 });
       if (proto >= 3) {
@@ -955,10 +954,10 @@ export function createDriveAudio({
         if (monitor) {
           monitor.setCodec({ down: codecOut, up: codecIn });
           monitor.onReady();
-          wireMode = 'audio';           // a new session starts in audio (T6 notes)
+          wireMode = 'audio';           // a new session starts in audio
           pinned = cfg().slowLink === 'always_phone';
           monitor.setPinned(pinned ? 'text' : null);
-          // Re-send a degraded state the new session does not know (T8 notes, T6 notes).
+          // Re-send a degraded state the new session does not know .
           const again = monitor.resendFrame();
           if (again) sendWire({ mode: again.mode, why: again.why, downKbps: again.down_kbps, upKbps: again.up_kbps });
         }
@@ -995,7 +994,7 @@ export function createDriveAudio({
       cb('onLink', linkState());
     },
 
-    /** The socket closed (any reason). The player keeps what it holds (T6-2). */
+    /** The socket closed (any reason). The player keeps what it holds. */
     closed() {
       open = false;
       ready = false;
@@ -1025,7 +1024,7 @@ export function createDriveAudio({
         case 'say_end': onSayEnd(m); break;
         case 'audio_end': onAudioEnd(m); break;
         case 'duck': {
-          // The phone voice cannot pause: a server duck is informational then (§4.6, H4).
+          // The phone voice cannot pause: a server duck is informational then.
           if (localSpeaking) break;
           if (duck) duck.onServerDuck(!!m.on);
           else { setDuckGain(m.on ? DUCK_GAIN : 1, DUCK_RAMP_MS); playerDo(m.on ? 'pause' : 'resume', false); cb('onDuck', !!m.on); }
@@ -1080,7 +1079,7 @@ export function createDriveAudio({
         case 'error': if (m.code === 'rate_limited' && monitor && probeSentAt !== null) { monitor.probeFailed(); probeSentAt = null; } break;
         case 'metrics': if (monitor && proto >= 3 && Number.isFinite(m.first_chunk_ms)) monitor.onMetrics({ first_chunk_ms: m.first_chunk_ms }); break;
         case 'state':
-          // The gate must not close while the server is still hearing (§5.6, T8-1).
+          // The gate must not close while the server is still hearing.
           micPost({ hold: m.state === 'hearing' || m.state === 'transcribing' });
           break;
         default: break;
@@ -1161,7 +1160,7 @@ export function createDriveAudio({
       }
       const last = player && player.last;
       if (!last || !playing) return null;
-      // The old session's audio still playing out after a reconnect (review-T7b M3):
+      // The old session's audio still playing out after a reconnect:
       // its (gen, seq) mean nothing to the new session.
       if (resetPending || playerSid !== sid) return null;
       const r = says.get(keyOf(playerSid, last.seq));
@@ -1173,7 +1172,7 @@ export function createDriveAudio({
     /** Server `barge_in {gen}`: drop older audio, end any duck, report what was heard (C.3). */
     bargeIn(gen) {
       const g = (Number(gen) || 0) & 0xffff;
-      // Before the flush clears `last` (T8 notes). A tap-stop already silenced the
+      // Before the flush clears `last` . A tap-stop already silenced the
       // player: report what it heard then, so the server need not wait 1.5 s (C.3).
       let h = api.heardNow();
       if (!h && stopHeard && now() - stopHeard.at < 2000) h = stopHeard.h;
@@ -1205,7 +1204,7 @@ export function createDriveAudio({
       if (h) stopHeard = { h, at: now() };
       const g = (curGen + 1) & 0xffff;
       // The old session's audio still playing out (deferred reset) stops now too —
-      // not one round trip later, when the server's barge_in comes (review-T7b M3).
+      // not one round trip later, when the server's barge_in comes.
       if (resetPending && doResetFn) { held = []; doResetFn(); }
       if (phoneResetPending) dropHeldPhone(() => true);
       playerDo('flush', g);
@@ -1223,7 +1222,7 @@ export function createDriveAudio({
     /**
      * The server took the turn back (`undone`). Its `barge_in` (sent just before)
      * already flushed this gen and ended the duck; flushing again at gen + 1 would
-     * drop the NEXT reply, which the server sends at that same gen (review-T7b H2).
+     * drop the NEXT reply, which the server sends at that same gen.
      */
     undone() {
       endReply();

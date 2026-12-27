@@ -99,7 +99,7 @@ def is_word_line(text: str) -> bool:
 
 
 def validate_line(text: object) -> str | None:
-    """The cleaned line, or None when it breaks a rule (contracts F.2): 1–9 words,
+    """The cleaned line, or None when it breaks a rule: 1–9 words,
     ≤ 60 characters, no digits, no emoji/symbols, no markdown."""
     if not isinstance(text, str):
         return None
@@ -643,7 +643,7 @@ class AckSelector:
         self.rng = rng or random.Random()
         self.recent: deque[str] = deque(maxlen=RECENT_WINDOW)
         self._bags: dict[tuple[str, str, str], list[str]] = {}
-        #: Why the last :meth:`pick`/:meth:`tier` answered as it did (Amendment T3s3-1):
+        #: Why the last :meth:`pick`/:meth:`tier` answered as it did:
         #: ``picked`` · ``skipped`` (the Reactions roll) · ``fast_turn`` · ``off`` ·
         #: ``no_intent`` · ``no_lines`` (the pool is empty) · ``none_fit`` (lines exist but
         #: none is eligible: not rendered yet, too long for the time left, or opening
@@ -755,7 +755,7 @@ class AckSelector:
 #: The shipped table is GENERIC on purpose (it ships in a public package): tool
 #: names a particular install uses — an MCP server's prefix, a private agent
 #: tool — go in the operator's ``voice-acks.yaml: tools`` rules, which are tried
-#: first (FR-hardening M1).
+#: first.
 _TOOL_LINES: tuple[tuple[re.Pattern, str], ...] = (
     (re.compile(r"flash_?cards?|(?:^|_)cards?(?:_|$)|(?:^|_)decks?(?:_|$)", re.IGNORECASE),
      "Checking your cards"),
@@ -1041,7 +1041,7 @@ class RenderQueue:
         self._bad_dirs: set[str] = set()
         self._busy_failing = False
 
-    # ---- public API (contracts B.3) ---------------------------------------- #
+    # ---- public API ---------------------------------------- #
 
     def ensure(self, voice: str, lines: Iterable[str]) -> None:
         """Enqueue every (text, voice) pair that is neither cached nor queued."""

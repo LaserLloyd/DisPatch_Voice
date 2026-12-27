@@ -1,4 +1,4 @@
-"""Heard-text tracking: where in a reply the listener was when it was cut (SPEC §4.8, C-§B.3).
+"""Heard-text tracking: where in a reply the listener was when it was cut.
 
 Chatterbox and Kokoro give no word timings, so the map is linear in time over
 the sentence's speakable text (≤ 15 % error at worst, which "cut off after…"
@@ -6,18 +6,18 @@ tolerates; sentence-level accuracy is exact because every sentence is its own
 ``seq``). The pieces:
 
 * :class:`Span` — a speakable sentence and its ``[start, end)`` in the SOURCE
-  content (the stored markdown). T5's ``SentenceSplitter.split()`` returns one
-  per sentence. ``source`` (optional, Amendment T4-1) is the source slice
+  content (the stored markdown). The ``SentenceSplitter.split()`` returns one
+  per sentence. ``source`` (optional) is the source slice
   itself, so :func:`source_offset` can find a word boundary without being
   handed the whole content.
 * :func:`heard_prefix` — ``(sentence_index, fraction)`` for a played position
   over a sequence of spans.
 * :func:`source_offset` — that fraction turned into an offset into the stored
   markdown, cut back to a word boundary and out of any open markup
-  (hardening M6: "**Tuesday at 3pm** — see [the map](…)" is spoken as 20
+  ("**Tuesday at 3pm** — see [the map](…)" is spoken as 20
   different characters; a speakable-text offset lands mid-markup or inside a
   URL). The session stores the result as ``voice_heard.upto``. Openers are
-  markdown-aware (review T4 #4): ``*``/``_``/``**``/``__``/``~~`` count only
+  markdown-aware: ``*``/``_``/``**``/``__``/``~~`` count only
   where CommonMark would open a run (preceded by start/whitespace/punctuation
   and followed by a non-space — ``user_data.csv`` and ``5 * 3`` are literal),
   a backtick only when a closing backtick follows in the span, and ``<`` only
@@ -27,7 +27,7 @@ tolerates; sentence-level accuracy is exact because every sentence is its own
   ``heard {seq, played_ms}`` into the ``note_heard`` arguments (``upto``,
   ``heard`` ≤ 160 chars, ``unheard`` ≤ 240 chars).
 * :func:`heard_prefix_words` — the same fraction from word timings when an engine
-  has them (the GPU rig's ``tts.words``, ADDON-ENGINE §4): the cut lands after
+  has them (the GPU rig's ``tts.words``): the cut lands after
   the last word that finished playing instead of on the linear map.
   ``HeardMap.words_of(seq)`` supplies them; without it (or for a sentence spoken
   on the CPU) nothing changes.
@@ -136,7 +136,7 @@ def _inside_link(prefix: str) -> int | None:
 
 def _can_open(text: str, i: int, j: int) -> bool:
     """A delimiter run ``text[i:j]`` opens emphasis when it is left-flanking (CommonMark
-    §6.2, simplified): preceded by start/whitespace/punctuation and followed by a
+    section 6.2, simplified): preceded by start/whitespace/punctuation and followed by a
     non-space. Intraword ``_`` (``snake_case``) and ``5 * 3`` never open."""
     before = text[i - 1] if i > 0 else " "
     after = text[j] if j < len(text) else " "
@@ -204,7 +204,7 @@ def _outside_markup(text: str, off: int) -> int:
 
 def source_offset(span: Span, fraction: float, *, content: str | None = None) -> int:
     """``span.start + round(fraction × len(span))`` cut back to a word boundary in the
-    source, and out of any open markup (A7). With ``content`` (the stored markdown)
+    source, and out of any open markup. With ``content`` (the stored markdown)
     the boundary is exact; with ``span.source`` likewise; with neither the cut uses
     the speakable text's word boundaries as an approximation."""
     fraction = min(1.0, max(0.0, float(fraction)))
