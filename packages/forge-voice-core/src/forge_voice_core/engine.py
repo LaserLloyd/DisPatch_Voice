@@ -211,7 +211,8 @@ class ChatterboxOnnx:
         self._dec_build = threading.Lock()   # one set_decoder_sessions() at a time
         self.set_decoder_sessions(max(1, int(decoder_sessions)))   # needs both locks above
         self._kv_inputs = [i for i in self._s["language_model"].get_inputs() if "past_key_values" in i.name]
-        self._tok = Tokenizer.from_file(str(self.model_dir / "tokenizer.json"))
+        tok = Tokenizer.from_file(str(self.model_dir / "tokenizer.json"))
+        self._tok = tok.compile() if hasattr(tok, "compile") else tok      # tokenizers 1.0 encodes with the compiled one only
         self._lock = threading.Lock()        # whole-sentence synthesis, one at a time
         self._lm_lock = threading.Lock()     # the language model (pipelined path)
         self._enc_lock = threading.Lock()    # the speech encoder

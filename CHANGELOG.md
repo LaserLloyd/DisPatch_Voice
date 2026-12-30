@@ -10,6 +10,8 @@ All notable changes to DisPatch Voice.
 - **Speaker button works like a conference call.** A tap (or S) mutes and unmutes the speaker on this device: the reply voice, the phone's own voice and the tones go quiet while the reply keeps playing, captioned and reported as before, and the server is told nothing. A long press, right click or O opens the options (Mute speaker, and the output devices where the browser can choose one). The button is now shown on phones too. The mute is not remembered: each voice chat starts with the speaker on.
 
 ### Fixed
+- **Spoken acknowledgements in a cloned voice are back.** With version 1.0 of the tokenizers library, which a restart could bring in, every
+  one failed to render. Both the old and the new library work now.
 - **Mute only mutes the microphone.** The Mute button (also Space and the tap on the picture) now works on your device: from the press on, silence is sent in place of the microphone, and nothing else changes. Before, the button told the server straight away, which threw away the sentence you were in the middle of: in a noisy room (other voices keep your sentence open) you spoke, muted, and no answer came. Now what you said before muting ends on the silence that follows, as any sentence does, and the answer is spoken while you stay muted; unmute within a moment and you carry on with the sentence. The server is told the microphone is off only once that silence has gone up (at once if you were not speaking), so a muted chat left alone still lets DisPatch lock. The Type button, Settings and a hidden page switch the microphone off as before.
 
 ## [1.7.0] — 2026-12-03
