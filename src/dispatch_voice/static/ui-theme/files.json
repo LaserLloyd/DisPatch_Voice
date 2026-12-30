@@ -1,7 +1,7 @@
 {
   "name": "ThemeForge",
-  "version": "2.4.4",
-  "hash": "087d8894ac66",
+  "version": "2.5.0",
+  "hash": "ff504d7cf632",
   "repo": "LaserLloyd/ThemeForge",
   "parts": {
     "core": {
@@ -22,7 +22,7 @@
       "needs": [
         "layers"
       ],
-      "use": "full-screen pictures and videos with swipe, zoom and details"
+      "use": "any file full screen: pictures and video with swipe and zoom, sound, PDF, your own views, a card for the rest"
     },
     "menus": {
       "needs": [],
@@ -44,6 +44,12 @@
       ],
       "use": "lists put in order by dragging, tables that sort and filter"
     },
+    "select": {
+      "needs": [
+        "layers"
+      ],
+      "use": "a drop-down with search, pictures, several at once, free text, choices from a server"
+    },
     "picker": {
       "needs": [
         "layers",
@@ -59,6 +65,10 @@
     "live": {
       "needs": [],
       "use": "a log that follows, jobs with progress, a lost connection"
+    },
+    "update": {
+      "needs": [],
+      "use": "\"a new version is ready, reload\" in an open tab, and the service worker registered"
     },
     "waits": {
       "needs": [],
@@ -129,12 +139,105 @@
       "use": "make such a character from one picture, with or without an image service"
     }
   },
+  "packs": {
+    "chat": {
+      "parts": [
+        "chat",
+        "waits",
+        "menus",
+        "viewer",
+        "files"
+      ],
+      "use": "an app people talk with: replies, waiting lines, menus, files in and out, full screen"
+    },
+    "files": {
+      "parts": [
+        "viewer",
+        "files",
+        "lists"
+      ],
+      "use": "an app full of files: drop, sort, look at anything"
+    },
+    "data": {
+      "parts": [
+        "lists",
+        "select",
+        "live",
+        "panes"
+      ],
+      "use": "tables, drop-downs, logs and jobs side by side"
+    }
+  },
+  "pieces": {
+    "dialogs": {
+      "needs": [],
+      "use": "confirm(), alert() and prompt(), and a press beside a dialog that closes it"
+    },
+    "toasts": {
+      "needs": [],
+      "use": "toast(), dismissToast(), toastLog()"
+    },
+    "copy": {
+      "needs": [],
+      "use": "copy() and copy buttons",
+      "marks": [
+        "data-ui-copy",
+        "ui-copy__button",
+        "ui-codeblock__button"
+      ]
+    },
+    "fields": {
+      "needs": [],
+      "use": "validate(), and text fields that grow",
+      "marks": [
+        "ui-textarea--auto",
+        "ui-composer__input"
+      ]
+    },
+    "settings": {
+      "needs": [
+        "fields",
+        "toasts"
+      ],
+      "use": "setting(), settingState(), settingsPage(), saveBar()",
+      "marks": [
+        "ui-setting",
+        "ui-savebar"
+      ]
+    },
+    "menus": {
+      "needs": [],
+      "use": "menus and popovers that open beside their button, and their keys",
+      "marks": [
+        "ui-menu",
+        "ui-popover"
+      ]
+    },
+    "emoji": {
+      "needs": [],
+      "use": "emojify(): emoji drawn as icons",
+      "marks": [
+        "data-ui-emoji"
+      ]
+    },
+    "times": {
+      "needs": [],
+      "use": "timeAgo(), duration(), and <time data-ui-ago> that stays current",
+      "marks": [
+        "data-ui-ago"
+      ]
+    },
+    "states": {
+      "needs": [],
+      "use": "empty() and fault(): nothing here yet, that did not work"
+    }
+  },
   "files": {
-    "README.md": "7494989396b5763a12362b8becebce8575d7da1b9dcc35888fce19969381f384",
-    "VERSION": "f2792d1b1be9e4755e3bc8de60382b19e9ccf87ea3da05437f1cc41554dcd439",
+    "README.md": "83bddc6af2b90285bf20b5c40e1e40fa700d158c298acf01c76e3cc24c3bd29a",
+    "VERSION": "6b3bdbe378e6e0c922bbe6250aa01212e1c3f5585862ec526367a21e76186c90",
     "parts/animals.md": "2b3bd34011668f84dd76fdc4f2fd9da10cfae4d83e35da9adf44bbc908526c64",
-    "parts/core.md": "349fa70466533d6a4ed670b7c17fbc3f44b1d5c404b2500a08b2e513f90ce6b6",
-    "parts/index.md": "bdc1d63ee5915f184bd90102636bc92462b25264272a081dbf09c955bec75495",
+    "parts/core.md": "cda00f00f53d7d290dcfe6b68de0560554a0837b803a66abf9308dbc0eedaed4",
+    "parts/index.md": "c0c7b25b4bfae771d384f6847bed484769b87286274c14c222659bc40b6e5509",
     "parts/lips.md": "fd7edc5ae6019bfd8b312ded5fd6780fe0803235ca52f4bd022bed969f8a8282",
     "parts/rigs.md": "fc84af58252c08c779f3c49735c08980fd4851bea1f90cd3723787bf3a940cf6",
     "parts/stage.chat.md": "b7ebf569724312cc5801eb706348b96547e21d82f34f1ad7a76658a392c512e4",
@@ -142,11 +245,11 @@
     "parts/stage.film.md": "687a41cb2cb2c41138d5e5fb32b8aa77a84723a35667bebba4977f31aeb1d63b",
     "parts/stage.md": "8d05f999a1485d03995c0f8e2fa1d93c3a901719c20b83e265dbcf29606835d1",
     "parts/stage.sound.md": "d34e812d90dd5d3f18dbf6eb7e99dfd32f69cb7ea661dfe931ccc3b06f59434c",
-    "parts/ui-animals.js": "f167dc4c21d54d26a8ef7c77978fb0e67900f643440710b5eacc78d0845c0f9f",
-    "parts/ui-lips.js": "cadf54e79c9fb92dadd94ee02456305180eaf726dc3b9e4a0c8569b45c7f1569",
-    "parts/ui-rigs.js": "cb4879a2a543753b44e8bf105aecbf0ba5d9af5783c3e9ecce50489e998dfbb9",
-    "parts/ui-stage.css": "806aa50272e616334442c9235224022808dfe8ee25fcf9465b4641767ae6a1bf",
-    "parts/ui-stage.js": "b5f8b3489bc1d361aaf258f9cd72d3a7074db57d9bdae86202f2f2ad573e3977"
+    "parts/ui-animals.js": "62be0969a6d4b51649b0891c0531d170c02192f121e33249f5bee054fc7ddd29",
+    "parts/ui-lips.js": "bba227969262234e03ac373c584ca743893cf064195f759595c43b13c514a3ea",
+    "parts/ui-rigs.js": "44c031dff896847fc6d04ffd8978dedec8481ea00b891fd5690fee1979a3063e",
+    "parts/ui-stage.css": "b80bed193d495877a988f909ffda46c333d19ad652f10a588ec542d6a2ab54e3",
+    "parts/ui-stage.js": "e0f7150ef07449ae4ad7b296b469ca2ea9184084e8acde8f860f3000b7aee7d4"
   },
   "subset": {
     "files": [

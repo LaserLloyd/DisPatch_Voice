@@ -1,6 +1,6 @@
 {
   "dest": "src/dispatch_voice/static/ui-theme",
-  "version": "2.4",
+  "version": "2.5",
   "parts": ["stage", "rigs", "animals", "lips"],
   "files": ["README.md"],
   "test": [
