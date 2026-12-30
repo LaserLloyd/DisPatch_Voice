@@ -1,12 +1,28 @@
 {
   "name": "ThemeForge",
-  "version": "2.5.0",
-  "hash": "ff504d7cf632",
+  "version": "2.6.0",
+  "hash": "b8aa5530b1f0",
   "repo": "LaserLloyd/ThemeForge",
   "parts": {
     "core": {
       "needs": [],
       "use": "themes, buttons, fields, lists, dialogs, menus, toasts, settings"
+    },
+    "themes": {
+      "needs": [],
+      "use": "choosing a theme from small live pictures, matching the system, trying one on"
+    },
+    "comfort": {
+      "needs": [],
+      "use": "settings for text size, line spacing, font, density, contrast and motion, on every page before it is drawn"
+    },
+    "colour": {
+      "needs": [],
+      "use": "a theme from one colour that people make for themselves, kept on the device; a card for it in the part themes"
+    },
+    "pages": {
+      "needs": [],
+      "use": "views and pages that slide or fade into each other, a row that grows into its page"
     },
     "layers": {
       "needs": [],
@@ -23,6 +39,26 @@
         "layers"
       ],
       "use": "any file full screen: pictures and video with swipe and zoom, sound, PDF, your own views, a card for the rest"
+    },
+    "gallery": {
+      "needs": [
+        "layers",
+        "viewer"
+      ],
+      "use": "a grid of pictures, videos and files: loads as you scroll, opens in the viewer, choosing several, days, a strip"
+    },
+    "compare": {
+      "needs": [
+        "layers",
+        "viewer"
+      ],
+      "use": "two pictures or videos against each other: a divider, side by side, see-through, by turns, what differs"
+    },
+    "crop": {
+      "needs": [
+        "layers"
+      ],
+      "use": "cut, turn, straighten and flip a picture, light and colours, a painted mask; a file field that crops"
     },
     "menus": {
       "needs": [],
@@ -50,6 +86,26 @@
       ],
       "use": "a drop-down with search, pictures, several at once, free text, choices from a server"
     },
+    "dates": {
+      "needs": [
+        "layers"
+      ],
+      "use": "days, times, months and weeks in fields one can type in, a span of two days, a calendar, the hours of a week"
+    },
+    "tables": {
+      "needs": [
+        "layers",
+        "lists",
+        "menus",
+        "select",
+        "dates"
+      ],
+      "use": "tables with search, filters, columns to move and resize, rows to choose, open and edit, groups, totals, any number of rows"
+    },
+    "charts": {
+      "needs": [],
+      "use": "bars, lines, small trend lines, gauges, rings and maps of heat, from numbers or from a table"
+    },
     "picker": {
       "needs": [
         "layers",
@@ -73,6 +129,21 @@
     "waits": {
       "needs": [],
       "use": "what to show while something takes time: thinking, drafting, loading, queued"
+    },
+    "thinking": {
+      "needs": [],
+      "use": "a model's reasoning told apart from its answer, whatever marks it uses, and the box it is shown in"
+    },
+    "markdown": {
+      "needs": [
+        "thinking"
+      ],
+      "vendor": [
+        "marked",
+        "dompurify",
+        "highlight"
+      ],
+      "use": "the text of a message: Markdown, role play or your own rules, drawn steadily while it arrives"
     },
     "chat": {
       "needs": [
@@ -113,6 +184,12 @@
       ],
       "use": "eleven more characters for the stage: owl, penguin, tortoise, bee, bat, octopus, lobster, duck, cat, dog, robot"
     },
+    "faces": {
+      "needs": [
+        "stage"
+      ],
+      "use": "eleven characters made from pictures: people in photos, drawings, pets, a robot, a monster"
+    },
     "scenes": {
       "needs": [
         "stage"
@@ -136,13 +213,28 @@
       "needs": [
         "stage"
       ],
-      "use": "make such a character from one picture, with or without an image service"
+      "use": "make such a character from any picture: a photo, a drawing, an animal"
+    },
+    "talk": {
+      "needs": [
+        "stage"
+      ],
+      "use": "characters that say a script, alone or in conversation, saved as a video"
+    },
+    "finder": {
+      "needs": [],
+      "vendor": [
+        "face-finder",
+        "pet-finder"
+      ],
+      "use": "find the face in a picture, in the browser: eyes, brows, mouth, chin, and what is background"
     }
   },
   "packs": {
     "chat": {
       "parts": [
         "chat",
+        "markdown",
         "waits",
         "menus",
         "viewer",
@@ -152,20 +244,48 @@
     },
     "files": {
       "parts": [
+        "gallery",
+        "compare",
+        "crop",
         "viewer",
         "files",
         "lists"
       ],
-      "use": "an app full of files: drop, sort, look at anything"
+      "use": "an app full of files: drop, sort, a grid of pictures, look at anything"
     },
     "data": {
       "parts": [
-        "lists",
+        "tables",
         "select",
+        "dates",
         "live",
-        "panes"
+        "panes",
+        "charts"
       ],
-      "use": "tables, drop-downs, logs and jobs side by side"
+      "use": "tables, charts, drop-downs, dates, logs and jobs side by side"
+    },
+    "characters": {
+      "parts": [
+        "stage",
+        "faces",
+        "rigs",
+        "animals",
+        "scenes",
+        "talk",
+        "maker",
+        "finder",
+        "files"
+      ],
+      "use": "characters that talk, and making one from any picture"
+    },
+    "look": {
+      "parts": [
+        "themes",
+        "colour",
+        "comfort",
+        "pages"
+      ],
+      "use": "how the app looks, reads and moves: themes, text, motion, pages that slide"
     }
   },
   "pieces": {
@@ -233,23 +353,27 @@
     }
   },
   "files": {
-    "README.md": "83bddc6af2b90285bf20b5c40e1e40fa700d158c298acf01c76e3cc24c3bd29a",
-    "VERSION": "6b3bdbe378e6e0c922bbe6250aa01212e1c3f5585862ec526367a21e76186c90",
+    "README.md": "fee47a9296e623b0faa805c740cdc45deaa655c1138eb7d41b69608a47916d65",
+    "VERSION": "5ce84f3e65efe81c48b861b4b5ecc880cb0ccd2b67e95cf6da0994640c64d8f1",
+    "icons.svg": "148eac6fdc6ba43e21aaed9d47aa31b0856d15d106ea991747f7cf2e5ce3d5b7",
     "parts/animals.md": "2b3bd34011668f84dd76fdc4f2fd9da10cfae4d83e35da9adf44bbc908526c64",
     "parts/core.md": "cda00f00f53d7d290dcfe6b68de0560554a0837b803a66abf9308dbc0eedaed4",
-    "parts/index.md": "c0c7b25b4bfae771d384f6847bed484769b87286274c14c222659bc40b6e5509",
+    "parts/index.md": "122ef55ceb45c6c22f77fcb90d4b7218ebd9d67085dcfcaee9294ec9f7ab0c84",
     "parts/lips.md": "fd7edc5ae6019bfd8b312ded5fd6780fe0803235ca52f4bd022bed969f8a8282",
     "parts/rigs.md": "fc84af58252c08c779f3c49735c08980fd4851bea1f90cd3723787bf3a940cf6",
     "parts/stage.chat.md": "b7ebf569724312cc5801eb706348b96547e21d82f34f1ad7a76658a392c512e4",
     "parts/stage.fail.md": "247b51e2b41122b7d53209b16369ec7777c2a4500055c0c00662a474c10403d7",
     "parts/stage.film.md": "687a41cb2cb2c41138d5e5fb32b8aa77a84723a35667bebba4977f31aeb1d63b",
-    "parts/stage.md": "8d05f999a1485d03995c0f8e2fa1d93c3a901719c20b83e265dbcf29606835d1",
+    "parts/stage.md": "b9f28e093785e9a03b617d4b2dc3e845edb8b6c025e5a3ee04ed212c663ec8ef",
+    "parts/stage.reply.md": "48193af1a7c3e32f160aa39b85e9f3b69851476d03e986da6a36550d8e9785a9",
     "parts/stage.sound.md": "d34e812d90dd5d3f18dbf6eb7e99dfd32f69cb7ea661dfe931ccc3b06f59434c",
-    "parts/ui-animals.js": "62be0969a6d4b51649b0891c0531d170c02192f121e33249f5bee054fc7ddd29",
-    "parts/ui-lips.js": "bba227969262234e03ac373c584ca743893cf064195f759595c43b13c514a3ea",
-    "parts/ui-rigs.js": "44c031dff896847fc6d04ffd8978dedec8481ea00b891fd5690fee1979a3063e",
-    "parts/ui-stage.css": "b80bed193d495877a988f909ffda46c333d19ad652f10a588ec542d6a2ab54e3",
-    "parts/ui-stage.js": "e0f7150ef07449ae4ad7b296b469ca2ea9184084e8acde8f860f3000b7aee7d4"
+    "parts/stage.speak.md": "edd867d4268904f5d5cafac3e533576dddf728bcfe443bdba068ccc7a7b62364",
+    "parts/ui-animals.js": "b11662d5a6835373b012f7d8ad15967a80597c2c759a0c0d91e3f61f07c9a4ec",
+    "parts/ui-lips.js": "6b95724c41f18bb75442d85fa73010ee61c04dcaec7d1dfe35f12474a8d3d048",
+    "parts/ui-rigs.js": "2a5912c14497c98ce4559f16d0adfbf3906f6b9e3f75e5769f96b70d5556d6c3",
+    "parts/ui-stage.css": "03108f5ff4476544d142e625032d9beff4fc27cb9ce5a54668c72247fd27f567",
+    "parts/ui-stage.js": "dfb13c3510e5cbaf2ff516ca9b7f9ca0157503e0c19ba32f76be0fa4f98341c9",
+    "ui-components.js": "63de32c4679dbb55998b4f9e7dfb932dcc5fce06541e7be7c28aa3e6370f3c70"
   },
   "subset": {
     "files": [

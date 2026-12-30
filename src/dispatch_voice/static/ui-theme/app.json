@@ -1,5 +1,5 @@
 {
-  "themeforge": "2.5.0",
+  "themeforge": "2.6.0",
   "parts": [
     "core",
     "stage",
@@ -12,6 +12,7 @@
     "README.md",
     "VERSION",
     "files.json",
+    "icons.svg",
     "parts/animals.md",
     "parts/core.md",
     "parts/index.md",
@@ -21,12 +22,15 @@
     "parts/stage.fail.md",
     "parts/stage.film.md",
     "parts/stage.md",
+    "parts/stage.reply.md",
     "parts/stage.sound.md",
+    "parts/stage.speak.md",
     "parts/ui-animals.js",
     "parts/ui-lips.js",
     "parts/ui-rigs.js",
     "parts/ui-stage.css",
-    "parts/ui-stage.js"
+    "parts/ui-stage.js",
+    "ui-components.js"
   ],
   "extra_files": [],
   "settings": {}
