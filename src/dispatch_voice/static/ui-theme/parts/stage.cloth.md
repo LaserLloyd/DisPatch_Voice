@@ -14,7 +14,10 @@ over ribs that stay. What is worn lies over both as a thing of its own. Comes wi
 **A pair.** `pair` takes the place of `at` and `size`: two of `{ at, size, turn, mask, … }`. What stands beside it counts for both, what stands
 in one of them for that one. They are two bodies: where they would run into each other they push each other away, and are never seen in each other. The second is a little
 slower, so they are never quite in step (`beat` or `weight` in one of them says otherwise). A touch reports the name of the pair; its halves are
-called `chest-1` and `chest-2`, or their own `name`. Buttocks may be a pair too. `fold` stays for a part that is one with a line in it.
+called `chest-1` and `chest-2`, or their own `name`. Buttocks may be a pair too.
+Each hangs at its own place of the trunk: when the shoulders turn one comes forward while the other goes back, when the trunk leans one goes up while the
+other goes down, and in a run they stay nearly together. `inputs`: `twist` and `lean` say how much of that they feel, 1 as it comes. A host that turns the figure
+about itself says so in the fourth number of `[x, y, angle, turned]`, in radians, front towards the right. `fold` stays for a part that is one with a line in it.
 
 **A cloth.** What lies under it carries it; it slips a little, comes a little later, and spans the gap between two halves. It has weight, and
 what is under it feels that. `loose` cloth with an `outline` or a `mask` hangs free below what it lies on, as a skirt does over hips or a wide top
@@ -41,7 +44,7 @@ In a file each is a part with a picture of its own over the face `face`, which t
 ```
 
 `with`: the part whose face it goes along with, in the same dots; `of`: the soft part or cloth that carries it, left out for an arm before them.
-Order by `z`: `chest-1`, `chest-2`, `top`. The [maker](maker.layers.md) makes them. While a turned head is played, its frames show all of it. On the points of a mesh:
+Order by `z`: `chest-1`, `chest-2`, `top`. The [maker](maker.layers.md) makes them. They stay and move while a turned head is played. On the points of a mesh:
 
 ```js
 const soft = UIComponents.stage.sums.softMesh({ regions, size, head: 210, layered: true });
@@ -49,8 +52,8 @@ const left = soft.on(pointsOfLeft, 1, 'chest-1'), right = soft.on(pointsOfRight,
 soft.step(1 / 60, [x, y, angle]);          // then left.shift, right.shift, top.shift: x, y, z for each point
 ```
 
-The ribs are not given to it, so they stay. From behind to the front: ribs, the two halves, the cloth. A 3D figure is the same: lay its
-points out as seen from the front.
+The ribs are not given to it, so they stay. From behind to the front: ribs, the two halves, the cloth. A figure in
+space has a form of its own: [stage.figure.md](stage.figure.md).
 
 **Based on.** Contact by a penalty with a damper (Moore and Wilhelms, 1988); a sheet summed implicitly (Baraff and Witkin, 1998), by
 successive over-relaxation (Young, 1954). Own code.
