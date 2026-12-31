@@ -243,7 +243,11 @@ class VoiceSettings:
     # ---- availability --------------------------------------------------- #
     def missing(self) -> list[str]:
         """Human-readable list of what stops voice from working (empty = ready)."""
-        return self.missing_to_hear() + self._tts_missing()
+        return self.missing_to_hear() + self.missing_to_speak()
+
+    def missing_to_speak(self) -> list[str]:
+        """The part of :meth:`missing` that turns words into speech: all that reading aloud needs."""
+        return self._tts_missing()
 
     def missing_to_hear(self) -> list[str]:
         """The part of :meth:`missing` that turns speech into words: all that dictation needs."""
@@ -359,6 +363,8 @@ class VoiceSettings:
             "missing": miss,
             # The microphone in the message box: speech to words only, so no voice is needed for it.
             "dictation": self.switched_on and not self.missing_to_hear(),
+            # The speaker button in a chat: words to speech only.
+            "read_aloud": self.switched_on and not self.missing_to_speak(),
             "stt": self.stt_engine,
             "stt_provider": self.stt_provider,
             "tts": self.tts_engine,

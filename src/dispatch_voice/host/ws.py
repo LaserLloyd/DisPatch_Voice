@@ -234,15 +234,7 @@ async def serve(ws, sock, *, settings: VoiceSettings | None = None, engines: tup
     await ws.accept()
     # The GPU rig, when one is set up and switched on: its socket opens NOW, beside the
     # CPU engines' warm (the open is the rig's warm-up). None = the CPU-only session.
-    rig_session = None
-    rs = getattr(settings, "rig", None)
-    if rs is not None and rs.enabled and rs.url:
-        token = await asyncio.to_thread(_rig_token, settings)
-        if token:
-            try:
-                rig_session = rig.open_for_session(settings, token=token, http_transport=rig_http)
-            except Exception:
-                log.exception("voice: the rig could not be opened; this computer speaks")
+    rig_session = await open_rig(settings, http_transport=rig_http)
     if engines is None:
         try:
             engines = await routes.warm_models(settings)
@@ -398,6 +390,18 @@ def session_options(settings: VoiceSettings, tts_engine, bot, profile_id: str | 
     except Exception:
         log.exception("voice: acknowledgements unavailable for this session")
         kit = acks.AckKit.silent()
+    return {"acks": kit, **speech_options(settings, tts_engine, bot, voice, bot_owner=bot_owner),
+            "bot_follow_up": persona.follow_up_default(bot_id, settings, backend),
+            "bot_backchannel": bool(settings.bot(bot_id, backend=backend).get("backchannel", False)),
+            "bot_backend": backend}
+
+
+def speech_options(settings: VoiceSettings, tts_engine, bot, voice: str | None, *,
+                   bot_owner=voice_access.NO_CHECK) -> dict:
+    """How this bot's words are spoken: the role-play mode (its ``voice_rp``, else the server's
+    ``rp_speech``), the narrator's voice when that mode has one and it exists, and whether ``voice``
+    renders expressive tags."""
+    from . import persona
     rp = (getattr(bot, "voice_rp", "") or "").strip() or settings.rp_speech
     narrator = None
     if rp == "dialogue_narrator" and settings.narrator_voice:
@@ -408,11 +412,8 @@ def session_options(settings: VoiceSettings, tts_engine, bot, profile_id: str | 
         if narrator is None:
             log.warning("voice: narrator voice %r is not installed; the character voice narrates",
                         settings.narrator_voice)
-    return {"acks": kit, "rp_mode": rp if rp in RP_MODES else "all", "narrator_id": narrator,
-            "tags_ok": persona.tags_capable(voice, settings, tts_engine),
-            "bot_follow_up": persona.follow_up_default(bot_id, settings, backend),
-            "bot_backchannel": bool(settings.bot(bot_id, backend=backend).get("backchannel", False)),
-            "bot_backend": backend}
+    return {"rp_mode": rp if rp in RP_MODES else "all", "narrator_id": narrator,
+            "tags_ok": persona.tags_capable(voice, settings, tts_engine)}
 
 
 def realtime_options(settings: VoiceSettings, stt_engine, tts_engine, profile_id: str | None,
@@ -532,6 +533,21 @@ def _rig_token(settings: VoiceSettings) -> str:
     reads the env file). "" keeps the session exactly the CPU one."""
     tok = rig.read_token().value
     return tok if settings.rig.active(tok, tuple(getattr(settings, "rig_allow", ()) or ())) else ""
+
+
+async def open_rig(settings, *, http_transport=None):
+    """The rig for one chat, its socket opening in the background, or None: this computer speaks."""
+    rs = getattr(settings, "rig", None)
+    if rs is None or not rs.enabled or not rs.url:
+        return None
+    token = await asyncio.to_thread(_rig_token, settings)
+    if not token:
+        return None
+    try:
+        return rig.open_for_session(settings, token=token, http_transport=http_transport)
+    except Exception:
+        log.exception("voice: the rig could not be opened; this computer speaks")
+        return None
 
 
 async def _close_rig(rig_session) -> None:

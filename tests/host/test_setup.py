@@ -40,7 +40,7 @@ def test_setup_wires_the_context_in_contract_order(host_env, monkeypatch):
     monkeypatch.setattr(chatterbox, "available", lambda: False)
     setup(host_env)
     names = [n for n, _, _ in host_env.calls]
-    assert names == ["serve_static", "include_router", "thread_websocket", "thread_websocket",
+    assert names == ["serve_static", "include_router", "thread_websocket", "thread_websocket", "thread_websocket",
                      "set_bot_field_validator", "set_bot_field_validator",
                      "register_tools", "on_startup", "on_shutdown"]
     st = host_env.static
