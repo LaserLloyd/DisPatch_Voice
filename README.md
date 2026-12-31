@@ -103,6 +103,7 @@ MIT No Attribution ([MIT-0](LICENSE)). Releases up to 1.6.0 were MIT. The speech
 
 ## Recent updates
 
+- **2027-01-01:** The interface kit is refreshed, the same as DisPatch Chat: when a talking character turns its head, only the head turns.
 - **2027-01-01:** The interface kit is refreshed, the same as DisPatch Chat: a talking character's first turn of the head is smooth.
 - **2027-01-01:** The interface kit is CoreForge 3.0.0 (a development build until its release), the new name of ThemeForge, the same as DisPatch Chat. The speaker button for reading replies aloud stands beside the talking character.
 - **2027-01-01:** Muting the microphone or the speaker in a voice chat turns the ring grey and nothing else: the character stays alive.
