@@ -38,4 +38,4 @@ function as `audio` still has to be asked, five times a second). It does not get
 a sound plays it follows, and is in the right pose when it comes back. What `read()` is saying goes by meanwhile, so it says no old
 words on the way back; on `clock: 'manual'` too, for the time the tab was hidden (give the first step after it the time as usual, not in slices). On a
 clock of its own up to `behind` ms are left. `python tools/measure_stage.py` in the
-ThemeForge repository shows what a character costs on your computer.
+CoreForge repository shows what a character costs on your computer.

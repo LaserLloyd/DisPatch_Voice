@@ -10,7 +10,7 @@ bot.say({ visemes: await ears.hear(clip) }, () => player.currentTime * 1000);   
 ```
 
 **Copy the model once.** It is part of [talking-avatar](https://github.com/interviewflowai/talking-avatar) by InterviewFlowAI (its license is MIT; trained on
-LibriTTS-R, CC BY 4.0). Copy the folder `vendor/viseme-model/` of the ThemeForge repository into your static files, whole, with its `LICENSE`, and name its
+LibriTTS-R, CC BY 4.0). Copy the folder `vendor/viseme-model/` of the CoreForge repository into your static files, whole, with its `LICENSE`, and name its
 address as `from`. Nothing is loaded from another site, and no sound leaves the browser.
 
 | Use | For |

@@ -11,7 +11,7 @@ const bot = UIComponents.stage(host, {
 ```
 
 **Copy the library once.** The listening is done by [HeadAudio](https://github.com/met4citizen/HeadAudio) 1.1.0 by Mika
-Suominen (its license is MIT). It is not in `ui-theme/`: copy the folder `vendor/headaudio/` of the ThemeForge
+Suominen (its license is MIT). It is not in `ui-theme/`: copy the folder `vendor/headaudio/` of the CoreForge
 repository (or its release zip) into your static files, whole, with its `LICENSE`, and name its address as `from`. The
 server must send `.mjs` as `text/javascript`. Nothing is loaded from another site, and no sound leaves the browser.
 

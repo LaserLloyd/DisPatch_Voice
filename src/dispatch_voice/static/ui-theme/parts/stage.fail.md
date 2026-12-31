@@ -12,7 +12,7 @@ bot.on('error', ({ where, word, error }) => {});         // the same, once; also
 | `word` | Meaning |
 |---|---|
 | `format` | not a character package, or a broken one |
-| `version` | made for a newer ThemeForge, or no version |
+| `version` | made for a newer CoreForge, or no version |
 | `large` | too many parts, pictures or shapes, or too heavy |
 | `address` | a picture address it does not take: another site, none, or not inside with `dataOnly` |
 | `load` | the package or a picture did not come |

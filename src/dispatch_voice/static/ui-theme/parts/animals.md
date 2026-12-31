@@ -18,7 +18,7 @@ They play their movements by themselves while they wait, and you can ask: `bot.p
 
 **As templates:** copy one and change its numbers and colours. `cat` and `dog` share every eye, muzzle and mouth, so a bear or a
 fox is another pair of ears, another palette and another tail. `structuredClone(UIComponents.stage.rigs.cat)` gives you the
-copy; [RIGS.md](https://github.com/LaserLloyd/ThemeForge/blob/main/docs/RIGS.md) is the format.
+copy; [RIGS.md](https://github.com/LaserLloyd/CoreForge/blob/main/docs/RIGS.md) is the format.
 
 **Only one of them?** Copy its file from `src/animals/` and give it to the stage as the avatar; you then need no part at all.
 

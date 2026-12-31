@@ -1,9 +1,9 @@
-/* GENERATED part ui-lips.js: ThemeForge 2.6.3, drop-in bundle (ui-theme/).
-   https://github.com/LaserLloyd/ThemeForge . Do not edit this copy: update the whole
+/* GENERATED part ui-lips.js: CoreForge 3.0.0, drop-in bundle (ui-theme/).
+   https://github.com/LaserLloyd/CoreForge . Do not edit this copy: update the whole
    folder (python ui-theme/update.py) and keep app styles in the app.
-   body sha256: 2b5d8a183f8994fa */
+   body sha256: 798fefc09e8197e6 */
 /* ui-lips.js: mouth shapes read from the voice itself, for speech that comes without word timings
-   (optional part of ThemeForge; needs ui-stage.js, and the folder vendor/headaudio on your server).
+   (optional part of CoreForge; needs ui-stage.js, and the folder vendor/headaudio on your server).
    Directions: docs/parts/lips.md
 
      UIComponents.stage(host, { avatar: rig, audio: player, lips: UIComponents.lips({ from: '/static/headaudio/' }) });
@@ -83,5 +83,5 @@
   }
 
   UI.lips = Object.assign(lips, { create: lips, files: Object.values(FILES), feel: FEEL, load: (url) => import(url) });
-  UI.part('lips', /*@version*/'2.6.3', false);
+  UI.part('lips', /*@version*/'3.0.0', false);
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,9 +1,9 @@
-/* GENERATED part ui-stage.js: ThemeForge 2.6.3, drop-in bundle (ui-theme/).
-   https://github.com/LaserLloyd/ThemeForge . Do not edit this copy: update the whole
+/* GENERATED part ui-stage.js: CoreForge 3.0.0, drop-in bundle (ui-theme/).
+   https://github.com/LaserLloyd/CoreForge . Do not edit this copy: update the whole
    folder (python ui-theme/update.py) and keep app styles in the app.
-   body sha256: 6528156dec9e5693 */
+   body sha256: 8f788fe337e8399a */
 /* ui-stage.js: a character in a circle that waits, listens, thinks and talks: from a picture and a
-   sound alone, or from a rig drawn in layers (optional part of ThemeForge; needs ui-components.js).
+   sound alone, or from a rig drawn in layers (optional part of CoreForge; needs ui-components.js).
    Directions: docs/parts/stage.md. The rig format: docs/RIGS.md
 
      const bot = UIComponents.stage(host, { avatar: rigOrPicture, audio: player });   // this much is enough
@@ -56,7 +56,7 @@
     let rig = JSON.parse(text), notes = [];
     const from = num(rig.version, 1);
     if (!(from >= 1) || from % 1) throw flaw('version', 'the package has no version');
-    if (from > VERSION) throw flaw('version', 'the package needs a newer ThemeForge (version ' + from + ')');
+    if (from > VERSION) throw flaw('version', 'the package needs a newer CoreForge (version ' + from + ')');
     for (let v = from; v < VERSION; v++) if (MIGRATE[v]) rig = MIGRATE[v](rig);
     rig.version = VERSION;
     const size = Array.isArray(rig.size) ? rig.size.map((n) => num(n)) : [];
@@ -2897,5 +2897,5 @@ void main() {
 
   UI.stage = Object.assign(stage, { create: stage, clock: sharedClock, contract: 1, check, open, rigs: {}, scenes: {}, checkScene, states: STATES, follows: FOLLOWS, reactions: Object.keys(REACTIONS), ways: Object.keys(WAYS), senses: SENSES, sense, moods: Object.keys(MOODS), visemes: Object.keys(VISEMES), feel: FEEL, pace: PACE });
   UI.stage.sums = { tape, filmType, audioContext, cleanClip, mind, puppet, plan, pacer, snap, keyed, shapeOf, score, aimAt, shutAt, mouthOf, graphOf, stepsOf, walkerOf, laughAt, moodOf, aroundOf, pulls, springOf, chainOf, fleshOf, swingOf, softsOf, carried, eventsOf, EVENTS, touchesOf, TOUCHES, bodyOf, cleanSofts, SOFT_BODIES, COVERS, LEVELS, weightsOf, cleanSpring, SPRINGS, MATERIALS, takes: TAKES, MIGRATE, SHAPES, listen };
-  UI.part('stage', /*@version*/'2.6.3', true);
+  UI.part('stage', /*@version*/'3.0.0', true);
 })(typeof window !== 'undefined' ? window : globalThis);

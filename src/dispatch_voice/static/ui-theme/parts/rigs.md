@@ -7,7 +7,7 @@ UIComponents.stage(host, { avatar: UIComponents.stage.rigs.person, audio });
 const mine = structuredClone(UIComponents.stage.rigs.person);   // a copy to change: colours are in mine.palette
 ```
 
-A rig is data, never code: parts with drawings, and what each channel does to a part. Everything special about a character, such as the frog's `ribbit` clip or the person's hair, is in its package, so a user of your app can make the same with the same format. The whole of it is in ThemeForge's `docs/RIGS.md`; the short version:
+A rig is data, never code: parts with drawings, and what each channel does to a part. Everything special about a character, such as the frog's `ribbit` clip or the person's hair, is in its package, so a user of your app can make the same with the same format. The whole of it is in CoreForge's `docs/RIGS.md`; the short version:
 
 ```json
 { "format": "forge-rig", "version": 1, "size": [400, 400], "focus": { "x": 200, "y": 196, "w": 320, "face": 150 },
