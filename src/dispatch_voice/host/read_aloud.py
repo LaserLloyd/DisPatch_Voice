@@ -1,8 +1,7 @@
 """Reading a reply aloud: ``serve(ws, sock)`` is the body of ``/ws/voice-read/{thread_id}``.
 
 The page shows a bot's written reply as it arrives and sends its text here; what comes back is that
-text in the bot's voice, one finished sentence at a time, so the page can work out the mouth of the
-bot's character before it plays. One socket reads one reply. The voice, the role-play mode, the
+text in the bot's voice, sentence by sentence, each as it is made. One socket reads one reply. The voice, the role-play mode, the
 sentences and the rig are those of the voice chat. Nothing is written to a file or the log.
 
 The gate is DisPatch's, the same as for a voice chat.
@@ -11,9 +10,10 @@ The wire:
 
 * page → server: ``{"type": "text", "text": …}`` for each piece of the reply, ``{"type": "end"}``
   after the last one. To stop, the page closes the socket.
-* server → page: for each sentence ``{"type": "say", "seq", "text", "rate", "pause_ms"}`` and then one
-  binary message, the whole sentence as 16-bit mono PCM; ``pause_ms`` is the quiet before it (a code
-  block or a table was left out). ``{"type": "done"}`` and the close (1000) after the last.
+* server → page: for each sentence ``{"type": "say", "text", "rate", "pause_ms"}`` when the voice begins
+  to make it, binary messages of 16-bit mono PCM as they come, ``{"type": "said"}``. ``pause_ms`` is
+  the quiet before it (a code block or a table was left out). ``{"type": "done"}`` and the close (1000)
+  after the last.
 
 Closes: 1013 with the voice chat's own reasons, 1011 when the voice failed.
 """
@@ -159,16 +159,23 @@ async def _read(ws, sock, settings: VoiceSettings, rig_session, stop: threading.
             engine = ReplyEngine(engine, rig_session)
             rig_session.conn._spawn(rig_session.sync_voices([voice, how["narrator_id"]]))
         seq = pause_ms = 0
+        loop = asyncio.get_running_loop()
 
         async def speak(role: str, words: str) -> None:
             nonlocal seq, pause_ms
             speaker = (how["narrator_id"] or voice) if role == "narrator" else voice
-            pcm = await asyncio.to_thread(_synth, engine, words, speaker, stop, seq)
-            if stop.is_set() or not pcm:
+            await ws.send_json({"type": "say", "text": words, "rate": engine.sample_rate, "pause_ms": pause_ms})
+            chunks: asyncio.Queue[bytes | None] = asyncio.Queue()
+            making = asyncio.create_task(asyncio.to_thread(
+                _synth, engine, words, speaker, stop, seq,
+                lambda c: loop.call_soon_threadsafe(chunks.put_nowait, c)))
+            while (pcm := await chunks.get()) is not None:
+                if not stop.is_set():
+                    await ws.send_bytes(pcm)
+            await making                    # raises what broke the voice
+            if stop.is_set():
                 return
-            await ws.send_json({"type": "say", "seq": seq, "text": words, "rate": engine.sample_rate,
-                                "pause_ms": pause_ms})
-            await ws.send_bytes(pcm)
+            await ws.send_json({"type": "said"})
             sock.touch()
             seq, pause_ms = seq + 1, 0
 
@@ -203,13 +210,15 @@ async def _read(ws, sock, settings: VoiceSettings, rig_session, stop: threading.
 _RID = "read"               # one socket is one reply: the rig's context needs a name for it
 
 
-def _synth(engine, words: str, voice: str | None, stop: threading.Event, seq: int) -> bytes:
-    """One finished sentence as PCM16 (blocking)."""
+def _synth(engine, words: str, voice: str | None, stop: threading.Event, seq: int, give) -> None:
+    """One sentence (blocking): ``give`` gets its PCM16 piece by piece, then ``None``."""
     tts.REPLY_ACTIVITY.enter()
     try:
         reply = getattr(engine, "stream_reply", None)
         chunks = (reply(words, voice, stop, seq=seq, rid=_RID) if callable(reply)
                   else engine.stream(words, voice, stop))
-        return b"".join(np.asarray(c, "<i2").tobytes() for c in chunks)
+        for c in chunks:
+            give(np.asarray(c, "<i2").tobytes())
     finally:
         tts.REPLY_ACTIVITY.exit()
+        give(None)

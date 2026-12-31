@@ -1,4 +1,4 @@
-"""``/ws/voice-read/{thread}``: a reply's text in, one finished sentence of sound at a time out; the
+"""``/ws/voice-read/{thread}``: a reply's text in, its sentences as sound out; the
 voice chat's own voice, role-play mode and refusals; nothing sent to a bot, nothing logged."""
 from __future__ import annotations
 
@@ -44,7 +44,8 @@ async def test_a_streamed_reply_comes_back_sentence_by_sentence(desk, fake_engin
     caplog.set_level(logging.DEBUG)
     ws = await read(ctx, fake_engines, "The harbour is quiet to", "night. The boats are ", "all in and the lamps are lit.")
     assert engine.said == ["The harbour is quiet tonight.", "The boats are all in and the lamps are lit."]
-    assert [(m["seq"], m["rate"], m["pause_ms"]) for m in ws.json_of("say")] == [(0, 24000, 0), (1, 24000, 0)]
+    assert [(m["rate"], m["pause_ms"]) for m in ws.json_of("say")] == [(24000, 0), (24000, 0)]
+    assert len(ws.json_of("said")) == 2
     assert ws.json_of("done") and ws.closed_with == 1000
     assert not ctx.calls_to("submit_turn") and not voice_ws._SESSIONS
     assert "harbour" not in caplog.text

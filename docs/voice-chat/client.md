@@ -248,10 +248,12 @@ without asking.
 thread ids in `localStorage` (`dispatch-read-aloud`). The press is also what lets a browser play sound.
 
 - One socket for each reply, `/ws/voice-read/<thread>`, opened when the bot begins to think so that the voice is warm.
-  The text goes out as it arrives, without the reasoning in it; finished sentences of sound come back
-  (`host/read_aloud.py` has the wire).
-- A finished sentence is heard through by `hearing` before it plays, so the mouth is on time without a delay. Where the
-  network does not run, `lips` or loudness read the sound as it plays. A chat without a character is read all the same.
+  The text goes out as it arrives, without the reasoning in it; the sound of each sentence comes back in pieces
+  as it is made (`host/read_aloud.py` has the wire).
+- A sentence begins as soon as what is there of it lasts until the rest is made (`mayBegin`): at once with a fast
+  voice, and a slow one never breaks off in the middle of a word.
+- The mouth is read from the sound as in the voice chat (`hearing`, `lips`, loudness). The speakers are 120 ms late for
+  `hearing`: the chat draws less often, and nobody waits to answer. A chat without a character is read all the same.
 - Two replies in a row are read one after the other. Stop, a new message, the button, another chat and a voice chat
   end all of it within a few hundredths of a second.
 - `data-state` of the button: `off`, `on`, `loading`, `speaking`, `failed` (the text moves the mouth again; the next

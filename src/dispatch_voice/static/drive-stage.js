@@ -151,9 +151,9 @@ async function savedRig(url, { win, stage }) {
 
 /**
  * `ears` (the part `hearing`) as the stage's reader, which calls `down(why)` once when it did not
- * start, falls behind the voice, or the drawing has become slow beside it.
+ * start, falls behind the voice, or the drawing has become slow beside it (`slow`: s for one).
  */
-export function watchHearing(ears, down) {
+export function watchHearing(ears, down, { slow = SLOW_FRAME_S } = {}) {
   let over = false;
   let quiet = 0;       // s without a mouth shape
   let spent = 0;
@@ -172,7 +172,7 @@ export function watchHearing(ears, down) {
       spent += dt;
       frames += 1;
       if (spent >= SLOW_OVER_S) {
-        if (spent / frames > SLOW_FRAME_S) return leave('this device draws too slowly beside it');
+        if (spent / frames > slow) return leave('this device draws too slowly beside it');
         spent = frames = 0;
       }
       return mouth;

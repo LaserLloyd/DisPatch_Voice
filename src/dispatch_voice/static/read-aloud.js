@@ -4,18 +4,26 @@
 //
 // DisPatch tells what happens to a reply (`shell.replies`, DisPatch 4.4 of 2026-12-31
 // and later); the text goes to /ws/voice-read/<thread> (host/read_aloud.py), which
-// answers with one finished sentence of sound at a time. A finished sentence can be
-// heard through before it plays (ThemeForge's part `hearing`), so the mouth is right
-// without any delay; without that the mouth reads the sound as it plays (`lips`, loudness).
+// answers with the sound of one sentence after the other as it is made. The mouth is
+// read from that sound as in the voice chat: `hearing` with the speakers a little
+// late, else `lips`, else loudness.
 
 const Q = new URL(import.meta.url).search;
 const { t, el, railIcon, activity } = await import(`./shell.js${Q}`);
-const { loadStage, HEADAUDIO_BASE, VISEMES_BASE } = await import(`./drive-stage.js${Q}`);
+const {
+  loadStage, watchHearing, HEADAUDIO_BASE, VISEMES_BASE, HEARING_CORES, HEARING_LATE_S,
+} = await import(`./drive-stage.js${Q}`);
 
 /** The chats whose replies are read aloud on this device: a JSON list of thread ids. */
 export const CHATS_KEY = 'dispatch-read-aloud';
-/** A sentence starts this long after it is there: time to begin without a click. */
+/** Sound starts this long after it is there: time to begin without a click. */
 const START_S = 0.03;
+/** The chat draws its character 30 times a second at most: this is a device that cannot. */
+const SLOW_CHAT_FRAME_S = 0.1;
+/** The speakers wait this much longer than in the voice chat, for a drawing and a busy device: nobody is answering here. */
+const DRAWN_LATE_S = 0.06;
+/** About how fast a voice speaks: how long a sentence will be is known only at its end. */
+const CHARS_PER_S = 15;
 const FADE_S = 0.03;
 
 const OFF_ICON = ['M11 5 6 9H2v6h4l5 4V5Z', 'm22 9-6 6', 'm16 9 6 6'];
@@ -33,14 +41,13 @@ export function answerOf(raw, core = globalThis.UIComponents) {
 
 /**
  * One reply on its way through the server's voice. `push(text, whole)` = more of it, or all of it so
- * far; `end()` = that was the last; `stop()` = not a sound more. `onClip(meta, pcm)` comes for each
- * sentence, `onOver(failed)` once.
+ * far; `end()` = that was the last; `stop()` = not a sound more. `onSay({ text, rate, pause_ms })`
+ * comes for each sentence, `onSound(pcm)` for its pieces, `onSaid()` at its end, `onOver(failed)` once.
  */
-export function readReply(url, { onClip, onOver, WS = globalThis.WebSocket }) {
+export function readReply(url, { onSay, onSound, onSaid, onOver, WS = globalThis.WebSocket }) {
   let raw = '';
   let sent = 0;
   let waiting = [];
-  let meta = null;
   let over = false;
   const ws = new WS(url);
   ws.binaryType = 'arraybuffer';
@@ -49,9 +56,10 @@ export function readReply(url, { onClip, onOver, WS = globalThis.WebSocket }) {
   ws.onopen = () => { const all = waiting; waiting = null; all.forEach(send); };
   ws.onmessage = ({ data }) => {
     if (over) return;
-    if (typeof data !== 'string') { onClip(meta, new Int16Array(data)); return; }
+    if (typeof data !== 'string') { onSound(new Int16Array(data)); return; }
     const m = JSON.parse(data);
-    if (m.type === 'say') meta = m;
+    if (m.type === 'say') onSay(m);
+    else if (m.type === 'said') onSaid();
     else if (m.type === 'done') finish(false);
   };
   ws.onclose = (e) => {
@@ -71,6 +79,17 @@ export function readReply(url, { onClip, onOver, WS = globalThis.WebSocket }) {
   };
 }
 
+/**
+ * May a sentence begin? Yes when what is there of it, and what still plays before it, lasts until the
+ * rest is made: a voice slower than speech would break off in the middle of a word.
+ */
+export function mayBegin({ text, got, spent, before, whole }) {
+  if (whole) return true;
+  if (!got) return false;
+  const rest = Math.max(0, text.length / CHARS_PER_S - got);
+  return rest * (spent / got) <= got + before;
+}
+
 /** `refresh(on)` after anything that decides whether the button is there; `dispose()` takes it away. */
 export function createReadAloud(shell, {
   doc = globalThis.document, load = loadStage, WS, makeContext = () => new (globalThis.AudioContext || globalThis.webkitAudioContext)(),
@@ -85,8 +104,10 @@ export function createReadAloud(shell, {
   let there = false;
   let open = null;             // the chat it was last painted for
   let ac = null;
-  let ears = null;             // the network, once it runs
-  let lips = null;             // HeadAudio for the character, when the network does not
+  let voice = null;            // the node all of it sounds from: the character listens here
+  let line = null;             // the delay between it and the speakers, while `hearing` reads
+  let ears = null;
+  let reader = null;           // what reads the mouth from the sound: `hearing`, `lips`, or null for loudness
   let jobs = [];               // replies being read, oldest first
   let failed = false;
   const read = new Set();      // replies that were read or are being read
@@ -118,78 +139,100 @@ export function createReadAloud(shell, {
   /** Inside a press or a key: the only time a browser lets sound start. */
   function wake() {
     if (!isOn()) return;
-    if (!ac) ac = makeContext();
+    if (!ac) {
+      ac = makeContext();
+      voice = ac.createGain();
+      voice.connect(ac.destination);
+    }
     if (ac.state !== 'running') ac.resume().catch(() => {});
   }
 
-  /** The mouth shapes of a finished sentence, or null: then the mouth reads the sound as it plays. */
-  async function mouthOf(buffer) {
-    if (!replies.hasMouth()) return null;
-    let core = null;
-    try {
-      core = await load(doc);
-      if (!ears && !lips) ears = core.hearing({ from: VISEMES_BASE });
-      if (ears) return await ears.hear(buffer);
-    } catch (e) {
-      console.warn(`voice: mouth shapes from \`lips\`: ${e.message}`);
-      ears = null;
-      if (core && core.lips) lips = core.lips({ from: HEADAUDIO_BASE });
-    }
-    return null;
+  /** The speakers run behind the voice while `hearing` reads it. Changed only while nothing sounds. */
+  function setLine() {
+    if (!!ears === !!line) return;
+    voice.disconnect(line || ac.destination);
+    line = ears ? ac.createDelay(1) : null;
+    if (!line) { voice.connect(ac.destination); return; }
+    line.delayTime.value = HEARING_LATE_S + DRAWN_LATE_S;
+    voice.connect(line);
+    line.connect(ac.destination);
   }
 
-  function play(job, buffer, visemes, pause) {
-    const at = Math.max(ac.currentTime + START_S, job.free + pause);
+  let mouth = null;            // the promise of the reader, asked for once
+  /** Load what reads the mouth from the sound, the first that works here. */
+  async function loadMouth() {
+    const core = await load(doc);
+    const useLips = () => { ears = null; reader = core.lips ? core.lips({ from: HEADAUDIO_BASE }) : null; };
+    const win = doc.defaultView;
+    if (!core.hearing || !win.isSecureContext || !ac.audioWorklet || !(win.navigator.hardwareConcurrency >= HEARING_CORES)) { useLips(); return; }
+    ears = core.hearing({ from: VISEMES_BASE, late: HEARING_LATE_S });
+    reader = watchHearing(ears, (why) => {
+      console.warn(`voice: mouth shapes from \`lips\` from here on: ${why}`);
+      ears.destroy();
+      useLips();
+      replies.speak({ node: voice, lips: reader });
+    }, { slow: SLOW_CHAT_FRAME_S });
+    ears.hear(ac.createBuffer(1, ac.sampleRate / 10, ac.sampleRate)).catch(() => {});     // it loads now, not at the first word
+  }
+
+  /** Put a piece of sound at the end of what this reply has. */
+  function sound(job, sentence, pcm) {
+    const buffer = ac.createBuffer(1, pcm.length, sentence.rate);
+    const to = buffer.getChannelData(0);
+    for (let i = 0; i < pcm.length; i += 1) to[i] = pcm[i] / 32768;
     const src = ac.createBufferSource();
     src.buffer = buffer;
     src.connect(job.out);
+    const at = Math.max(ac.currentTime + START_S, job.free);
     src.start(at);
     job.free = at + buffer.duration;
     job.playing = src;
-    const heard = () => (ac.currentTime - at - (ac.outputLatency || ac.baseLatency || 0)) * 1000;
-    job.timers.push(setTimeout(() => {
-      replies.speak(visemes ? { visemes } : { node: job.out, lips: job.tapped ? null : lips }, heard);
-      job.tapped = !visemes;
-      activity();
-    }, Math.max(0, at - ac.currentTime) * 1000));
-    src.onended = () => { if (job.playing === src) { job.playing = null; settle(job); } };
-    paint();
+    src.onended = () => { if (job.playing === src) { job.playing = null; pump(); } };
   }
 
-  /** The reply is over once nothing of it plays and nothing more comes; the next one may begin. */
-  function settle(job) {
-    if (job.playing || job.coming || !job.done || !jobs.includes(job)) return;
-    jobs = jobs.filter((j) => j !== job);
-    if (!jobs.some((j) => j.playing)) replies.silent();
-    job.finished();
+  /** Let sound what may: the sentences of the oldest reply in order, each once it can go through. */
+  function pump() {
+    const job = jobs[0];
+    if (!job) return;
+    while (job.sentences.length) {
+      const s = job.sentences[0];
+      const got = s.waiting.reduce((n, pcm) => n + pcm.length, 0) / s.rate;
+      const before = Math.max(0, job.free - ac.currentTime) + s.pause_ms / 1000;
+      if (!s.begun) {
+        if (!mayBegin({ text: s.text, got, spent: (performance.now() - s.since) / 1000, before, whole: s.whole })) break;
+        s.begun = true;
+        if (!job.playing) setLine();
+        job.free = Math.max(ac.currentTime + START_S, job.free) + s.pause_ms / 1000;
+        replies.speak({ node: voice, lips: reader });
+        activity();
+      }
+      for (const pcm of s.waiting.splice(0)) sound(job, s, pcm);
+      if (!s.whole) break;
+      job.sentences.shift();
+    }
+    if (job.done && !job.playing && !job.sentences.length) {      // all of it was heard: the next one
+      jobs.shift();
+      if (!jobs.length) replies.silent();
+      pump();
+    }
     paint();
   }
 
   function begin(id) {
     wake();
-    if (!ears && !lips) mouthOf(ac.createBuffer(1, ac.sampleRate / 10, ac.sampleRate));     // the network loads now, not at the first sentence
-    const job = { id, out: ac.createGain(), free: 0, playing: null, coming: 0, done: false, asked: false, dead: false, timers: [] };
-    job.out.connect(ac.destination);
-    const before = jobs.length ? jobs[jobs.length - 1].over : Promise.resolve();
-    job.over = new Promise((ok) => { job.finished = ok; });
-    let last = before;                          // sentences in order, after the reply before this one
+    if (!mouth && replies.hasMouth()) mouth = loadMouth().catch((e) => console.warn(`voice: the mouth follows loudness: ${e.message}`));
+    const job = { id, out: ac.createGain(), free: 0, playing: null, sentences: [], done: false, asked: false };
+    job.out.connect(voice);
+    const last = () => job.sentences[job.sentences.length - 1];
     job.reply = readReply(readUrl(globalThis.location, thread()), {
       WS,
-      onClip({ rate, pause_ms: pause }, pcm) {
-        const buffer = ac.createBuffer(1, pcm.length, rate);
-        const to = buffer.getChannelData(0);
-        for (let i = 0; i < pcm.length; i += 1) to[i] = pcm[i] / 32768;
-        job.coming += 1;
-        const mouth = mouthOf(buffer);
-        last = last.then(() => mouth).then((visemes) => {
-          job.coming -= 1;
-          if (!job.dead) play(job, buffer, visemes, pause / 1000);
-        });
-      },
+      onSay(m) { job.sentences.push({ ...m, since: performance.now(), waiting: [], begun: false, whole: false }); },
+      onSound(pcm) { last().waiting.push(pcm); pump(); },
+      onSaid() { last().whole = true; pump(); },
       onOver(bad) {
-        job.done = true;
         if (bad) { failed = true; stop(); return; }
-        settle(job);
+        job.done = true;
+        pump();
       },
     });
     jobs.push(job);
@@ -198,12 +241,9 @@ export function createReadAloud(shell, {
 
   function drop(job) {
     jobs = jobs.filter((j) => j !== job);
-    job.dead = true;
     job.reply.stop();
-    job.timers.forEach(clearTimeout);
     job.out.gain.setTargetAtTime(0, ac.currentTime, FADE_S / 3);
     if (job.playing) job.playing.stop(ac.currentTime + FADE_S);
-    job.finished();
   }
 
   function stop() {
@@ -221,6 +261,7 @@ export function createReadAloud(shell, {
   function take(id) {
     if (read.has(id)) return jobOf(id);
     read.add(id);
+    failed = false;
     const job = jobs.find((j) => !j.id) || begin(null);
     job.id = id;
     job.asked = true;
@@ -233,7 +274,7 @@ export function createReadAloud(shell, {
     failed: stop,
     // The voice warms up while the bot thinks; a turn that ends without a word lets it go again.
     turn: () => { if (!jobs.some((j) => !j.id)) begin(null); },
-    settle() { for (const job of jobs.filter((j) => !j.id)) drop(job); },
+    settle() { for (const job of jobs.filter((j) => !j.id)) drop(job); pump(); },
     start: take,
     delta(id, text, whole) { const job = take(id); if (job) job.reply.push(text, whole); },
     streamDone(id, messageId) { read.add(messageId); const job = jobOf(id); if (job) job.reply.end(); },

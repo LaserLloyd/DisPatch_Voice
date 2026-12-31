@@ -18,14 +18,18 @@ async function desk(run, { mouth = true } = {}) {
       constructor(url) { this.url = url; this.sent = []; sockets.push(this); setTimeout(() => this.onopen()); }
       send(m) { this.sent.push(JSON.parse(m)); }
       close() { this.gone = true; }
-      say(text, pause = 0) { this.onmessage({ data: JSON.stringify({ type: 'say', text, rate: 24000, pause_ms: pause }) }); this.onmessage({ data: new Int16Array(2400).buffer }); }
+      begin(text, pause = 0) { this.onmessage({ data: JSON.stringify({ type: 'say', text, rate: 24000, pause_ms: pause }) }); }
+      sound(seconds = 0.1) { this.onmessage({ data: new Int16Array(24000 * seconds).buffer }); }
+      say(text, pause = 0) { this.begin(text, pause); this.sound(); this.onmessage({ data: '{"type":"said"}' }); }
       done() { this.onmessage({ data: '{"type":"done"}' }); this.onclose({ code: 1000, reason: '' }); }
       get text() { return this.sent.filter((f) => f.type === 'text').map((f) => f.text).join(''); }
     }
     const sources = [];
     const ac = {
       state: 'running', currentTime: 0, sampleRate: 48000, destination: {}, close: async () => {},
-      createGain: () => ({ gain: { setTargetAtTime() {} }, connect() {} }),
+      audioWorklet: {},
+      createGain: () => ({ gain: { setTargetAtTime() {} }, connect(to) { this.to = to; }, disconnect() {} }),
+      createDelay: () => ({ delayTime: {}, connect() {}, disconnect() {} }),
       createBuffer: (_c, n, rate) => ({ duration: n / rate, getChannelData: () => new Float32Array(n) }),
       createBufferSource() { const s = { connect() {}, start(at) { s.at = at; }, stop() { s.cut = true; } }; sources.push(s); return s; },
     };
@@ -43,7 +47,10 @@ async function desk(run, { mouth = true } = {}) {
       },
     };
     const prev = bindShell(shell);
-    const core = { hearing: () => ({ hear: async () => [[0, 'aa']], destroy() {} }) };
+    const ears = { on: true, why: '', hear: async () => [], open() {}, close() {}, read: () => 3, destroy() { ears.gone = true; } };
+    const core = { hearing: () => ears, lips: () => 'lips', ears };
+    Object.defineProperty(win, 'isSecureContext', { value: true, configurable: true });
+    Object.defineProperty(win.navigator, 'hardwareConcurrency', { value: 8, configurable: true });
     const store = new Map();
     const make = () => R.createReadAloud(shell, {
       doc: win.document, load: async () => core, WS, makeContext: () => ac,
@@ -86,8 +93,7 @@ test('off until pressed; then the reply goes to the voice as it comes and is hea
   await tick(50);
   assert.equal(d.button.dataset.state, 'speaking');
   assert.ok(Math.abs(d.sources[1].at - d.sources[0].at - 0.1 - 0.4) < 1e-6, 'the pause of what was left out');
-  assert.deepEqual(d.said.filter((x) => x.visemes)[0], { visemes: [[0, 'aa']] });
-  d.sources[0].onended();
+  assert.equal(d.said.filter((x) => x.node).at(-1).lips.read(0.02), 3, 'the network reads the mouth from the sound');
   d.sources[1].onended();
   assert.equal(d.button.dataset.state, 'on');
   assert.equal(d.said.at(-1), 'silent');
@@ -150,18 +156,36 @@ test('a turn without a word lets the voice go again; a second reply waits for th
   assert.equal(d.sources.length, 2);
 }));
 
-test('without the network the mouth reads the sound', dom, () => desk(async (d) => {
-  d.core.hearing = () => ({ hear: async () => { throw new Error('404'); }, destroy() {} });
+test('a network that does not run gives way to lips', dom, () => desk(async (d) => {
+  d.button.click();
+  d.tell('start', 'r1');
+  await tick(5);
+  d.sockets[0].say('One is here.');
+  d.core.ears.why = '404';
   const { warn } = console;
   console.warn = () => {};
-  try {
-    d.button.click();
-    d.tell('start', 'r1');
-    await tick(1);
-    d.sockets[0].say('One is here.');
-    await tick(50);
-  } finally { console.warn = warn; }
-  assert.ok(d.said.find((x) => x.node));
+  try { d.said.filter((x) => x.node).at(-1).lips.read(0.02); } finally { console.warn = warn; }
+  assert.equal(d.said.at(-1).lips, 'lips');
+  assert.equal(d.core.ears.gone, true);
+}));
+
+test('a sentence begins when it can go through', dom, () => desk(async (d) => {
+  const long = 'x'.repeat(60);                          // about four seconds
+  const slow = { text: long, spent: 2, before: 0, whole: false };       // one second of sound takes two
+  assert.equal(R.mayBegin({ ...slow, got: 0 }), false);
+  assert.equal(R.mayBegin({ ...slow, got: 1 }), false);
+  assert.equal(R.mayBegin({ ...slow, got: 1, before: 6 }), true, 'what still plays gives it time');
+  assert.equal(R.mayBegin({ ...slow, got: 1, spent: 0.2 }), true, 'a fast voice begins with its first piece');
+  assert.equal(R.mayBegin({ ...slow, got: 0.1, whole: true }), true);
+
+  d.button.click();
+  d.tell('start', 'r1');
+  await tick(1);
+  d.sockets[0].begin('Hi.');
+  d.sockets[0].sound(0.2);
+  assert.equal(d.sources.length, 1, 'before the sentence is whole');
+  d.sockets[0].sound(0.2);
+  assert.ok(Math.abs(d.sources[1].at - d.sources[0].at - 0.2) < 1e-6, 'without a gap');
 }));
 
 test('reasoning inside the text is not read', () => {
