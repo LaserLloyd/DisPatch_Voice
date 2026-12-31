@@ -1,7 +1,7 @@
 /* GENERATED component helpers: ThemeForge 2.6.2, drop-in bundle (ui-theme/).
    https://github.com/LaserLloyd/ThemeForge . Do not edit this copy: update the whole
    folder (python ui-theme/update.py) and keep app styles in the app.
-   body sha256: c47efcaebacf6fff */
+   body sha256: ebc46bcc93510d91 */
 /* ============================================================================
    ui-components.js — behaviour for the component layer (optional) · ThemeForge
    ----------------------------------------------------------------------------
@@ -540,6 +540,8 @@
     composerFailed: 'A file did not go through. Send it again or remove it.',
     composerBack: 'Not sent. Your message is back in the box.',
     composerUnquote: 'Remove the quote',
+    composerLong: 'That is more than {count} characters.',
+    composerLongFile: 'Attach as text',
     // the part voice
     voiceLabel: 'Voice input',
     voiceSpeak: 'Speak',
