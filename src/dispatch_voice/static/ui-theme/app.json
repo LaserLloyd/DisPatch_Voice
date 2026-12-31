@@ -1,11 +1,13 @@
 {
-  "themeforge": "2.6.1",
+  "themeforge": "2.6.2",
   "parts": [
     "core",
     "stage",
     "rigs",
     "animals",
-    "lips"
+    "lips",
+    "menus",
+    "voice"
   ],
   "adapters": [],
   "files": [
@@ -17,6 +19,8 @@
     "parts/core.md",
     "parts/index.md",
     "parts/lips.md",
+    "parts/menus.commands.md",
+    "parts/menus.md",
     "parts/rigs.md",
     "parts/stage.chat.md",
     "parts/stage.fail.md",
@@ -27,9 +31,14 @@
     "parts/stage.speak.md",
     "parts/ui-animals.js",
     "parts/ui-lips.js",
+    "parts/ui-menus.css",
+    "parts/ui-menus.js",
     "parts/ui-rigs.js",
     "parts/ui-stage.css",
     "parts/ui-stage.js",
+    "parts/ui-voice.css",
+    "parts/ui-voice.js",
+    "parts/voice.md",
     "ui-components.js"
   ],
   "extra_files": [],

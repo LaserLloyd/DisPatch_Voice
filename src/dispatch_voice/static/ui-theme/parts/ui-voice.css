@@ -1,0 +1,55 @@
+/* GENERATED part ui-voice.css: ThemeForge 2.6.2, drop-in bundle (ui-theme/).
+   https://github.com/LaserLloyd/ThemeForge . Do not edit this copy: update the whole
+   folder (python ui-theme/update.py) and keep app styles in the app.
+   body sha256: e97b1d4a508c7956 */
+/* ui-voice.css: how ui-voice.js looks (optional part of ThemeForge). Directions: docs/parts/voice.md
+   Yours to set: --ui-voice-wave, how high the moving line is (28px). */
+
+.ui-voice { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); min-inline-size: 0; }
+.ui-voice:has(> .ui-voice__field) { align-items: stretch; }
+:is(.ui-voice > .ui-voice__strip, .ui-voice__strip--box) { align-self: stretch; padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-container); background: var(--surface-2); }
+
+/* In a text field the button stands at its end; in a high one at the bottom, where the eye is after the last word. */
+.ui-voice__field { position: relative; display: grid; }
+.ui-voice__field > :is(input, textarea) { inline-size: 100%; padding-inline-end: calc(var(--control-h-md) + var(--space-1)); }
+.ui-voice__field > .ui-voice__button { position: absolute; inset-block-start: calc(50% - var(--control-h-sm) / 2); inset-inline-end: calc((var(--control-h-md) - var(--control-h-sm)) / 2); inline-size: var(--control-h-sm); block-size: var(--control-h-sm); }
+.ui-voice--tall .ui-voice__button { inset-block: auto calc((var(--control-h-md) - var(--control-h-sm)) / 2); }
+
+.ui-voice__button { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; border-radius: var(--radius-pill); }
+.ui-voice__button[data-ui-voice="asking"] { background: var(--surface-3); color: var(--text-primary); }
+/* A ring round it grows with the voice. */
+.ui-voice__button[data-ui-voice="listening"], .ui-voice__button[data-ui-voice="listening"]:hover { border-color: transparent; background-color: var(--danger); color: var(--on-danger); --state-layer: var(--on-danger); box-shadow: 0 0 0 calc(1px + 6px * var(--ui-voice-level, 0)) color-mix(in srgb, var(--danger) 30%, transparent); transition: box-shadow 90ms linear; }
+
+.ui-voice__strip { display: flex; flex-direction: column; gap: var(--space-1); min-inline-size: 0; }
+.ui-voice__line { display: flex; align-items: center; gap: var(--space-2); min-inline-size: 0; min-block-size: var(--control-h-sm); }
+.ui-voice__line > * { flex: none; }
+.ui-voice__line > .ui-icon { margin-inline-start: var(--space-2); color: var(--warning-text); }
+.ui-voice__wave { flex: 1; min-inline-size: 0; inline-size: 0; block-size: var(--ui-voice-wave, 28px); color: var(--selected); }
+.ui-voice__word { flex: 1; min-inline-size: 0; color: var(--text-secondary); font-size: var(--fs-sm); }
+.ui-voice__dot { background: var(--danger-text); animation: ui-pulse 1.6s var(--ease-standard) infinite; }
+.ui-voice__time { min-inline-size: 4ch; color: var(--text-secondary); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; text-align: end; }
+.ui-voice__said { max-block-size: calc(3lh + 2px); margin: 0; padding-inline: var(--space-2); overflow-y: auto; color: var(--text-primary); font-size: var(--fs-control); overflow-wrap: anywhere; text-align: -webkit-match-parent; text-align: match-parent; }
+.ui-voice__hint { margin: 0; padding-inline: var(--space-2); color: var(--text-secondary); font-size: var(--fs-xs); }
+.ui-voice__why { flex: 1; min-inline-size: 0; margin: 0; color: var(--text-primary); font-size: var(--fs-sm); }
+.ui-voice__acts { display: flex; flex-wrap: wrap; gap: var(--space-2); padding-inline: var(--space-2); padding-block-end: var(--space-1); }
+.ui-voice__said[hidden], .ui-voice__hint[hidden], .ui-voice__acts:empty { display: none; }
+.ui-voice__strip[data-state="failed"] .ui-voice__line { align-items: flex-start; }
+.ui-voice__strip[data-state="failed"] .ui-voice__line > .ui-icon { margin-block-start: 7px; }
+.ui-voice__strip[data-state="failed"] .ui-voice__why { padding-block: 5px; }
+.ui-voice__strip[data-state="failed"] .ui-voice__said { color: var(--text-secondary); }
+
+/* A pause closes a ring round "Done"; when it is closed, listening ends. */
+.ui-voice__done { position: relative; border-radius: var(--radius-pill); }
+.ui-voice__done::after { content: ""; position: absolute; inset: -5px; border-radius: inherit; background: conic-gradient(var(--selected) calc(var(--ui-voice-pause, 0) * 360deg), transparent 0); -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 3px), black calc(100% - 2px)); mask: radial-gradient(closest-side, transparent calc(100% - 3px), black calc(100% - 2px)); pointer-events: none; } /* theme-lint: allow */
+
+.ui-voice__strip[data-ui-away] .ui-voice__wave { opacity: .35; }
+.ui-voice__strip[data-ui-away] .ui-voice__hint { color: var(--danger-text); font-weight: var(--fw-semibold); }
+
+@media (prefers-reduced-motion: reduce) { :where(html:not([data-motion="full"])) .ui-voice__dot { animation: none; } }
+html[data-motion="reduce"] .ui-voice__dot { animation: none; }
+@media (forced-colors: active) {
+  .ui-voice__button[data-ui-voice="listening"] { outline: 3px solid Highlight; outline-offset: 1px; }
+  .ui-voice__wave { color: CanvasText; }
+}
+
+:root { --ui-file-voice: "2.6.2"; }
