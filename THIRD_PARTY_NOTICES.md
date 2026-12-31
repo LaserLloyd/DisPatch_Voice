@@ -75,7 +75,7 @@ that package, not by this one.
 - Its authors trained it on **LibriTTS-R** (Koizumi and others, https://www.openslr.org/141/), speech
   licensed under CC BY 4.0. No recording is part of the model file.
 - Shipped in `src/dispatch_voice/static/viseme-model/`: the model unchanged, its code rewritten in plain
-  JavaScript by ThemeForge, the licence and `SOURCE.json` with each file's sha256. No sound leaves the browser.
+  JavaScript by CoreForge, the licence and `SOURCE.json` with each file's sha256. No sound leaves the browser.
 
 ## Stock voice clip (shipped in this repository)
 
