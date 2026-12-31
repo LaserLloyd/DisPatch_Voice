@@ -269,7 +269,7 @@ export function hintKey(state, { playing = false, thinkingMs = 0, autoListen = t
 export function displayState(state, { listening = true, playing = false, ducked = false } = {}) {
   const live = ['listening', 'hearing', 'transcribing', 'thinking', 'speaking', 'paused'];
   if (!listening && live.includes(state)) {
-    return { state: 'paused', wordKey: (playing || state === 'speaking') ? 'drive.paused_speaking' : 'drive.state_paused' };
+    return { state: 'paused', under: state, wordKey: (playing || state === 'speaking') ? 'drive.paused_speaking' : 'drive.state_paused' };
   }
   // The reply is held because the listener started talking (a duck): the
   // picture says it is hearing them; a word-confirmed interruption follows, or
@@ -283,10 +283,13 @@ export function displayState(state, { listening = true, playing = false, ducked 
  * the page's own state word, except while a reply is heard: then 'auto', so the
  * mouth follows the sound (muted microphone included, "Muted — still
  * speaking"). `silent`: there is no sound to follow (the phone's own voice) or
- * motion is reduced, so the word is said outright.
+ * motion is reduced, so the word is said outright. A muted microphone never
+ * stops it: it thinks when there is something to think about (`under`), else it
+ * looks around; only the ring says "muted".
  */
-export function characterState({ state, wordKey }, { silent = false } = {}) {
+export function characterState({ state, wordKey, under }, { silent = false } = {}) {
   const speaking = state === 'speaking' || wordKey === 'drive.paused_speaking';
+  if (state === 'paused' && !speaking) return under === 'thinking' || under === 'transcribing' ? under : 'auto';
   if (!speaking) return state;
   return silent ? 'speaking' : 'auto';
 }
@@ -1096,6 +1099,7 @@ export function openDrive(thread, ctx) {
     const shown = displayState(state, { listening, playing: replyOn(), ducked });
     const s = shown.state;
     root.dataset.state = s;
+    root.toggleAttribute('data-muted', !listening || speakerMuted);
     if (character) character.state(characterState(shown, { silent: reducedMotion() || !!audio.localSpeaking }));
     let word;
     if (shown.wordKey) word = t(shown.wordKey);

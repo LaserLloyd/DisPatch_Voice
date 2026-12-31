@@ -176,9 +176,9 @@ test('hints: every tappable state says what the tap does; waiting and tap-to-con
 });
 
 test('displayState: Pause pauses only the mic — every live state reads "paused", "still speaking" while a reply plays', () => {
-  assert.deepEqual(displayState('speaking', { listening: false }), { state: 'paused', wordKey: 'drive.paused_speaking' });
-  assert.deepEqual(displayState('listening', { listening: false, playing: true }), { state: 'paused', wordKey: 'drive.paused_speaking' });
-  assert.deepEqual(displayState('thinking', { listening: false }), { state: 'paused', wordKey: 'drive.state_paused' });
+  assert.deepEqual(displayState('speaking', { listening: false }), { state: 'paused', under: 'speaking', wordKey: 'drive.paused_speaking' });
+  assert.deepEqual(displayState('listening', { listening: false, playing: true }), { state: 'paused', under: 'listening', wordKey: 'drive.paused_speaking' });
+  assert.deepEqual(displayState('thinking', { listening: false }), { state: 'paused', under: 'thinking', wordKey: 'drive.state_paused' });
   assert.deepEqual(displayState('offline', { listening: false }), { state: 'offline', wordKey: null });
   assert.deepEqual(displayState('speaking', { listening: true }), { state: 'speaking', wordKey: null });
 });
@@ -2595,7 +2595,8 @@ test('characterState: the page\'s state word, and \'auto\' while a reply is hear
   assert.equal(characterState({ state: 'listening' }), 'listening');
   assert.equal(characterState({ state: 'speaking' }), 'auto');
   assert.equal(characterState({ state: 'paused', wordKey: 'drive.paused_speaking' }), 'auto');
-  assert.equal(characterState({ state: 'paused', wordKey: 'drive.state_paused' }), 'paused');
+  assert.equal(characterState(displayState('listening', { listening: false })), 'auto', 'muted: awake, not frozen');
+  assert.equal(characterState(displayState('thinking', { listening: false })), 'thinking');
   assert.equal(characterState({ state: 'speaking' }, { silent: true }), 'speaking');
   assert.equal(characterState({ state: 'offline' }), 'offline');
 });

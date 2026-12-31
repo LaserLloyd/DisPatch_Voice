@@ -72,7 +72,7 @@ body.drive-open { overflow: hidden; }
 .drive-ring::before {
   border: 6px solid var(--ring);
   transform: scale(calc(1 + var(--lvl) * .09));
-  transition: transform 90ms linear, border-color .2s ease;
+  transition: transform 90ms linear, border-color .3s ease;
 }
 /* Orbit layer (thinking) — three arcs on the ring line, masked to 6 px. */
 .drive-ring::after {
@@ -115,18 +115,20 @@ body.drive-open { overflow: hidden; }
 [dir="rtl"] .drive-dot { left: auto; right: 50%; }
 
 .drive-overlay[data-state="connecting"] .drive-ring::before { border-style: dashed; animation: drive-spin 8s linear infinite; }
+.drive-overlay[data-state="listening"] .drive-ring { --ring: color-mix(in oklab, var(--live) 45%, var(--border-strong)); }
 .drive-overlay[data-state="listening"] .drive-dot { display: block; animation: drive-breathe 2s ease-in-out infinite; }
 .drive-overlay[data-state="hearing"] .drive-ring { --ring: var(--live); }
 .drive-overlay[data-state="transcribing"] .drive-ring { --ring: var(--warning-text); }
 .drive-overlay[data-state="thinking"] .drive-ring { --ring: color-mix(in oklab, var(--warning-text) 28%, transparent); }
 .drive-overlay[data-state="thinking"] .drive-ring::after { display: block; animation: drive-spin 1.6s linear infinite; }
 .drive-overlay[data-state="speaking"] .drive-ring { --ring: var(--accent-text); }
-.drive-overlay[data-state="paused"] .drive-ring { --ring: var(--text-disabled); }
-/* Dashed = not listening to you (paused, no connection, stopped, locked);
-   solid = live. The shape carries that on its own: on Paper the accent and
+/* Muted, the microphone or the speaker: the ring goes grey and nothing else. The character stays
+   as it is, awake. */
+.drive-overlay[data-muted] .drive-ring { --ring: var(--text-disabled); }
+/* Dashed = nobody is there (no connection, stopped, locked);
+   solid = live, muted too. The shape carries that on its own: on Paper the accent and
    the danger red are near twins, so Speaking (solid, full-colour face) and
    Stopped (dashed, greyed face) must never share a silhouette. */
-.drive-overlay[data-state="paused"] .drive-ring::before,
 .drive-overlay[data-state="offline"] .drive-ring::before,
 .drive-overlay[data-state="waiting"] .drive-ring::before,
 .drive-overlay[data-state="stopped"] .drive-ring::before,
@@ -135,12 +137,11 @@ body.drive-open { overflow: hidden; }
 .drive-overlay[data-state="waiting"] .drive-ring,
 .drive-overlay[data-state="stopped"] .drive-ring,
 .drive-overlay[data-state="locked"] .drive-ring { --ring: var(--danger-text); }
-.drive-overlay[data-state="paused"] .drive-face,
 .drive-overlay[data-state="offline"] .drive-face,
 .drive-overlay[data-state="waiting"] .drive-face,
 .drive-overlay[data-state="stopped"] .drive-face,
 .drive-overlay[data-state="locked"] .drive-face,
-.drive-overlay:is([data-state="paused"], [data-state="offline"], [data-state="waiting"], [data-state="stopped"], [data-state="locked"]) .drive-stage { opacity: .55; filter: grayscale(.6); }
+.drive-overlay:is([data-state="offline"], [data-state="waiting"], [data-state="stopped"], [data-state="locked"]) .drive-stage { opacity: .55; filter: grayscale(.6); }
 
 @keyframes drive-spin { to { transform: rotate(1turn); } }
 @keyframes drive-breathe { 0%, 100% { transform: scale(.8); opacity: .7; } 50% { transform: scale(1.15); opacity: 1; } }
