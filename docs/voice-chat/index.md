@@ -2,8 +2,9 @@
 
 Voice chat lets you talk to a DisPatch bot hands-free: you speak, it answers in its own
 voice, and you can interrupt it at any time. It is an add-on: DisPatch runs fine without it,
-and with it installed DisPatch gains a microphone button in each chat and a Settings → Voice
-page.
+and with it installed DisPatch gains a microphone button in each chat, a second one in the
+message box to [speak instead of typing](client.md#speaking-into-the-message-box), and a
+Settings → Voice page.
 
 This page is the entry point. One file per area:
 

@@ -41,7 +41,7 @@ export const ANIMAL_PICTURES = Object.freeze({
 });
 
 /** Append a script or stylesheet tag and wait for it. */
-function loadTag(tag) {
+export function loadTag(tag) {
   return new Promise((resolve, reject) => {
     tag.onload = () => resolve();
     tag.onerror = () => { tag.remove(); reject(new Error(`${tag.src || tag.href} did not load`)); };

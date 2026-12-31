@@ -29,6 +29,7 @@ Talk to your [DisPatch Chat](https://github.com/LaserLloyd/DisPatch_Chat) bots o
 **Voices that are yours.** Reply in a stock voice, or in a voice cloned from a short recording of yourself or of someone who agreed to it. Consent is recorded for each voice profile, and profiles stay on your machine.
 
 **Additionally:**
+- Speak into the message box instead of typing: the words appear while you talk, and you send them yourself ([details](docs/voice-chat/client.md#speaking-into-the-message-box))
 - Acknowledgement lines such as "Mm-hmm" cover the pause before a reply starts ([details](docs/voice-chat/persona-acks-rp.md))
 - Works on slow links with Opus audio and replay after a dropped connection ([details](docs/voice-chat/low-bandwidth.md))
 - Per-character voices, and role-play speech text ([details](docs/voice-chat/persona-acks-rp.md))
@@ -102,6 +103,7 @@ MIT No Attribution ([MIT-0](LICENSE)). Releases up to 1.6.0 were MIT. The speech
 
 ## Recent updates
 
+- **2026-12-31:** Speak instead of typing: a microphone in the message box of every chat. The words appear while you talk and go in at the cursor; nothing is sent until you send it. It needs an up-to-date DisPatch Chat.
 - **2026-12-27:** The voice chat shows a bot's own talking character, the same one as in the rest of DisPatch, on a DisPatch Chat that keeps one.
 - **2026-12-26:** The voice chat has a face that talks. The bot's picture shows listening, thinking and speaking inside the ring, and a bot with one of the Animal Friends pictures becomes a drawn character whose mouth follows the reply. It needs an up-to-date DisPatch Chat; with an older one the picture and the ring stay as they were.
 

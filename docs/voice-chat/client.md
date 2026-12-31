@@ -21,6 +21,35 @@ switch.
   (talking makes no touches); a chat nobody speaks in for 40 minutes is ended by
   the server ("Voice chat ended.").
 
+## Speaking into the message box
+
+Beside Send there is a second microphone, for writing by voice. It is not a voice
+chat: nothing is sent and nothing is spoken.
+
+- **Press once** and talk; press again, or the tick, when you are done. Or **hold** it
+  while you talk and let go. Space and Enter do the same on the keyboard.
+- The words appear over the box while you speak and go in **at the cursor** at the
+  end, after what is there already. You read them and send them.
+- **Three seconds of quiet** after your last word end it; a ring closes round the tick
+  before that. While you hold the button a pause does not end it.
+- **Escape**, the cross, or sliding away from a held button drops what was said.
+- Changing to another chat ends it. What was said stays with the chat it was said in,
+  as its draft.
+- If the connection breaks while you speak, go on: the whole recording is heard again
+  at the end. If that fails as well, **Try again** uses the same recording.
+- With several microphones, the button with the sliders chooses one, for this device.
+
+It is there when voice is on and the speech-to-text files are installed; a voice for
+replies is not needed. During a voice chat it is switched off. The sound goes to the
+recogniser of the voice chat and is forgotten: it is not stored or logged, nor are the
+words. It uses the recogniser of this computer (or the transcription server chosen in
+Settings), never the GPU rig.
+
+The parts: `static/dictate.js` (ThemeForge's part `voice` in the place DisPatch gives,
+`shell.composer`) and `host/dictate.py` (the socket and its small protocol, written
+down at its top). Text is cut into longer pieces than in a voice chat (from 7 s, at
+half a second of quiet): with the voice chat's short pieces sentences fell apart.
+
 ## The screen
 
 One picture in a ring tells you what is happening; the word under it names

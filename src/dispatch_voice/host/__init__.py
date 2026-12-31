@@ -38,13 +38,14 @@ def setup(ctx) -> None:
     (``register_voice_access`` / ``register_profile_data`` when the host has them) →
     ``serve_static`` → ``include_router("/api/voice")`` →
     ``thread_websocket("voice", ws.serve, max_total=max_sessions)`` →
+    ``thread_websocket("voice-dictate", dictate.serve, max_total=max_sessions)`` →
     ``set_bot_field_validator("voice")`` → ``set_bot_field_validator("voice_rp")`` →
     ``register_tools`` → ``on_startup(prewarm, thread=True)`` →
     ``on_shutdown(release + power.release_all)`` → the add-on's own plugin
     seam ``registry.mount_extensions`` (``DISPATCH_VOICE_EXTENSIONS``, where
     the optional Kokoro plugin plugs in). A raise here is DisPatch's state
     ``failed`` with the routes rolled back; nothing is retried."""
-    from . import context, profiles_bridge, registry, routes, voice_access, ws
+    from . import context, dictate, profiles_bridge, registry, routes, voice_access, ws
     from .config import load_settings
     from .tools import tool_specs
 
@@ -66,6 +67,8 @@ def setup(ctx) -> None:
     ctx.include_router(router, prefix="/api/voice", body_limits=routes.body_limits())
 
     ctx.thread_websocket("voice", ws.serve, max_total=settings.max_sessions)
+    # Speaking into the message box: words only, no conversation (dictate.py).
+    ctx.thread_websocket("voice-dictate", dictate.serve, max_total=settings.max_sessions)
     if hasattr(ctx, "locked_status"):
         # DisPatch ≥ 2.3.4: a locked device mounts the add-on too and reads this
         # (every /api/voice route stays unlocked-only). Two booleans, no names.

@@ -243,6 +243,10 @@ class VoiceSettings:
     # ---- availability --------------------------------------------------- #
     def missing(self) -> list[str]:
         """Human-readable list of what stops voice from working (empty = ready)."""
+        return self.missing_to_hear() + self._tts_missing()
+
+    def missing_to_hear(self) -> list[str]:
+        """The part of :meth:`missing` that turns speech into words: all that dictation needs."""
         out: list[str] = []
         for mod in ("numpy", "onnxruntime"):
             if importlib.util.find_spec(mod) is None:
@@ -265,7 +269,6 @@ class VoiceSettings:
             from . import models
             if not models.parakeet_complete(self.parakeet_dir):
                 out.append("model parakeet-tdt-0.6b-v2")
-        out += self._tts_missing()
         return out
 
     def _tts_missing(self) -> list[str]:
@@ -354,6 +357,8 @@ class VoiceSettings:
             "forced": forced,
             "ready": not miss,
             "missing": miss,
+            # The microphone in the message box: speech to words only, so no voice is needed for it.
+            "dictation": self.switched_on and not self.missing_to_hear(),
             "stt": self.stt_engine,
             "stt_provider": self.stt_provider,
             "tts": self.tts_engine,

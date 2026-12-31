@@ -435,7 +435,8 @@
     "voice_users_none_characters": "Sin uso ahora: cada personaje tiene su propia voz.",
     "key_other_server": "Guardada para otro servidor",
     "key_other_server_hint": "Esta clave no se envía a la dirección de arriba. Escríbela de nuevo y guarda para usarla con este servidor.",
-    "key_saved_away_hint": "Aún hay una clave guardada para el servidor de voz. Quítala si ya no usas ese servidor."
+    "key_saved_away_hint": "Aún hay una clave guardada para el servidor de voz. Quítala si ya no usas ese servidor.",
+    "dictation_kept": "Tus palabras están en el borrador del otro chat."
   },
   "voices": {
     "title": "Voces",

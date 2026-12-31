@@ -683,3 +683,9 @@ body.drive-open .modal-backdrop { z-index: 1050; }
   .drive-overlay[data-state="thinking"] .drive-ring::after { transform: rotate(20deg); }
 }
 .voices-err { color: var(--danger-text); }
+
+/* The microphone in DisPatch's message box (dictate.js; the button and the line are ThemeForge's part `voice`). */
+.dictate-slot { display: flex; align-items: center; align-self: flex-end; flex: none; min-block-size: 42px; }
+.dictate-slot[hidden] { display: none; }
+.dictate-bar > .ui-voice__strip { margin-block-end: 8px; }
+@media (max-width: 768px) { .dictate-slot { min-block-size: 44px; } .dictate-slot > .ui-voice__button { inline-size: 44px; block-size: 44px; } }

@@ -54,6 +54,9 @@ and whether the `--with-editable` overlay resolves offline.
    `sock.locked` and DisPatch runs every turn for its thread locked); the
    per-session slot: 4001 "replaced"; `max_total`: accept-then-1013 "busy").
    `ws.serve` only ever sees a gated socket.
+   The same call a second time, `ctx.thread_websocket("voice-dictate", dictate.serve, …)`, is
+   `/ws/voice-dictate/{thread_id}`: speaking into the message box, words only
+   (`host/dictate.py`; see [client.md](client.md#speaking-into-the-message-box)).
 4. `ctx.set_bot_field_validator("voice", …)` and `("voice_rp", …)` — the Bots
    save answers 422 for a voice that is neither `""`, a profile id nor a known
    `builtin:<id>`, and for a `voice_rp` outside `"" | all | skip_actions |

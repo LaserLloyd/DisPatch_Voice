@@ -9,6 +9,7 @@
 //   chatHeader   the microphone button (hidden while voice is off, and on a
 //                locked device for a bot it may not use — the `safe` ones it can
 //                chat with keep it since 1.3.3)
+//   composer     the microphone in the message box (dictate.js): speak instead of typing
 //   settings     the Settings → Voice pane (replaces DisPatch's "add-on
 //                absent" page while mounted; the loader puts it back on unmount)
 //   bots         the Voice pill + popover on each Bots-tab card
@@ -33,11 +34,12 @@ export function versionQuery(opts, selfUrl = import.meta.url) {
 
 /** Load the client modules (exported for tests: the same graph mount() uses). */
 export async function loadModules(q = '') {
-  const [shellMod, drive, settings, tools] = await Promise.all([
+  const [shellMod, drive, settings, tools, dictate] = await Promise.all([
     import(`./shell.js${q}`), import(`./drive.js${q}`),
     import(`./drive-settings.js${q}`), import(`./voice-tools.js${q}`),
+    import(`./dictate.js${q}`),
   ]);
-  return { shellMod, drive, settings, tools };
+  return { shellMod, drive, settings, tools, dictate };
 }
 
 /**
@@ -85,7 +87,7 @@ function restoreFocus(root, p) {
   if (n && typeof n.focus === 'function') { try { n.focus({ preventScroll: true }); } catch { /* detached */ } }
 }
 
-export function createVoiceApp(shell, { shellMod, drive: D, settings: DS, tools: VT }, { locked: lockedMount = false } = {}) {
+export function createVoiceApp(shell, { shellMod, drive: D, settings: DS, tools: VT, dictate: DI }, { locked: lockedMount = false } = {}) {
   // A locked mount (1.3.3, DisPatch ≥ 2.3.4: `mount(shell, { locked: true })`):
   // the header button for the bots this device can chat with and the call
   // screen with this device's own settings. No Settings pane, no Bots-tab pill,
@@ -157,6 +159,12 @@ export function createVoiceApp(shell, { shellMod, drive: D, settings: DS, tools:
     history: shell.history,
   });
   disposers.push(() => drive.dispose());
+
+  // ---- the microphone in the message box ------------------------------------
+  const dictation = DI && !lockedMount ? DI.createDictation(shell) : null;
+  if (dictation) disposers.push(() => dictation.dispose());
+  // There while voice is on and speech can be turned into words here (an add-on's server says so).
+  const refreshButtons = () => { drive.refresh(); if (dictation) dictation.refresh(voiceOn && !!status && status.dictation === true); };
 
   // ---- Settings → Voice ---------------------------------------------------
   if (!lockedMount && shell.settings && shell.settings.pane) {
@@ -310,7 +318,7 @@ export function createVoiceApp(shell, { shellMod, drive: D, settings: DS, tools:
     paintPills();
     paintDetails();
     if (was && !voiceOn) drive.close({ quiet: true });
-    drive.refresh();
+    refreshButtons();
     // Voice can run here: warm the worklet modules in the background (once).
     if (voiceOn && st.ready !== false && !prefetchTimer && typeof D.prefetchAudioWorklets === 'function') {
       prefetchTimer = setTimeout(() => { prefetchTimer = true; if (!stopped) D.prefetchAudioWorklets(); }, 1500);
@@ -451,14 +459,14 @@ export function createVoiceApp(shell, { shellMod, drive: D, settings: DS, tools:
       drive.close({ quiet: true });
       closeTool();
       voiceOn = false;
-      drive.refresh();
+      refreshButtons();
     });
     if (typeof off === 'function') disposers.push(off);
   }
   // Optional: a shell that reports thread changes lets the
   // button hide for a Safe-Mode bot's thread before it is tapped.
   if (typeof shell.onThread === 'function') {
-    const off = shell.onThread(() => drive.refresh());
+    const off = shell.onThread(() => refreshButtons());
     if (typeof off === 'function') disposers.push(off);
   }
 
@@ -478,13 +486,14 @@ export function createVoiceApp(shell, { shellMod, drive: D, settings: DS, tools:
       if (stopped) return;
       button.title = t('drive.button');
       renderPane();
-      drive.refresh();
+      refreshButtons();
       if (toolOpen) { const id = toolOpen.id; openTool(id); }
     },
     // test hooks
     get status() { return status; },
     get voiceOn() { return voiceOn; },
     get button() { return button; },
+    get dictation() { return dictation; },
     refreshStatus,
     openTool,
     closeTool,
