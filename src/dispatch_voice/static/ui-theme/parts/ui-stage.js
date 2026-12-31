@@ -1,7 +1,7 @@
 /* GENERATED part ui-stage.js: CoreForge 3.0.0, drop-in bundle (ui-theme/).
    https://github.com/LaserLloyd/CoreForge . Do not edit this copy: update the whole
    folder (python ui-theme/update.py) and keep app styles in the app.
-   body sha256: e473c2dbcfed433b */
+   body sha256: 25a159bdcca9b287 */
 /* ui-stage.js: a character in a circle that waits, listens, thinks and talks: from a picture and a
    sound alone, or from a rig drawn in layers (optional part of CoreForge; needs ui-components.js).
    Directions: docs/parts/stage.md. The rig format: docs/RIGS.md
@@ -4763,10 +4763,17 @@ await taken(b, until);
 
   /* A sheet of frames is large: unpacked and copied at the moment it is first needed it holds the page up for a quarter of a second, in the middle of a
      turn. So it is unpacked beside the page and copied in slices, before the character knows of it. What does not work here is done the old way later. */
+  /* What an address holds. One that carries it as text (data:) is read here and never fetched: a page with a strict Content Security Policy forbids that, and says so each time. */
+  async function blobOf(url, signal) {
+    if (!/^data:/i.test(url)) { const res = await global.fetch(url, { signal }); if (!res.ok) throw flaw('load', 'the file could not be loaded (' + res.status + ')'); return res.blob(); }
+    const at = url.indexOf(','), head = url.slice(5, at), type = head.replace(/;base64$/i, ''), body = url.slice(at + 1); if (head === type) return new Blob([decodeURIComponent(body)], { type });
+    const parts = [], text = /%/.test(body) ? decodeURIComponent(body) : body, size = 1 << 18; for (let i = 0; i < text.length; i += size) { if (i) await new Promise((ok) => global.setTimeout(ok)); const raw = global.atob(text.slice(i, i + size)), bytes = new Uint8Array(raw.length); for (let k = 0; k < raw.length; k++) bytes[k] = raw.charCodeAt(k); parts.push(bytes); }
+    return new Blob(parts, { type });
+  }
   async function warm(image) {
     let map = null; try {
       await benched(); const b = bender(); if (!b || b.skins.has(image) || !global.createImageBitmap) return;
-      const how = { premultiplyAlpha: 'premultiply' }; try { map = await global.createImageBitmap(await (await global.fetch(image.src)).blob(), how); } catch (e) { map = await global.createImageBitmap(image, how); }          // a page may forbid the first
+      const how = { premultiplyAlpha: 'premultiply' }; try { const url = new URL(image.src), read = url.protocol === 'data:' || url.origin === global.location.origin; map = await global.createImageBitmap(read ? await blobOf(image.src) : image, how); } catch (e) { map = await global.createImageBitmap(image, how); }
       const { gl, skins } = b, w = image.naturalWidth, high = image.naturalHeight; if (map.width !== w || map.height !== high) return; const on = gl.createTexture(), rows = max(16, floor(5e5 / w));
       for (let y = 0; y < high; y += rows) {
         if (b !== bench || gl.isContextLost() || skins.has(image)) { gl.deleteTexture(on); return; }
@@ -5837,6 +5844,6 @@ await taken(b, until);
   }
 
   UI.stage = Object.assign(stage, { create: stage, clock: sharedClock, contract: 1, check, open, rigs: {}, scenes: {}, checkScene, states: STATES, follows: FOLLOWS, reactions: Object.keys(REACTIONS), ways: Object.keys(WAYS), senses: SENSES, sense, moods: Object.keys(MOODS), visemes: Object.keys(VISEMES), feel: FEEL, pace: PACE });
-  UI.stage.sums = { keeper, tape, filmType, audioContext, cleanClip, mind, puppet, plan, pacer, snap, keyed, shapeOf, score, aimAt, shutAt, mouthOf, graphOf, stepsOf, walkerOf, laughAt, moodOf, aroundOf, pulls, springOf, chainOf, fleshOf, swingOf, softsOf, softMesh, carried, eventsOf, EVENTS, touchesOf, TOUCHES, bodyOf, cleanSofts, SOFT_BODIES, COVERS, CLOTHS, LEVELS, weightsOf, cleanSpring, SPRINGS, MATERIALS, takes: TAKES, MIGRATE, SHAPES, listen };
+  UI.stage.sums = { blobOf, keeper, tape, filmType, audioContext, cleanClip, mind, puppet, plan, pacer, snap, keyed, shapeOf, score, aimAt, shutAt, mouthOf, graphOf, stepsOf, walkerOf, laughAt, moodOf, aroundOf, pulls, springOf, chainOf, fleshOf, swingOf, softsOf, softMesh, carried, eventsOf, EVENTS, touchesOf, TOUCHES, bodyOf, cleanSofts, SOFT_BODIES, COVERS, CLOTHS, LEVELS, weightsOf, cleanSpring, SPRINGS, MATERIALS, takes: TAKES, MIGRATE, SHAPES, listen };
   UI.part('stage', /*@version*/'3.0.0', true);
 })(typeof window !== 'undefined' ? window : globalThis);
