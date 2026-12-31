@@ -26,3 +26,9 @@ vowels last longer. It is made for English; other languages with Latin letters g
 
 **A reaction** ends by itself and gives the mood back. When the app sets another mood meanwhile, that one stays. A character that has no such
 part leaves it out: a wink needs a picture that is bent, a wave a piece that waves.
+
+**A picture that is bent** speaks as a person does, with few movements: of a sentence only the vowels that count and some consonants get a shape of
+their own, six a second at most, larger where the word is stressed. The mouth starts 0.12 s before the sound, light lips go before a heavy jaw, and
+the lips really shut for p, b and m. Head and brows underline a stressed word, the eyes go before the head, a phrase often ends with a blink. Give
+`say` the words beside the sounds: from them it knows the stress. All the numbers are in `UIComponents.stage.pace` (`src/parts/stage/timing.js`).
+Further pictures of the head make it better: [takes](../RIGS.md#takes-other-pictures-of-the-same-head).

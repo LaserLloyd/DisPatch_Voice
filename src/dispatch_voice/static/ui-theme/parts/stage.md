@@ -29,7 +29,7 @@ That is the whole of level 0, and it will not change (`UIComponents.stage.contra
 | options | `name`, `still` (picture to fall back on), `ring: false`, `seed`, `personality: { energy, curiosity, sleepiness, sleep: false }`, `clock: 'manual'` with `step(ms)` for tests and export, or one [clock for several](stage.film.md); `film(clip)` saves a video |
 | `on(type, fn)` | `state` `clip` `mark` `tap` `ready` `error` `blocked`; returns a function that stops it |
 | `supports()` | what this character and browser can do: `lips`, `channels`, `clips`, `moods` |
-| also | `stage(host)` without options gives back the one that is there; `avatar(next)` and its promise `ready`, `audio(next)`, `lips(reader)`, `mic(stream)`, `idle('asleep')`, `now`, `destroy()` |
+| also | `stage(host)` without options gives back the one that is there; `avatar(next)` and its promise `ready`, `whole`, `audio(next)`, `lips(reader)`, `mic(stream)`, `idle('asleep')`, `now`, `destroy()` |
 | `stage.check(rig)` | `{ rig, notes }`: a clean copy, or an error that says why not. [`{ dataOnly: true }`](stage.fail.md) for rigs from people. `stage.open(file)` for one a person chose |
 | CSS | `--ui-stage-size` (160px). `--ui-stage-level` is the voice |
 
@@ -49,4 +49,4 @@ between. An app that calls `stop()` and lets the sound play on gets a still char
 
 **Built in, do not write again:** poses that hold and then snap, blinks, breath, glances, hair that follows, nods while listening, dips on stressed words, idle moods, reduced motion (one still pose for each state).
 
-**Do not** call `level` from a timer when you can pass `audio`. Do not blend mouths; one drawing at a time looks better. Do not put it over text.
+**Do not** call `level` from a timer when you can pass `audio`. Do not blend drawn mouths. Do not put it over text.

@@ -1,7 +1,7 @@
 # lips
 
 Mouth shapes read from the voice itself, for speech that comes without word timings. The [stage](stage.md) already moves
-the mouth with loudness; this tells an "oh" from an "ee". Load it only where that is worth 34 KB more. It has no stylesheet.
+the mouth with loudness; this tells an "oh" from an "ee". Load it only where that is worth 34 KB more. It has no stylesheet. For 1 MB more, [hearing](hearing.md) is right far more often.
 
 ```js
 const bot = UIComponents.stage(host, {

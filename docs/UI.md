@@ -7,10 +7,10 @@ list; the pages live inside DisPatch's shell and use its theme and its `window.U
 carries only ThemeForge *parts*, no core (`files` in `forgeui.json`), and the voice chat screen loads
 them itself (`static/drive-stage.js`, see `docs/voice-chat/client.md`). Tests: `tests/README.md`.
 
-<!-- themeforge:start 2.6.2, generated: change ThemeForge, not this -->
+<!-- themeforge:start 2.6.3, generated: change ThemeForge, not this -->
 ## Shared parts in this repository
 
-Copied from ThemeForge 2.6.2 into `src/dispatch_voice/static/ui-theme/`. **Never edit files there.**
+Copied from ThemeForge 2.6.3 into `src/dispatch_voice/static/ui-theme/`. **Never edit files there.**
 
 | Part | Use it for | Directions |
 |---|---|---|
@@ -19,6 +19,7 @@ Copied from ThemeForge 2.6.2 into `src/dispatch_voice/static/ui-theme/`. **Never
 | rigs | two ready characters for the stage: a person and a pixel frog | `src/dispatch_voice/static/ui-theme/parts/rigs.md` |
 | animals | eleven more characters for the stage: owl, penguin, tortoise, bee, bat, octopus, lobster, duck, cat, dog, robot | `src/dispatch_voice/static/ui-theme/parts/animals.md` |
 | lips | mouth shapes read from the voice itself, for speech without word timings | `src/dispatch_voice/static/ui-theme/parts/lips.md` |
+| hearing | mouth shapes heard in a voice by a small network, for a clip without times or a live voice | `src/dispatch_voice/static/ui-theme/parts/hearing.md` |
 | menus | menus from a list, right-click menus, search and pick, a command palette, shortcuts | `src/dispatch_voice/static/ui-theme/parts/menus.md` |
 | voice | a microphone button: hold or press, a moving line, a pause ends it, and the words go into the field; the recogniser is yours | `src/dispatch_voice/static/ui-theme/parts/voice.md` |
 
