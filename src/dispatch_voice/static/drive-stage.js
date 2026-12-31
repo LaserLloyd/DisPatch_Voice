@@ -297,6 +297,7 @@ export function createCharacter({
     drawn = await ready;
     if (over) return false;
     if (!drawn) throw named(said || bot.problem?.error || new Error('it could not be drawn'));
+    if (ears && bot.supports?.().lips === false) deafen();      // no mouth: nothing to be late for
     host.dataset.live = '';
     const f = face();
     if (f) f.hidden = true;

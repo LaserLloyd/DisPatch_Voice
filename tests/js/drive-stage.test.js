@@ -340,29 +340,30 @@ test('hearing: the vendored files are the ones SOURCE.json names', () => {
 });
 
 /** The shell's parts as records of what the character asks of them. */
-function mouthParts(win, { hearing = {} } = {}) {
+function mouthParts(win, { hasMouth = true } = {}) {
   const seen = { readers: [], ears: [], late: [], read: [] };
   const stage = Object.assign(() => ({
     ready: Promise.resolve(true), problem: null, on() {}, audio: () => true, stop() {}, destroy() {},
     state: (w) => seen.read.push(`state ${w}`),
     lips: (reader) => seen.readers.push(reader),
+    supports: () => ({ lips: hasMouth }),
     read: () => ({ add(text) { seen.read.push(text); return this; }, end() {}, stop: () => seen.read.push('stop') }),
   }), { rigs: { frog: {}, owl: {} } });
   install(win, {
     stage,
     lips: () => 'lips',
     hearing: (options) => {
-      const ears = { options, on: true, why: '', mouth: 3, open() {}, close() {}, read: () => ears.mouth, destroy() { ears.gone = true; }, ...hearing };
+      const ears = { options, on: true, why: '', mouth: 3, open() {}, close() {}, read: () => ears.mouth, destroy() { ears.gone = true; } };
       seen.ears.push(ears);
       return ears;
     },
   });
   return seen;
 }
-async function mouth(p, { secure = true, cores = 8, worklets = true } = {}) {
+async function mouth(p, { secure = true, cores = 8, worklets = true, hasMouth = true } = {}) {
   Object.defineProperty(p.win, 'isSecureContext', { value: secure, configurable: true });
   Object.defineProperty(p.win.navigator, 'hardwareConcurrency', { value: cores, configurable: true });
-  const seen = mouthParts(p.win);
+  const seen = mouthParts(p.win, { hasMouth });
   const c = make(p, async () => assert.fail('the shell has the parts'), { voice: voiceNode(p.win, { worklets }), late: (s) => seen.late.push(s) });
   assert.equal(await c.ready, true);
   return { c, seen };
@@ -387,6 +388,13 @@ for (const [what, device] of [['an insecure page', { secure: false }], ['no work
     c.destroy();
   });
 }
+
+test('a picture without a mouth: hearing is ended again and the speakers are on time', dom, async () => {
+  const { c, seen } = await mouth(page(), { hasMouth: false });
+  assert.equal(seen.ears[0].gone, true);
+  assert.deepEqual(seen.late, [HEARING_LATE_S, 0]);
+  c.destroy();
+});
 
 test('hearing that fails gives way to lips for the rest of the chat', dom, async () => {
   const { c, seen } = await mouth(page());
