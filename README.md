@@ -103,7 +103,7 @@ MIT No Attribution ([MIT-0](LICENSE)). Releases up to 1.6.0 were MIT. The speech
 
 ## Recent updates
 
-- **2027-01-01:** The interface kit is CoreForge 3.0.0, the new name of ThemeForge, the same as DisPatch Chat. The speaker button for reading replies aloud stands beside the talking character.
+- **2027-01-01:** The interface kit is CoreForge 3.0.0 (a development build until its release), the new name of ThemeForge, the same as DisPatch Chat. The speaker button for reading replies aloud stands beside the talking character.
 - **2027-01-01:** Muting the microphone or the speaker in a voice chat turns the ring grey and nothing else: the character stays alive.
 - **2026-12-31:** Hear what a bot writes: a speaker button in the chat reads the replies aloud in the bot's voice while they arrive, and its talking character says them. It needs an up-to-date DisPatch Chat.
 - **2026-12-31:** In a voice chat the character's mouth follows the words themselves, not only how loud they are, on desk and phone. New characters turn their head and their hair swings. It needs an up-to-date DisPatch Chat.
