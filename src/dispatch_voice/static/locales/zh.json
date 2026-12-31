@@ -434,7 +434,12 @@
     "key_other_server": "已为另一台服务器保存",
     "key_other_server_hint": "此密钥不会发送到上面的地址。如需用于此服务器，请重新输入并保存。",
     "key_saved_away_hint": "仍为语音服务器保存着一个密钥。如果不再使用该服务器，请将其移除。",
-    "dictation_kept": "你说的话已放入另一个聊天的草稿。"
+    "dictation_kept": "你说的话已放入另一个聊天的草稿。",
+    "read_off": "朗读回复",
+    "read_on": "正在朗读回复。点按即可停止。",
+    "read_loading": "正在准备语音。点按即可停止。",
+    "read_speaking": "正在说话。点按即可停止。",
+    "read_failed": "语音没有成功。聊天照常继续。点按即可关闭。"
   },
   "voices": {
     "title": "声音",

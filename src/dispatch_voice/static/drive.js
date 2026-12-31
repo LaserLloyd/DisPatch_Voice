@@ -764,7 +764,7 @@ export function openDrive(thread, ctx) {
   let lateLine = null;          // { delay, tail }
   function setLate(seconds) {
     lateWanted = seconds;
-    if (!voiceNode || lateWanted === lateS || !duckGain || audio.playingKind) return;
+    if (!voiceNode || lateWanted === lateS || !duckGain || ac.state === 'closed' || audio.playingKind) return;
     voiceNode.disconnect(lateLine ? lateLine.delay : duckGain);
     if (lateLine) lateLine.tail.disconnect();
     lateLine = null;

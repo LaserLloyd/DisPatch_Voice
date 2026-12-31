@@ -689,3 +689,13 @@ body.drive-open .modal-backdrop { z-index: 1050; }
 .dictate-slot[hidden] { display: none; }
 .dictate-bar > .ui-voice__strip { margin-block-end: 8px; }
 @media (max-width: 599px), (pointer: coarse) { .dictate-slot { min-block-size: 44px; } .dictate-slot > .ui-voice__button { inline-size: 44px; block-size: 44px; } }
+
+/* The speaker button in the chat header (read-aloud.js). */
+.read-btn[aria-pressed="true"] { color: var(--accent-text); }
+.read-btn[data-state="failed"] { color: var(--danger-text); }
+@media (prefers-reduced-motion: no-preference) {
+  .read-btn:is([data-state="loading"], [data-state="speaking"]) path + path { animation: read-wave 1.2s ease-in-out infinite; }
+  .read-btn[data-state="speaking"] path + path { animation-duration: .7s; }
+  .read-btn path + path + path { animation-delay: .2s; }
+}
+@keyframes read-wave { 50% { opacity: .25; } }

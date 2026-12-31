@@ -435,7 +435,12 @@
     "key_other_server": "Saved for a different server",
     "key_other_server_hint": "This key is not sent to the address above. Type it again and save to use it with this server.",
     "key_saved_away_hint": "A key is still saved for the speech server. Remove it if you no longer use that server.",
-    "dictation_kept": "Your words are in the draft of the other chat."
+    "dictation_kept": "Your words are in the draft of the other chat.",
+    "read_off": "Read replies aloud",
+    "read_on": "Replies are read aloud. Tap to stop.",
+    "read_loading": "Getting the voice ready. Tap to stop.",
+    "read_speaking": "Speaking. Tap to stop.",
+    "read_failed": "The voice did not work. The chat goes on as usual. Tap to switch it off."
   },
   "voices": {
     "title": "Voices",

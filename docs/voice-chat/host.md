@@ -57,6 +57,8 @@ and whether the `--with-editable` overlay resolves offline.
    The same call a second time, `ctx.thread_websocket("voice-dictate", dictate.serve, …)`, is
    `/ws/voice-dictate/{thread_id}`: speaking into the message box, words only
    (`host/dictate.py`; see [client.md](client.md#speaking-into-the-message-box)).
+   A third, `ctx.thread_websocket("voice-read", read_aloud.serve, …)`, is `/ws/voice-read/{thread_id}`: a
+   written reply in the bot's voice (`host/read_aloud.py`).
 4. `ctx.set_bot_field_validator("voice", …)` and `("voice_rp", …)` — the Bots
    save answers 422 for a voice that is neither `""`, a profile id nor a known
    `builtin:<id>`, and for a `voice_rp` outside `"" | all | skip_actions |

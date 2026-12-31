@@ -9,6 +9,7 @@
 //   chatHeader   the microphone button (hidden while voice is off, and on a
 //                locked device for a bot it may not use — the `safe` ones it can
 //                chat with keep it since 1.3.3)
+//   chatHeader   the speaker button (read-aloud.js): a bot's written replies in its voice
 //   composer     the microphone in the message box (dictate.js): speak instead of typing
 //   settings     the Settings → Voice pane (replaces DisPatch's "add-on
 //                absent" page while mounted; the loader puts it back on unmount)
@@ -34,12 +35,13 @@ export function versionQuery(opts, selfUrl = import.meta.url) {
 
 /** Load the client modules (exported for tests: the same graph mount() uses). */
 export async function loadModules(q = '') {
-  const [shellMod, drive, settings, tools, dictate] = await Promise.all([
+  const [shellMod, drive, settings, tools, dictate, readAloud] = await Promise.all([
     import(`./shell.js${q}`), import(`./drive.js${q}`),
     import(`./drive-settings.js${q}`), import(`./voice-tools.js${q}`),
     import(`./dictate.js${q}`),
+    import(`./read-aloud.js${q}`),
   ]);
-  return { shellMod, drive, settings, tools, dictate };
+  return { shellMod, drive, settings, tools, dictate, readAloud };
 }
 
 /**
@@ -87,7 +89,7 @@ function restoreFocus(root, p) {
   if (n && typeof n.focus === 'function') { try { n.focus({ preventScroll: true }); } catch { /* detached */ } }
 }
 
-export function createVoiceApp(shell, { shellMod, drive: D, settings: DS, tools: VT, dictate: DI }, { locked: lockedMount = false } = {}) {
+export function createVoiceApp(shell, { shellMod, drive: D, settings: DS, tools: VT, dictate: DI, readAloud: RA }, { locked: lockedMount = false } = {}) {
   // A locked mount (1.3.3, DisPatch ≥ 2.3.4: `mount(shell, { locked: true })`):
   // the header button for the bots this device can chat with and the call
   // screen with this device's own settings. No Settings pane, no Bots-tab pill,
@@ -164,7 +166,14 @@ export function createVoiceApp(shell, { shellMod, drive: D, settings: DS, tools:
   const dictation = DI && !lockedMount ? DI.createDictation(shell) : null;
   if (dictation) disposers.push(() => dictation.dispose());
   // There while voice is on and speech can be turned into words here (an add-on's server says so).
-  const refreshButtons = () => { drive.refresh(); if (dictation) dictation.refresh(voiceOn && !!status && status.dictation === true); };
+  // ---- a bot's written replies in its voice ----------------------------------
+  const reader = RA && !lockedMount ? RA.createReadAloud(shell) : null;
+  if (reader) disposers.push(() => reader.dispose());
+  const refreshButtons = () => {
+    drive.refresh();
+    if (dictation) dictation.refresh(voiceOn && !!status && status.dictation === true);
+    if (reader) reader.refresh(voiceOn && !!status && status.read_aloud === true);
+  };
 
   // ---- Settings → Voice ---------------------------------------------------
   if (!lockedMount && shell.settings && shell.settings.pane) {
@@ -485,6 +494,7 @@ export function createVoiceApp(shell, { shellMod, drive: D, settings: DS, tools:
     onLocale() {
       if (stopped) return;
       button.title = t('drive.button');
+      if (reader) reader.relabel();
       renderPane();
       refreshButtons();
       if (toolOpen) { const id = toolOpen.id; openTool(id); }

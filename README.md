@@ -103,6 +103,7 @@ MIT No Attribution ([MIT-0](LICENSE)). Releases up to 1.6.0 were MIT. The speech
 
 ## Recent updates
 
+- **2026-12-31:** Hear what a bot writes: a speaker button in the chat reads the replies aloud in the bot's voice while they arrive, and its talking character says them. It needs an up-to-date DisPatch Chat.
 - **2026-12-31:** In a voice chat the character's mouth follows the words themselves, not only how loud they are, on desk and phone. New characters turn their head and their hair swings. It needs an up-to-date DisPatch Chat.
 - **2026-12-31:** The interface kit is on its release 2.6.2, the same as DisPatch Chat.
 - **2026-12-31:** Dictated words no longer replace a word that is still being written with a Japanese or Chinese input method: they come after it.

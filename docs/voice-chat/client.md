@@ -242,6 +242,21 @@ without asking.
   Friends pack's faces gets that animal's rig; every other bot keeps its own face.
 - A bot with a character and no picture gets the character. A bot with neither keeps its letter.
 
+## Reading replies aloud (the speaker button in the chat header)
+
+`static/read-aloud.js`, on a DisPatch with `shell.replies`. Off until pressed; the chats it is on for are a list of
+thread ids in `localStorage` (`dispatch-read-aloud`). The press is also what lets a browser play sound.
+
+- One socket for each reply, `/ws/voice-read/<thread>`, opened when the bot begins to think so that the voice is warm.
+  The text goes out as it arrives, without the reasoning in it; finished sentences of sound come back
+  (`host/read_aloud.py` has the wire).
+- A finished sentence is heard through by `hearing` before it plays, so the mouth is on time without a delay. Where the
+  network does not run, `lips` or loudness read the sound as it plays. A chat without a character is read all the same.
+- Two replies in a row are read one after the other. Stop, a new message, the button, another chat and a voice chat
+  end all of it within a few hundredths of a second.
+- `data-state` of the button: `off`, `on`, `loading`, `speaking`, `failed` (the text moves the mouth again; the next
+  message tries anew).
+
 ## The quick sheet (gear on the voice chat screen)
 
 What people change mid-conversation, in large rows, applied at once:

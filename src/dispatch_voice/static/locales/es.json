@@ -436,7 +436,12 @@
     "key_other_server": "Guardada para otro servidor",
     "key_other_server_hint": "Esta clave no se envía a la dirección de arriba. Escríbela de nuevo y guarda para usarla con este servidor.",
     "key_saved_away_hint": "Aún hay una clave guardada para el servidor de voz. Quítala si ya no usas ese servidor.",
-    "dictation_kept": "Tus palabras están en el borrador del otro chat."
+    "dictation_kept": "Tus palabras están en el borrador del otro chat.",
+    "read_off": "Leer las respuestas en voz alta",
+    "read_on": "Las respuestas se leen en voz alta. Toca para parar.",
+    "read_loading": "Preparando la voz. Toca para parar.",
+    "read_speaking": "Hablando. Toca para parar.",
+    "read_failed": "La voz no funcionó. El chat sigue como siempre. Toca para apagarla."
   },
   "voices": {
     "title": "Voces",
