@@ -1,7 +1,7 @@
 /* GENERATED part ui-voice.js: ThemeForge 2.6.2, drop-in bundle (ui-theme/).
    https://github.com/LaserLloyd/ThemeForge . Do not edit this copy: update the whole
    folder (python ui-theme/update.py) and keep app styles in the app.
-   body sha256: 948c1736f8635688 */
+   body sha256: d8cb3070d49f3f74 */
 /* ui-voice.js: a microphone button that turns speech into words of a field (optional part of ThemeForge; needs ui-components.js,
    ui-menus.js and ui-voice.css). No recogniser comes with it, and nothing is sent anywhere the app does not name. Directions: docs/parts/voice.md
 
@@ -226,6 +226,28 @@
       go() { if (frame) return; if (UI.still()) { frame = -1; draw(); } else run(); }, end() { if (frame > 0) global.cancelAnimationFrame(frame); frame = 0; }
     };
   }
+  /* A word of an input method (Japanese, Chinese, Korean; on many phones every word) that is still being written in the field.
+     then(): at once, or when that word has ended, and then behind it. Text put in meanwhile would take its place. A phone's keyboard
+     leaves every word open until a blank comes: a word nobody has touched for a second is finished here. */
+  function wording(field) {
+    let on = false, last = '', waits = [], look = 0, touched = 0;
+    const seen = (e) => { last = field.value; touched = Date.now(); if (e.type === 'compositionstart') on = true; else if (!e.isComposing) over(); };
+    function over() {
+      if (!on) return;
+      on = false; global.clearInterval(look); const now = waits; waits = []; if (!now.length) return;
+      // The input method may have marked the word: what comes now goes behind it.
+      global.setTimeout(() => { const end = field.selectionEnd; if (end !== field.selectionStart) field.setSelectionRange(end, end); now.forEach((f) => f()); }, 0);
+    }
+    // An app that puts another text in the field, as for another conversation, ends the word without an event.
+    const now = () => { if (on && field.value !== last) over(); return on; };
+    const rest = () => {
+      if (!now() || Date.now() - touched < 1000) return;
+      const had = doc.activeElement === field; field.blur(); over(); if (had) field.focus({ preventScroll: true });      // leaving the field keeps the word as it stands
+    };
+    const all = [['compositionstart', seen], ['input', seen], ['compositionend', over], ['blur', over]];
+    all.forEach(([type, f]) => field.addEventListener(type, f));
+    return { get on() { return now(); }, then(f) { if (!now()) { f(); return; } waits.push(f); global.clearInterval(look); look = global.setInterval(rest, 100); }, off() { global.clearInterval(look); all.forEach(([type, f]) => field.removeEventListener(type, f)); } };
+  }
   /* ---- Where the button stands and where the words go: the part composer, a text field, or any element ---- */
   /* Typed at the cursor, so that the browser's own step back takes it out again. */
   const coarse = () => global.matchMedia('(pointer: coarse)').matches;
@@ -242,23 +264,23 @@
   }
   function placeOf(to, button, o) {
     if (to.slots && to.insert) {
-      to.slots.voice.append(button);
-      return { root: to.node, above: to.slots.above, mark: () => to.chat, off() { button.remove(); },
-        write(text, chat) {
+      to.slots.voice.append(button); const word = wording(to.field);
+      return { root: to.node, above: to.slots.above, mark: () => to.chat, off() { word.off(); button.remove(); },
+        write: (text, chat) => word.then(() => {
           if (chat === to.chat) { to.insert(gap(to.text.slice(0, to.field.selectionStart), text) + text, { focus: doc.activeElement === to.field || !coarse() }); return; }
           const now = to.chat; to.chat = chat; to.text = glue(to.text, text); to.chat = now;          // said for the conversation that was open then
-        } };
+        }) };
     }
     if (to.matches('input, textarea')) {
-      let been = doc.activeElement === to; const seen = () => { been = true; }, mark = () => (o.chat ? o.chat() : null); to.addEventListener('focus', seen);
-      const write = (text, chat) => { if (chat === mark()) type(to, text, been); else o.elsewhere(text, chat); };           // said for the conversation that was open then
+      let been = doc.activeElement === to; const seen = () => { been = true; }, mark = () => (o.chat ? o.chat() : null), word = wording(to); to.addEventListener('focus', seen);
+      const write = (text, chat) => word.then(() => { if (chat === mark()) type(to, text, been); else o.elsewhere(text, chat); });           // said for the conversation that was open then
       if (o.place) {                                                       // the app's own box: the field stays as and where it is
         const above = o.place.above; let root = above; o.place.button.append(button); while (!root.contains(button)) root = root.parentElement;
-        return { root, above, own: true, mark, write, off() { to.removeEventListener('focus', seen); button.remove(); } };
+        return { root, above, own: true, mark, write, off() { word.off(); to.removeEventListener('focus', seen); button.remove(); } };
       }
       const root = node('div', { class: 'ui-voice' + (to.matches('textarea') ? ' ui-voice--tall' : '') }), line = node('div', { class: 'ui-voice__field' });
       to.replaceWith(root); line.append(to, button); root.append(line);
-      return { root, above: root, mark, write, off() { to.removeEventListener('focus', seen); root.replaceWith(to); } };
+      return { root, above: root, mark, write, off() { word.off(); to.removeEventListener('focus', seen); root.replaceWith(to); } };
     }
     const root = node('div', { class: 'ui-voice' }, button); to.append(root);
     return { root, above: root, mark: () => null, write() {}, off() { root.remove(); } };
@@ -461,7 +483,7 @@
     button.addEventListener('blur', () => { if (down) lift(true); });
     // A screen reader presses without a finger or a key.
     button.addEventListener('click', (e) => { if (quiet && e.detail) { quiet = false; return; } quiet = false; if (state === 'working') return; if (active()) stop(); else start(); });
-    const escape = (e) => { if (e.key !== 'Escape' || e.isComposing || UI.menu.current || state === 'idle' || (state === 'failed' && !place.root.contains(e.target))) return; e.preventDefault(); e.stopPropagation(); down = null; cancel(); };
+    const escape = (e) => { if (e.key !== 'Escape' || e.isComposing || e.keyCode === 229 || UI.menu.current || state === 'idle' || (state === 'failed' && !place.root.contains(e.target))) return; e.preventDefault(); e.stopPropagation(); down = null; cancel(); };
     doc.addEventListener('keydown', escape, true); doc.addEventListener('ui-strings', draw);
 
     const me = {

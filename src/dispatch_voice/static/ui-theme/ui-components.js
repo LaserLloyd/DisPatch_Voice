@@ -1,7 +1,7 @@
 /* GENERATED component helpers: ThemeForge 2.6.2, drop-in bundle (ui-theme/).
    https://github.com/LaserLloyd/ThemeForge . Do not edit this copy: update the whole
    folder (python ui-theme/update.py) and keep app styles in the app.
-   body sha256: 558168687ecf7424 */
+   body sha256: c47efcaebacf6fff */
 /* ============================================================================
    ui-components.js — behaviour for the component layer (optional) · ThemeForge
    ----------------------------------------------------------------------------
@@ -2209,7 +2209,7 @@
     // Browsers send a form on Enter only when it has one field or a submit button.
     function onEnter(e) {
       var c = e.target;
-      if (e.key !== 'Enter' || e.isComposing || e.defaultPrevented || bar.contains(c) || c.tagName !== 'INPUT' ||
+      if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229 || e.defaultPrevented || bar.contains(c) || c.tagName !== 'INPUT' ||
         /^(button|submit|reset|image|file|checkbox|radio|search)$/.test(c.type) || c.closest('[data-ui-save="off"]')) return;
       if (!c.form) { e.preventDefault(); save(); return; }
       if (!watch.contains(c.form) || c.form.querySelector('button:not([type]), [type="submit"], [type="image"]')) return;
