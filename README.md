@@ -103,6 +103,7 @@ MIT No Attribution ([MIT-0](LICENSE)). Releases up to 1.6.0 were MIT. The speech
 
 ## Recent updates
 
+- **2026-12-31:** The interface kit is on its release 2.6.2, the same as DisPatch Chat.
 - **2026-12-31:** Dictated words no longer replace a word that is still being written with a Japanese or Chinese input method: they come after it.
 - **2026-12-31:** Speak instead of typing: a microphone in the message box of every chat. The words appear while you talk and go in at the cursor; nothing is sent until you send it. It needs an up-to-date DisPatch Chat.
 - **2026-12-27:** The voice chat shows a bot's own talking character, the same one as in the rest of DisPatch, on a DisPatch Chat that keeps one.
