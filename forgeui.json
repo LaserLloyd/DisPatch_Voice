@@ -1,7 +1,7 @@
 {
   "dest": "src/dispatch_voice/static/ui-theme",
   "version": "2.6",
-  "parts": ["stage", "rigs", "animals", "lips"],
+  "parts": ["stage", "rigs", "animals", "lips", "voice"],
   "files": ["README.md"],
   "test": [
     "npm run test:ci",
