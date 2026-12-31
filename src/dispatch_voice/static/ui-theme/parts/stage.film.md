@@ -11,6 +11,7 @@ time.pause();  time.step(500);  time.play();                   // time.now (ms t
 Playing, they are drawn in the same frame, and a hidden page or a character out of sight behaves as on the page's clock.
 `step(ms)` moves all of them by exactly that, playing or not. A character that fails does not stop the others; `destroy()`
 takes it off the clock. `bot.step(ms)` still moves one alone.
+`bot.now.calm` (also `bot.step(0).calm`; asking draws nothing) is false while anything of the character is seen to move: draw seldom only while it is true.
 
 ## A clip as a video file
 

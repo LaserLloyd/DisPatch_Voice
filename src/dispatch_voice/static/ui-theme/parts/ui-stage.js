@@ -1,7 +1,7 @@
 /* GENERATED part ui-stage.js: CoreForge 3.0.0, drop-in bundle (ui-theme/).
    https://github.com/LaserLloyd/CoreForge . Do not edit this copy: update the whole
    folder (python ui-theme/update.py) and keep app styles in the app.
-   body sha256: 8f788fe337e8399a */
+   body sha256: 329e71325fdb2776 */
 /* ui-stage.js: a character in a circle that waits, listens, thinks and talks: from a picture and a
    sound alone, or from a rig drawn in layers (optional part of CoreForge; needs ui-components.js).
    Directions: docs/parts/stage.md. The rig format: docs/RIGS.md
@@ -590,9 +590,11 @@
       }
       Object.keys(ch).forEach((k) => { ch[k] = clamp(num(ch[k]), k === 'lids' || k === 'breath' || k === 'voice' ? 0 : -1.25, k === 'lids' || k === 'breath' || k === 'voice' ? 1 : 1.25); });
       out.mouth = art.mouth || mouth; out.still = !w;
-      out.calm = !head.busy && !body.busy && blinkT < 0 && !speaks && !playing.size && abs(dip) < .01 && abs(eyes.tx - eyes.x) < .02 && !flicks.some((f) => f.t >= 0);
+      rests = !head.busy && !body.busy && blinkT < 0 && !speaks && !playing.size && abs(dip) < .01 && abs(eyes.tx - eyes.x) < .02 && !flicks.some((f) => f.t >= 0);
     }
-    const out = { ch, art, hide, order, mask, mouth, calm: false };
+    /* Whether nothing moves that is seen: what the mind does, and what the drawing still has on its way (a drawn turn, a swing). The stage and an app
+       both read it here, at the moment they ask, so they cannot differ. */
+    let rests = false; const out = { ch, art, hide, order, mask, mouth, get calm() { return rests && !(o.moves && o.moves()); } };
     if (still()) rest(); else { repose(true); [head, body].forEach((l) => { l.at = -1; run(l); l.busy = false; }); }
 
     return {
@@ -617,7 +619,7 @@
       /* What was going on, for the mind of the next character. */
       get talk() { return { much, live: live && now - liveAt < FEEL.voiceLost ? live : null, script: script && { keys: script.keys, from: (now - script.at) * 1000 + script.from, clock: scriptClock, read: script.read, words: script.words, word: script.word, first: script.first } }; },
       take(t) { much = t.much; if (t.live) { live = t.live; liveAt = now; } if (t.script) { script = { keys: t.script.keys, at: now, from: t.script.from, seen: -1, stuck: 0, read: t.script.read, words: t.script.words, word: t.script.word, first: t.script.first }; scriptClock = t.script.clock; } },
-      get now() { return { state, idle: state === 'idle' ? idle : null, mood, mouth: out.mouth, time: now }; }
+      get now() { return { state, idle: state === 'idle' ? idle : null, mood, mouth: out.mouth, time: now, calm: out.calm }; }
     };
   }
 
@@ -2435,7 +2437,7 @@ void main() {
 
     const label = () => { const s = el.dataset.uiState, w = WORDS[s]; el.setAttribute('aria-label', (name || '') + (w ? (name ? ', ' : '') + t(w, el) : '') || t('viewerPicture', el)); };
     const unmuteWords = () => (typeof o.unmute === 'string' && o.unmute) || t('stageUnmute', el);
-    const make = (r, d, more) => mind(Object.assign({ seed: o.seed, has: d ? d.has : () => false, soft: !!d && !!d.soft, lips: () => !!d && d.lips && el.dataset.uiFar === undefined, clips: r && r.clips, extras: r ? r.extras : [], moods: r && r.moods, still, personality: Object.assign({}, r && r.personality, o.personality), tell }, more));
+    const make = (r, d, more) => mind(Object.assign({ seed: o.seed, has: d ? d.has : () => false, soft: !!d && !!d.soft, moves: () => !!d && d.moves, lips: () => !!d && d.lips && el.dataset.uiFar === undefined, clips: r && r.clips, extras: r ? r.extras : [], moods: r && r.moods, still, personality: Object.assign({}, r && r.personality, o.personality), tell }, more));
     function tell(type, detail) { if (type === 'state') { if (turnAt === Infinity) lived = global.performance.now(); turnAt = 0; wake(); el.dataset.uiState = detail.state; el.dataset.uiIdle = detail.idle || ''; label(); showScenes(); if (detail.state !== 'talking') uncaption(); } if (type === 'word') { caption(detail); if (detail.cue) act(detail.cue); } emit(type, detail); }
     function rebuild() { const now = brain ? brain.now : null, was = brain ? brain.talk : null; brain = make(rig, doll); if (now) { brain.state(now.state); brain.mood(keep.mood || now.mood, keep.much); brain.take(was); } if (keep.look) brain.look(...keep.look); if (doll) doll.reset(); }
 
@@ -2659,11 +2661,11 @@ void main() {
     function draws(dt, at, cap) {
       const began = global.performance.now();
       for (; dt > .5; dt -= .5) step(.5);
-      step(dt); if (still && !hold) return;
+      step(dt); if (!hold) return;
       if (at < due) return;
       const d = hold; hold = 0; paint(d); if (!cap) watch(dt, global.performance.now() - began, at);
       /* Asked after it is drawn: only then the character knows what is still on its way. */
-      gap = rig && rig.style === 'stepped' ? 1000 / rig.rate : tier > 1 ? 66 : brain.out.calm && !(doll && doll.moves) ? 45 : tier ? 33 : 0; due = at + gap - 4;
+      gap = rig && rig.style === 'stepped' ? 1000 / rig.rate : tier > 1 ? 66 : brain.out.calm ? 45 : tier ? 33 : 0; due = at + gap - 4;
     }
     /* Too slow for two seconds, beside what was asked for: draw less. It tries the better way once more, later. */
     function watch(dt, cost, at) {
@@ -2871,7 +2873,8 @@ void main() {
       film, standIn,
       on(type, fn) { listeners.set(type, (listeners.get(type) || []).concat(fn)); return () => listeners.set(type, (listeners.get(type) || []).filter((f) => f !== fn)); },
       supports() { return { rig: !!doll, lips: !!doll && doll.lips && el.dataset.uiFar !== '', channels: doll ? doll.channels() : [], clips: Object.keys(CLIPS).concat(rig ? Object.keys(rig.clips) : []), reactions: Object.keys(REACTIONS), moods: rig && rig.moods ? ['neutral'].concat(rig.moods.filter((m) => m !== 'neutral')) : Object.keys(MOODS), states: STATES.slice(), canvas: !!ctx, film: !!ctx && !!filmType(), motion: !still }; },
-      step(ms) { posed = null; catchHidden(num(ms)); let left = num(ms) / 1000; while (left > 1e-6) { const d = min(left, 1 / 60); step(d); left -= d; } const d = hold; hold = 0; paint(d); return brain.out; },
+      /* step(0) only asks: no time has passed, so nothing is drawn. (A drawing without time is one that arrives at once.) */
+      step(ms) { const was = posed; posed = null; catchHidden(num(ms)); let left = num(ms) / 1000; while (left > 1e-6) { const d = min(left, 1 / 60); step(d); left -= d; } const d = hold; hold = 0; if (d || was) paint(d); return brain.out; },
       get problem() { return problem; },
       /* A promise: true once the sheets of frames, which come after the character, are there too; false when one is missing. */
       get whole() { return Promise.resolve(me.ready).then((ok) => (ok && art && art[1].whole !== undefined ? art[1].whole : !!ok)); },
