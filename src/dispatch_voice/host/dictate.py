@@ -36,7 +36,7 @@ import numpy as np
 from . import routes, stt, vad_turn
 from . import ws as voice_ws
 from .config import VoiceSettings, load_settings
-from .routes import MODELS_MISSING, OFF_SERVER, OFF_SETTINGS, UNAVAILABLE
+from .routes import MODELS_MISSING, OFF_SERVER, OFF_SETTINGS
 
 log = logging.getLogger("dispatch.voice")
 
