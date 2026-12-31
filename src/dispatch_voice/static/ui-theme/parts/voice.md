@@ -17,7 +17,7 @@ The first argument is a [composer](composer.md), a text field (the button goes i
 | your function `(file, { signal, language, seconds })` | gives the text, or an async iterable of texts: each is all words so far and shows at once |
 | `voice.post(address, options)` | posts a form with `file` and `language` ("en") to your server and takes `text` of its JSON, or plain text. Options: `field`, `fields` (more of them), `headers` (also a function), `method`, `credentials`, `read(response)` |
 | `voice.browser()` | the browser's own recognition, words while one speaks; `null` where there is none. **Some browsers, Chrome among them, send the sound to their maker for this:** tell your users. `{ local: true }` works on the device only, and is `null` where the browser cannot |
-| a function with `live: true` | called when listening begins, `(sound, { signal, language })`: `for await (const piece of sound)` gives `Int16Array`s of 16 kHz, 20 ms each, for a socket; yield all words so far. When it returns, listening ends |
+| a function with `live: true` | called when listening begins, `(sound, { signal, language, still })`: `for await (const piece of sound)` gives `Int16Array`s of 16 kHz, 20 ms each, for a socket; yield all words so far. When it returns, listening ends. One that can tell speech from noise may call `still(0)` when somebody speaks and `still(ms)` when it has been quiet for so long: the pause then goes by that, also in a loud room |
 
 ```js
 const live = Object.assign(async function* (sound, { signal }) { /* send each piece, yield the words */ }, { live: true });

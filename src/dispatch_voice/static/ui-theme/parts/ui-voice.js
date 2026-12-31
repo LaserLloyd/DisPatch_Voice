@@ -1,7 +1,7 @@
 /* GENERATED part ui-voice.js: ThemeForge 2.6.2, drop-in bundle (ui-theme/).
    https://github.com/LaserLloyd/ThemeForge . Do not edit this copy: update the whole
    folder (python ui-theme/update.py) and keep app styles in the app.
-   body sha256: efffbf549f5e85c2 */
+   body sha256: 948c1736f8635688 */
 /* ui-voice.js: a microphone button that turns speech into words of a field (optional part of ThemeForge; needs ui-components.js,
    ui-menus.js and ui-voice.css). No recogniser comes with it, and nothing is sent anywhere the app does not name. Directions: docs/parts/voice.md
 
@@ -352,11 +352,12 @@
       const onPiece = (piece) => {
         if (run !== mine) return;
         mine.pieces.add(piece); mine.seconds += piece.length / RATE; if (!active()) return;
-        if (state === 'asking') { set('listening'); if (o.transcribe.live) listen(mine, {}); }
+        if (state === 'asking') { set('listening'); if (o.transcribe.live) listen(mine, { still: (ms) => { mine.told = ms; mine.toldAt = mine.seconds; } }); }
         const { db, speech, still } = sense(piece); four = Math.max(four, db);
-        if (speech) { if (!mine.heard) { mine.heard = true; words(); } mine.quiet = still; }
+        const told = typeof mine.told === 'number';                       // a recogniser that knows speech from noise is believed
+        if (told ? !mine.told : speech) { if (!mine.heard) { mine.heard = true; words(); } mine.quiet = told ? 0 : still; }
         if (++count % 4 === 0) { line.add(four); button.style.setProperty('--ui-voice-level', height(four).toFixed(2)); four = -99; silence(mine); }
-        clock(); if (!speech) rest(mine, piece.length / RATE * 1000);
+        clock(); if (told && mine.told) { mine.quiet = mine.told + (mine.seconds - mine.toldAt) * 1000; rest(mine, 0); } else if (!told && !speech) rest(mine, piece.length / RATE * 1000);
       };
       try { mine.capture = capture({ device: chosen.get() || '', format: o.format, onPiece, onGone: () => { if (run === mine) stop(); } }); } catch (e) { lost(mine, e); return; }
       mine.capture.ready.then(() => {

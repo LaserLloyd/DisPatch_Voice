@@ -1,7 +1,7 @@
 /* GENERATED component helpers: ThemeForge 2.6.2, drop-in bundle (ui-theme/).
    https://github.com/LaserLloyd/ThemeForge . Do not edit this copy: update the whole
    folder (python ui-theme/update.py) and keep app styles in the app.
-   body sha256: a3c0b2b106bbbdfe */
+   body sha256: 558168687ecf7424 */
 /* ============================================================================
    ui-components.js — behaviour for the component layer (optional) · ThemeForge
    ----------------------------------------------------------------------------
@@ -535,6 +535,7 @@
     composerText: 'Message',
     composerFiles: 'Add files',
     composerStop: 'Stop the answer',
+    composerStopping: 'Stopping the answer',
     composerWaits: 'Goes out once the files are there',
     composerFailed: 'A file did not go through. Send it again or remove it.',
     composerBack: 'Not sent. Your message is back in the box.',
