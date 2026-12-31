@@ -12,6 +12,8 @@ Playing, they are drawn in the same frame, and a hidden page or a character out 
 `step(ms)` moves all of them by exactly that, playing or not. A character that fails does not stop the others; `destroy()`
 takes it off the clock. `bot.step(ms)` still moves one alone.
 `bot.now.calm` (also `bot.step(0).calm`; asking draws nothing) is false while anything of the character is seen to move: draw seldom only while it is true.
+Twelve steps a second are enough then, and a step in which nothing moves by a fifth of a dot draws nothing. `personality: { life: .5 }` halves the breath
+and the small sway between glances and blinks, 0 leaves them out, so a character at rest is drawn only when it does something; `fps: { idle: 8 }` caps the rate.
 
 ## A clip as a video file
 

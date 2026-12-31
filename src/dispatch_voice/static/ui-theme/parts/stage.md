@@ -26,7 +26,7 @@ That is the whole of level 0, and it will not change (`UIComponents.stage.contra
 
 | | |
 |---|---|
-| options | `name`, `still` (picture to fall back on), `ring: false`, `seed`, `personality: { energy, curiosity, sleepiness, sleep: false }`, `clock: 'manual'` with `step(ms)` for tests and export, or one [clock for several](stage.film.md); `film(clip)` saves a video |
+| options | `name`, `still` (picture to fall back on), `ring: false`, `seed`, `personality: { energy, curiosity, sleepiness, life, sleep: false }`, `clock: 'manual'` with `step(ms)` for tests and export, or one [clock for several](stage.film.md); `film(clip)` saves a video |
 | `on(type, fn)` | `state` `clip` `mark` `tap` `ready` `error` `blocked`; returns a function that stops it |
 | `supports()` | what this character and browser can do: `lips`, `channels`, `clips`, `moods` |
 | also | `stage(host)` without options gives back the one that is there; `avatar(next)` and its promise `ready`, `whole`, `audio(next)`, `lips(reader)`, `mic(stream)`, `idle('asleep')`, `now`, `destroy()` |
