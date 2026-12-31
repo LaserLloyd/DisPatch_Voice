@@ -1,7 +1,7 @@
 /* GENERATED part ui-stage.js: ThemeForge 2.6.3, drop-in bundle (ui-theme/).
    https://github.com/LaserLloyd/ThemeForge . Do not edit this copy: update the whole
    folder (python ui-theme/update.py) and keep app styles in the app.
-   body sha256: 04c123359be6925c */
+   body sha256: 6528156dec9e5693 */
 /* ui-stage.js: a character in a circle that waits, listens, thinks and talks: from a picture and a
    sound alone, or from a rig drawn in layers (optional part of ThemeForge; needs ui-components.js).
    Directions: docs/parts/stage.md. The rig format: docs/RIGS.md
@@ -862,7 +862,7 @@
      step(dt, side, home) → the frame to show, or -1 at the front. side: -1 all the way to the left of the picture, 1 to the right.
      home: 'back' when it is about to speak, 'now' when the voice is already there: the mouth is drawn from the front only. */
   function aroundOf(strip) {
-    const graph = graphOf(strip), front = graph.key('front'), places = [[0, -1]]; let x = 0, v = 0;
+    const graph = graphOf(strip), front = graph.key('front'), places = [[0, -1]]; let x = 0, v = 0, goal = 0;
     ['left', 'right'].forEach((s, n) => {
       let from = 0, last = front; const sign = n ? 1 : -1; Object.keys(strip.keys).filter((k) => k.startsWith(s)).map((k) => [num(parseFloat(k.slice(s.length)), 30), strip.keys[k]]).sort((a, b) => a[0] - b[0])
         .forEach(([to, f]) => { const way = graph.way(last, f); way.forEach((g, i) => { if (i) places.push([sign * (from + (to - from) * i / (way.length - 1)), g]); }); from = to; last = f; });
@@ -870,13 +870,13 @@
     const ends = [min(...places.map((p) => p[0])), max(...places.map((p) => p[0]))];
     return {
       step(dt, side, home) {
-        const to = clamp(side, -1, 1) * (side < 0 ? -ends[0] : ends[1]), w = 3.9 / PACE.around[home || 'go']; if (!(dt > 0)) { x = to; v = 0; }
+        const to = clamp(side, -1, 1) * (side < 0 ? -ends[0] : ends[1]), w = 3.9 / PACE.around[home || 'go']; goal = to; if (!(dt > 0)) { x = to; v = 0; }
         for (let t = dt; t > 1e-6; t -= 1 / 240) { const h = min(t, 1 / 240); v += (w * w * (to - x) - 2 * w * v) * h; x += v * h; } if (abs(to - x) < .05 && abs(v) < .5) { x = to; v = 0; }
         return places.reduce((a, b) => (abs(b[0] - x) < abs(a[0] - x) ? b : a))[1];
       },
       /* The same side with its lids down, where that is drawn: only where a key stands, so not on the way. */
       lidded(frame, much) { const at = Object.keys(strip.lids || {}).find((k) => own(strip.keys, k) && strip.keys[k] === frame), l = at && strip.lids[at], is = (n) => Number.isInteger(n) && n >= 0 && n < strip.count; if (!plain(l) || !is(l.down)) return frame; return is(l.half) ? (much > .7 ? l.down : much > .25 ? l.half : frame) : much > .5 ? l.down : frame; },
-      get angle() { return x; }, reset() { x = v = 0; }
+      get angle() { return x; }, get rests() { return x === goal; }, reset() { x = v = goal = 0; }
     };
   }
 
@@ -951,6 +951,12 @@
   function chainOf(how, softer = .78) {
     const one = springOf(how), two = springOf(Object.assign({}, how, { hz: how.hz * softer }));
     return { get rests() { return one.rests && two.rests; }, reset() { one.reset(); two.reset(); }, step(dt, goal, pull) { const a = one.step(dt, goal, pull), b = two.step(dt, [goal[0] + a[0], goal[1] + a[1]]); return [a, b]; } };
+  }
+  /* Whether things still swing so that it is seen: step(dt, their places) at every picture. Turns in radians and ways in heights of the head: the slow ways
+     of a character at rest stay below `least` a second. At its far end a swing stands for a moment and is not over yet: so it counts for `lasts` longer. */
+  function stirsOf(least = .16, lasts = .3) {
+    let was = null, left = 0;
+    return { get on() { return left > 0; }, reset() { was = null; left = 0; }, step(dt, now) { if (dt > 0) left = was && now.some((n, i) => abs(n - num(was[i])) > least * dt) ? lasts : max(0, left - dt); was = now; } };
   }
   /* Near its most it goes on ever more slowly, and never beyond. */
   const nearing = (n, most) => (most > 0 ? most * Math.tanh(n / most) : 0);
@@ -1344,7 +1350,7 @@
     const spotOf = (p) => { const q = turnBy([p[0] - held[0] - seen[0], p[1] - held[1] - seen[1]], -seen[2]); return inGrid(q[0] + held[0], q[1] + held[1]); }, on = (p) => { const x = round(p[0]), y = round(p[1]); return x >= 0 && y >= 0 && x < w && y < h && window1[y * w + x] > .25; };
 
     return {
-      load, restart, get there() { return !!B; }, get held() { return held || s.at; }, get moved() { return moved; }, get half() { return half; }, get most() { return T ? T.far * half : 0; }, get flesh() { return B; }, get now() { const [x, y] = turnBy(middle, lies); return [[x, y], [middle[2], turn]]; },
+      load, restart, get there() { return !!B; }, get held() { return held || s.at; }, get moved() { return moved; }, get ripples() { return waves.length > 0; }, get half() { return half; }, get most() { return T ? T.far * half : 0; }, get flesh() { return B; }, get now() { const [x, y] = turnBy(middle, lies); return [[x, y], [middle[2], turn]]; },
       /* place: how far what carries it has come and turned; pull: which way weight pulls now. seenAt: the share of it that is drawn by the picture itself. */
       step(dt, place = [0, 0, 0], pull = drawn, seenAt = place) {
         if (!B) return; seen = seenAt; const to = [num(place[0]) / g, num(place[1]) / g, num(place[2])]; if (dt > .4) restart(); if (!was || !(dt > 0)) { was = was || to; if (!(dt > 0)) return; }
@@ -1424,7 +1430,7 @@
       q.most = min(q.T.most, .6 / steep); q.long = sqrt(l); return cells;          // where that falls quickly the picture would fold over itself: such a region moves less
     }
     return {
-      items, map, get ready() { return ready; }, reset() { hands.forEach((q) => { q.chain.reset(); q.now = [[0, 0], [0, 0]]; }); bodies.forEach((q) => q.body.restart()); },
+      items, map, get ready() { return ready; }, get ripples() { return bodies.some((q) => q.body.ripples); }, reset() { hands.forEach((q) => { q.chain.reset(); q.now = [[0, 0], [0, 0]]; }); bodies.forEach((q) => q.body.restart()); },
       /* Once the pictures are there. */
       load(pictures) { if (!ready && items.every((q) => (!q.s.mask || pictures[q.s.mask]) && (q.s.rides || []).every((o) => !o.mask || pictures[o.mask]))) { hands.forEach((q) => { q.cells = reachOf(q, pictures); }); bodies.forEach((q) => q.body.load(q.s.mask ? sheetOf(pictures[q.s.mask]) : null, Object.fromEntries(q.s.rides.filter((o) => o.mask).map((o) => [o.mask, sheetOf(pictures[o.mask])])))); ready = true; } return ready; },
       /* world, all of it optional: gravity [x, y], which way weight pulls on the picture's surroundings now; figure [x, y, angle], how the host has moved and
@@ -1944,6 +1950,7 @@ void main() {
     const pieced = !!f.pieces && !!pictures && !!pictures[f.pieces], bones = f.bones.slice().sort((a, b) => (pieced ? !!a.piece - !!b.piece : 0)).map((b, n) => ({ piece: pieced && b.piece, from: b.from, at: [b.at[0], b.at[1], b.tip[0] - b.at[0], b.tip[1] - b.at[1]], wide: b.wide / long(b.at, b.tip), more: ((l, r, end) => [r, end(l), end(r)])(b.wide / long(b.at, b.tip), (b.wide2 || b.wide) / long(b.at, b.tip), (w) => (b.soft ? w + b.soft / long(b.at, b.tip) : w * 1.9 + .1)), reach: clamp(h.h / long(b.at, b.tip), .3, 1.5), way: WAYS[b.how], swing: b.spring && swingOf(b, f, size), pin: b.how === 'stays' ? 1 : 0, mind: { n }, now: [0, 0],
       up: abs(b.tip[0] - b.at[0]) > long(b.at, b.tip) * .25 ? (b.tip[0] > b.at[0] ? -1 : 1) : b.at[0] < h.x ? 1 : -1 }));
     const soft = f.soft && f.soft.length ? softsOf(f.soft, f, size) : null; 
+    const stirs = stirsOf();
     let stays = 0, kept = null, whole = false, mouth = null, words = 0, veil = 0, fronts = 1, spoke = 0, time = 0, face = null, near = 0, on = 0, shut = null, known = false, clear = false, figure = null, bright = 1, hued = 1, seam = null, more = 1;
     /* From here to there in about `long` seconds; at once when no time goes by. */
     const toward = (from, to, dt, span) => (dt > 0 ? from + (to - from) * (1 - exp(-dt / span)) : to);
@@ -2013,7 +2020,9 @@ void main() {
     return {
       /* A blow or a hand on its soft parts (deform.js), at a place of its picture. */
       touch: (what, o) => (soft ? soft[what](o) : null),
-      get speaks() { return speaks(); }, reset() { stays = 0; mouth = leads = null; if (walker) walker.reset(); Object.values(moods).forEach((x) => x.reset()); if (around) around.reset(); if (soft) soft.reset(); bones.forEach((q) => { if (q.swing) q.swing.reset(); }); glad = null; set.mood = null; shots.forEach((s) => { s.on = 0; }); spoke = 0; face = null; near = on = 0; },
+      get speaks() { return speaks(); },
+      /* Something is still on its way, whatever the head does: a drawn turn, a spring, a soft part, a mouth or a mood that changes. */
+      get moves() { return !!around && !around.rests || !!soft && soft.ripples || stirs.on; }, reset() { stirs.reset(); stays = 0; mouth = leads = null; if (walker) walker.reset(); Object.values(moods).forEach((x) => x.reset()); if (around) around.reset(); if (soft) soft.reset(); bones.forEach((q) => { if (q.swing) q.swing.reset(); }); glad = null; set.mood = null; shots.forEach((s) => { s.on = 0; }); spoke = 0; face = null; near = on = 0; },
       /* dots: how many of the screen's to one of the picture's units. A mouth of a few dots opens more, or nobody would see it. */
       pose(moment, dt, dots = 9, placed = null) {
         more = m ? 1 + 1.3 * clamp((26 - long(m.from, m.to) * dots) / 20) : 1;
@@ -2027,6 +2036,8 @@ void main() {
           /* With a spring, what only swings is left to it; an ear still perks up, and trembles after that. */
           const own1 = b.swing && (b.way === WAYS.sways || b.way === WAYS.hangs) ? [0, 0] : b.way(v, time, b.up, b.mind, clamp(dt, 0, .05), b); if (!b.swing) { b.now = own1; return; } const s = b.swing.step(max(0, num(dt)), set.pose, set.body, set.push); b.now = [0, 1, 2].map((i) => num(own1[i]) + s[i]);
         }); if (soft) soft.load(pictures || {}); set.soft = soft ? soft.step(max(0, num(dt)), set.pose, set.body, v('breath'), !!moment.still || set.turned >= 0, set.push, Object.assign({}, moment.world, { placed, offset: art.at })) : [];
+        /* What sways without a spring does so for ever, and may be a little quicker. */
+        stirs.step(num(dt), bones.flatMap((b) => [0, 1, 2].map((i) => num(b.now[i]) * (b.swing ? 1 : .5))).concat(set.soft.flatMap((o) => o.flat().slice(0, 3).map((n) => n / h.h)), near, on, veil, shots.map((s) => s.on), m && !set.strip ? set.lips : [], walker ? walker.open * .03 : 0, set.mood ? [set.mood[3] * .03, set.mood[7] * .03] : [0, 0]));
         return JSON.stringify([bones.map((b) => b.now), set.soft.map((o) => o.flat().map((n) => n * dots / 40)), m ? [set.lips, set.more, set.tight, set.paint, set.shots.map((l) => [shots.indexOf(l.shot), l.on])] : [], set.pose, set.body, set.push, set.lids, set.wink, set.look, set.brow, near, on, words, veil, set.turned, set.strip || 0, set.mood ? [set.mood.slice(0, 8), strips[set.mood[8]].count] : 0, lidWay && there('lids') ? 1 : 0].flat(4).map((n) => round(n * 400))) + (face ? face.take.image : '');
       },
       paint(ctx, pictures, W, base, alpha) {
@@ -2095,7 +2106,7 @@ void main() {
     const parts = rig.parts, by = new Map(parts.map((p) => [p.id, p])), used = new Set();
     parts.forEach((p) => { Object.keys(p.moves).forEach((c) => used.add(c)); if (plain(p.swap) && p.swap.by) used.add(p.swap.by); });
     const depth = (p) => { let n = 0; for (let q = p; q.parent !== undefined; q = by.get(q.parent)) n++; return n; };
-    const order = parts.slice().sort((a, b) => depth(a) - depth(b)), world = new Map(), springs = new Map(), paths = new Map(), sprites = new Map();
+    const order = parts.slice().sort((a, b) => depth(a) - depth(b)), world = new Map(), springs = new Map(), stirs = stirsOf(), paths = new Map(), sprites = new Map();
     /* Faces that are bent, by their drawing. */
     const faces = new Map(); parts.forEach((p) => Object.values(p.arts).forEach((a) => { if (a.face) { faces.set(a, bend(a, a.at.slice(2), pictures)); bends(a.face).forEach((c) => used.add(c)); } }));
     const lips = parts.find((p) => plain(p.swap) && p.swap.by === 'mouth' && Object.keys(p.arts).length > 1), speaks = () => !!lips || [...faces.keys()].some((a) => a.face.mouth && faces.get(a).speaks !== 'still');          // asked anew: a sheet of frames may come later
@@ -2114,6 +2125,7 @@ void main() {
     }
 
     function place(m, dt) {
+      const late = [];
       order.forEach((p) => {
         let x = 0, y = 0, rot = 0, sx = 1, sy = 1, skew = 0, op = p.opacity;
         Object.keys(p.moves).forEach((c) => { const v = m.ch[c] || 0; if (!v) return; const w = p.moves[c]; x += (w.x || 0) * v; y += (w.y || 0) * v; rot += (w.rotate || 0) * v; sx += (w.scaleX || 0) * v; sy += (w.scaleY || 0) * v; skew += (w.skewX || 0) * v; op += (w.opacity || 0) * v; });
@@ -2125,7 +2137,7 @@ void main() {
           for (let left = min(dt, .1); left > 1e-5; left -= 1 / 120) { const h = min(left, 1 / 120); s.vx += (k * k * (px - s.x) - d * s.vx) * h; s.x += s.vx * h; s.vy += (k * k * (py - s.y) - d * s.vy) * h; s.y += s.vy * h; s.vr += (k * k * (pr - s.r) - d * s.vr) * h; s.r += s.vr * h; }
           if (!(s.x - s.x === 0 && s.r - s.r === 0 && s.y - s.y === 0)) springs.delete(p.id);
           else if (rig.pixel) { x += clamp(s.x - px, -1.4, 1.4) * p.lag.shift; y += clamp(s.y - py, -1.4, 1.4) * p.lag.shift; }
-          else rot += clamp((s.r - pr) * p.lag.turn + ((s.x - px) * -100 / size[0]) * p.lag.shift, -p.lag.most, p.lag.most);
+          else { const far = clamp((s.r - pr) * p.lag.turn + ((s.x - px) * -100 / size[0]) * p.lag.shift, -p.lag.most, p.lag.most); rot += far; late.push(far * PI / 180); }
         }
         let l;
         if (rig.pixel) l = [1, 0, 0, 1, round(x), round(y)];                                    // whole cells, never turned or stretched
@@ -2136,6 +2148,7 @@ void main() {
         }
         world.set(p.id, { m: mul(up, l), op: clamp(op) });
       });
+      stirs.step(num(dt), late);
     }
 
     function paint(ctx, p, name, m, W) {
@@ -2192,7 +2205,7 @@ void main() {
       if (rig.pixel) { const scale = max(1, floor(W / face.w)); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, W); ctx.imageSmoothingEnabled = false; ctx.drawImage(cells, 0, 0, cells.width * scale, cells.width * scale); }
       return true;
     }
-    return { draw, hit, press, soft: faces.size > 0, get lips() { return speaks(); }, mouthWidth: lips ? num(lips.width, 0) : 0, has: (c) => used.has(c), channels: () => [...used], reset(all) { last = ''; springs.clear(); faces.forEach((f) => f.reset()); if (all) { sprites.clear(); cells = null; } } };
+    return { draw, hit, press, /* What is seen still moves, though nothing drives it any more. */ get moves() { return stirs.on || [...faces].some(([a, f]) => drawn.has(a) && f.moves); }, soft: faces.size > 0, get lips() { return speaks(); }, mouthWidth: lips ? num(lips.width, 0) : 0, has: (c) => used.has(c), channels: () => [...used], reset(all) { last = ''; springs.clear(); stirs.reset(); faces.forEach((f) => f.reset()); if (all) { sprites.clear(); cells = null; } } };
   }
 
   /* ---- The sound: whatever the app has, turned into a loudness ---- */
@@ -2417,7 +2430,7 @@ void main() {
     const join = o.clock && clocks.get(o.clock);
     let following = null, held = false, soft = false, flash = 0;                 // a wait followed: it set the state; words may override it; when an error pose ends
     let prompt = null, onTap = null, asked = false, turn = 0, heldFor = 0, sounding = false;     // sound held back: the button; what a tap runs; whether the app said so; the app expects to be heard
-    let tier = 0, spent = 0, frames = 0, tierAt = 0, risen = false, still = lessMotion();
+    let tier = 0, gap = 0, spent = 0, late = 0, frames = 0, tierAt = 0, risen = false, still = lessMotion();
     let ctx = null; try { ctx = canvas.getContext('2d'); } catch (e) { ctx = null; }
 
     const label = () => { const s = el.dataset.uiState, w = WORDS[s]; el.setAttribute('aria-label', (name || '') + (w ? (name ? ', ' : '') + t(w, el) : '') || t('viewerPicture', el)); };
@@ -2647,14 +2660,15 @@ void main() {
       const began = global.performance.now();
       for (; dt > .5; dt -= .5) step(.5);
       step(dt); if (still && !hold) return;
-      const gap = rig && rig.style === 'stepped' ? 1000 / rig.rate : tier > 1 ? 66 : brain.out.calm ? 45 : tier ? 33 : 0;
-      if (at < due) return; due = at + gap - 4;
+      if (at < due) return;
       const d = hold; hold = 0; paint(d); if (!cap) watch(dt, global.performance.now() - began, at);
+      /* Asked after it is drawn: only then the character knows what is still on its way. */
+      gap = rig && rig.style === 'stepped' ? 1000 / rig.rate : tier > 1 ? 66 : brain.out.calm && !(doll && doll.moves) ? 45 : tier ? 33 : 0; due = at + gap - 4;
     }
-    /* Too slow for two seconds: draw less. It tries the better way once more, later. */
+    /* Too slow for two seconds, beside what was asked for: draw less. It tries the better way once more, later. */
     function watch(dt, cost, at) {
-      if (dt <= 0 || dt > .25) return; spent += dt * 1000; frames++;
-      if (spent < 2000) return; const mean = spent / frames; spent = frames = 0;
+      if (dt <= 0 || dt > .25) return; spent += dt * 1000; late += max(0, dt * 1000 - gap); frames++;
+      if (spent < 2000) return; const mean = late / frames; spent = late = frames = 0;
       if (mean > 24 && tier < 2 && !(rig && rig.style === 'stepped') && cost > 3) { tier++; tierAt = at; size(); }
       else if (tier && !risen && at - tierAt > 20000) { risen = true; tier--; size(); }
     }
