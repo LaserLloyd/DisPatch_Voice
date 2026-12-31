@@ -1,4 +1,4 @@
-// DisPatch Voice: read-aloud.js: the speaker button in the chat header. While it is
+// DisPatch Voice: read-aloud.js: the speaker button of a chat's talking character. While it is
 // on, a bot's written reply is heard in the bot's voice as it arrives, and the bot's
 // talking character says it.
 //
@@ -98,7 +98,8 @@ export function createReadAloud(shell, {
   const replies = shell.replies;
   if (!replies || !shell.chatHeader) return { refresh() {}, relabel() {}, dispose() {} };
   const button = el('button', { type: 'button', class: 'icon-btn ghost read-btn', id: 'read-btn', hidden: '' });
-  const offs = [shell.chatHeader.addAction(button, { before })];
+  // Beside the character that speaks; a DisPatch without that place has it in the chat's header.
+  const offs = [replies.addControl ? replies.addControl(button) : shell.chatHeader.addAction(button, { before })];
   const thread = () => { const th = shell.activeThread(); return th ? th.id : null; };
 
   let there = false;
