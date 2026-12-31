@@ -1791,7 +1791,7 @@ test('overlay: with setSinkId the Output button lists the outputs; picking one s
 // Reply audio -> duck gain -> master gain -> out; tones plug into the master gain too.
 /** What the screen-reader line says once the announcement has landed (it is set after 30 ms). */
 const said = async (o) => { await new Promise((r) => setTimeout(r, 60)); return o.overlay.querySelector('.sr-only[role="status"]').textContent; };
-const masterOf = (world) => world.gains[1];                    // the duck gain is made first, the master second
+const masterOf = (world) => world.gains[1];                    // the duck gain is made first, the master second, the voice node third
 const down = (btn, extra = {}) => { const e = new Event('pointerdown', { bubbles: true, cancelable: true }); Object.assign(e, { button: 0, clientX: 5, clientY: 5, ...extra }); btn.dispatchEvent(e); };
 const ptr = (btn, type, extra = {}) => { const e = new Event(type, { bubbles: true, cancelable: true }); Object.assign(e, { clientX: 5, clientY: 5, ...extra }); btn.dispatchEvent(e); };
 
@@ -1861,7 +1861,7 @@ test('overlay: a tone played while the speaker is muted goes through the muted m
   await withDom(async () => {
     const o = await openOverlay(world);
     try {
-      const tones = () => world.gains.slice(2);
+      const tones = () => world.gains.slice(3);
       o.ws.msg({ type: 'ack' });
       assert.ok(tones().length >= 1);
       assert.ok(tones().every((g) => g.to === masterOf(world)), 'a tone plugs into the master gain, not the output');
@@ -2586,7 +2586,7 @@ function recordingStage(win, calls) {
     return bot;
   };
   stage.rigs = { frog: {}, owl: {} };
-  win.UIComponents = { node() {}, t() {}, part() {}, safeUrl() {}, stage, lips: () => ({ read() {} }) };
+  win.UIComponents = { node() {}, t() {}, part() {}, safeUrl() {}, stage, lips: () => ({ read() {} }), hearing: () => ({ read() {} }) };
 }
 
 const PICTURE = { getAvatar: () => ({ src: '/static/avatars/nova.png', letter: 'S' }), stageIdentify: async () => null };
@@ -2609,7 +2609,7 @@ test('overlay: the character gets the states, the mic level, the reply level, st
     const of = (name) => calls.filter((c) => c[0] === name);
     try {
       assert.deepEqual(of('stage'), [['stage', '/static/avatars/nova.png', '/static/avatars/nova.png', false]]);
-      assert.equal(of('audio')[0][1], world.gains[0], 'the character is given the reply\'s own node, before the speaker mute');
+      assert.equal(of('audio')[0][1], world.gains[2], 'the character is given the reply\'s own node, before the speaker mute');
       const ring = o.overlay.querySelector('.drive-ring');
       assert.ok(ring.querySelector('.drive-stage[data-live]'));
       assert.equal(ring.querySelector('.drive-face').hidden, true);

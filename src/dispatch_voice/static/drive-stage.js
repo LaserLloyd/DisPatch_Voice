@@ -1,6 +1,6 @@
 // DisPatch Voice: drive-stage.js: the talking character inside the voice
-// chat's ring button (ThemeForge parts `stage`, `rigs`, `animals`, `lips`; the
-// copy is in ui-theme/ and is never edited here).
+// chat's ring button (ThemeForge parts `stage`, `rigs`, `animals`, `lips`,
+// `hearing`; the copy is in ui-theme/ and is never edited here).
 //
 // The parts stand on the core of DisPatch's own shell, `window.UIComponents`.
 // The add-on carries no core of its own and never replaces the shell's: it
@@ -16,6 +16,18 @@ const Q = new URL(import.meta.url).search;
 export const PARTS_BASE = new URL('./ui-theme/parts/', import.meta.url).href;
 /** HeadAudio (vendored whole), which `lips` reads mouth shapes with. */
 export const HEADAUDIO_BASE = new URL('./headaudio/', import.meta.url).href;
+/** The small network (vendored whole), which `hearing` reads mouth shapes with, in a worker. */
+export const VISEMES_BASE = new URL('./viseme-model/', import.meta.url).href;
+
+/** `hearing` knows a sound a moment after it: the speakers run this many seconds late for it. */
+export const HEARING_LATE_S = 0.06;
+/** Fewer processor cores than this: `lips` from the start. */
+export const HEARING_CORES = 4;
+/** `hearing` is given up when it says nothing for so long while a reply sounds, */
+export const HEARING_BEHIND_S = 2;
+/** or when a drawing takes longer than this on average, over so many seconds. */
+export const SLOW_FRAME_S = 0.05;
+const SLOW_OVER_S = 2;
 
 /** After stop() on an older shell stage: how long the player's node may still sound. */
 export const FLUSH_MS = 250;
@@ -75,11 +87,13 @@ async function addParts(doc, { load, base, query }) {
   if (!core.stage.rigs.frog) await script('ui-rigs.js');
   if (!core.stage.rigs.owl) await script('ui-animals.js');
   // Mouth shapes are on top: without them the mouth still follows loudness.
-  try {
-    if (!core.lips) await script('ui-lips.js');
-    if (!core.lips) throw new Error('the lips part did not start');
-  } catch (e) {
-    console.warn(`voice: no mouth shapes, the mouth follows loudness: ${e.message}`);
+  for (const part of ['hearing', 'lips']) {
+    try {
+      if (!core[part]) await script(`ui-${part}.js`);
+      if (!core[part]) throw new Error(`the ${part} part did not start`);
+    } catch (e) {
+      console.warn(`voice: no mouth shapes from \`${part}\`: ${e.message}`);
+    }
   }
   return core;
 }
@@ -136,6 +150,37 @@ async function savedRig(url, { win, stage }) {
 }
 
 /**
+ * `ears` (the part `hearing`) as the stage's reader, which calls `down(why)` once when it did not
+ * start, falls behind the voice, or the drawing has become slow beside it.
+ */
+export function watchHearing(ears, down) {
+  let over = false;
+  let quiet = 0;       // s without a mouth shape
+  let spent = 0;
+  let frames = 0;
+  const leave = (why) => { over = true; down(why); return null; };
+  return {
+    open(node) { ears.open(node); },
+    close() { ears.close(); },
+    read(dt) {
+      if (over) return null;
+      if (ears.why) return leave(ears.why);
+      const mouth = ears.read(dt);
+      if (!ears.on) return mouth;          // still loading
+      quiet = mouth === null ? quiet + dt : 0;
+      if (quiet > HEARING_BEHIND_S) return leave('it fell behind the voice');
+      spent += dt;
+      frames += 1;
+      if (spent >= SLOW_OVER_S) {
+        if (spent / frames > SLOW_FRAME_S) return leave('this device draws too slowly beside it');
+        spent = frames = 0;
+      }
+      return mouth;
+    },
+  };
+}
+
+/**
  * The character for one voice chat. Returns at once; until it has drawn (or if
  * it never does) the ring keeps its `.drive-face`. Every method is safe to
  * call at any time.
@@ -143,6 +188,7 @@ async function savedRig(url, { win, stage }) {
  *   state(word)   the page's state word ('auto': follow the sound)
  *   level(v)      the reply's loudness, 0 to 1
  *   hear(v)       the listener's loudness, 0 to 1
+ *   words(text)   the phone's own voice begins these words ('' = it is silent again)
  *   stop()        talked over
  *   destroy()     the voice chat closed
  *
@@ -154,24 +200,36 @@ async function savedRig(url, { win, stage }) {
  * `rig: null` is the picture, not read for its bytes. A bot with neither a
  * picture nor a `rig` keeps its letter.
  *
- * `voice` is the player's Web Audio node: the stage listens to it (and `lips`
- * reads mouth shapes from it), and `level` is then not used. Without it, or if
- * the stage cannot listen to it, `level` drives the mouth.
+ * `voice` is the player's Web Audio node: the stage listens to it, and `level` is
+ * then not used. The mouth takes its shapes from the first of these that works:
+ * `hearing`, `lips`, loudness. `late(s)` is told by how many seconds the speakers
+ * must run behind `voice`: HEARING_LATE_S while `hearing` reads, else 0. Without
+ * the node, or if the stage cannot listen to it, `level` drives the mouth. The
+ * phone's own voice has no sound a page can hear: `words` moves the mouth then.
  */
 export function createCharacter({
-  ring, picture, rig, shellStage = null, voice = null, load, base, identify = animalFor,
+  ring, picture, rig, shellStage = null, voice = null, late = () => {}, load, base, identify = animalFor,
 }) {
   const doc = ring.ownerDocument;
   let bot = null;
   let host = null;
   let over = false;
   let listens = false;          // the stage hears the voice itself
+  let ears = null;              // `hearing`, while it reads the mouth
+  let reading = null;           // the words of the phone's voice, as the stage reads them
   let word = 'connecting';
   const face = () => ring.querySelector('.drive-face');
+  function deafen() {
+    if (!ears) return;
+    ears.destroy();
+    ears = null;
+    late(0);
+  }
   function drop() {
     over = true;
     const b = bot;
     bot = null;
+    deafen();
     try { if (b) b.destroy(); } catch { /* its host goes anyway */ }
     if (host) host.remove();
     host = null;
@@ -191,10 +249,26 @@ export function createCharacter({
     if (!voice) return;
     try {
       listens = !!bot.audio(voice);
-      if (listens && core.lips) bot.lips(core.lips({ from: HEADAUDIO_BASE }));
+      if (listens) readMouth(core);
     } catch (e) {
       console.warn(`voice: the mouth follows loudness: ${(e && e.message) || e}`);
     }
+  }
+  /** Mouth shapes from the sound: `hearing`, and `lips` where that does not run. */
+  function readMouth(core) {
+    const useLips = () => { if (core.lips) bot.lips(core.lips({ from: HEADAUDIO_BASE })); };
+    const win = doc.defaultView;
+    if (!core.hearing || !win.isSecureContext || !voice.context.audioWorklet || !(win.navigator.hardwareConcurrency >= HEARING_CORES)) {
+      useLips();
+      return;
+    }
+    ears = core.hearing({ from: VISEMES_BASE, late: HEARING_LATE_S });
+    late(HEARING_LATE_S);
+    bot.lips(watchHearing(ears, (why) => {
+      console.warn(`voice: mouth shapes from \`lips\` from here on: ${why}`);
+      deafen();
+      useLips();
+    }));
   }
   /** Draw `avatar` in the ring; throws if it cannot be. */
   async function draw(core, avatar) {
@@ -233,6 +307,7 @@ export function createCharacter({
     const b = bot;
     bot = null;
     listens = false;
+    deafen();
     try { if (b) b.destroy(); } catch { /* its host goes anyway */ }
     if (host) host.remove();
     host = null;
@@ -295,6 +370,13 @@ export function createCharacter({
     state(w) { if (w !== word) { word = w; call('state', w); } },
     level(v) { if (!listens) call('level', v); },
     hear(v) { call('hear', v); },
+    words(text) {
+      if (reading) { reading.stop(); reading = null; }
+      if (!text || !bot || typeof bot.read !== 'function') return;
+      call('state', 'auto');              // the words move the mouth, not the state
+      reading = bot.read();
+      reading.add(text).end();
+    },
     // A stage from 2.4.2 on (the one that has `problem`) takes no notice of the
     // player's tail. A shell's older stage starts talking again from it, so it is
     // told once more when the tail is gone.

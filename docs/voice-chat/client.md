@@ -206,20 +206,29 @@ without asking.
 ### The character in the ring
 
 `static/drive-stage.js` draws a talking character (ThemeForge parts `stage`, `rigs`,
-`animals`, `lips`, copied to `static/ui-theme/`, see `docs/UI.md`) in place of the picture.
+`animals`, `hearing`, `lips`, copied to `static/ui-theme/`, see `docs/UI.md`) in place of the picture.
 
 - It stands on the shell's `window.UIComponents`, which must have `node`, `t`, `part`
   and `safeUrl` (ThemeForge 2.3 or newer). The add-on ships no core and never replaces the shell's.
   The part files load once, when a voice chat first opens.
 - It gets the screen's `data-state` word, `auto` while a reply is heard (`speaking` with
-  the phone's own voice or reduced motion, which give it no sound to follow), the reply's own
-  Web Audio node (the duck gain, before the speaker mute), the microphone's level, `stop()` on an interruption and `destroy()` on close.
+  reduced motion), the reply's own Web Audio node (`voiceNode`, before the duck and the speaker mute), the microphone's level, `stop()` on an interruption and `destroy()` on close.
 - No core, an older core, a file that does not load, a script or drawing error: the
   picture (or letter) and ring stay, with one `voice: no character, …` console line.
-- `lips` reads mouth shapes from that node with HeadAudio (`static/headaudio/`, vendored
-  whole). It acts only on a drawn character with a mouth; a flat picture has none. It needs
-  audio worklets and DisPatch serving `.mjs` as JavaScript and `.bin` at all. Without any of
-  these the mouth follows loudness (ThemeForge retries once, so two `lips:` console lines).
+- The mouth takes its shapes from the first of these that works (only a drawn character with a
+  mouth has any; a flat picture has none):
+  1. `hearing`: a small network in a worker hears the sound (`static/viseme-model/`, vendored
+     whole). It needs https, audio worklets, four processor cores, and a DisPatch whose `/ext/`
+     answers let a worker load a second script. It knows a sound a moment late, so while it runs the
+     speakers are 60 ms behind the voice node (`setLate`). `heard` counts them as output latency,
+     the duck and the mute come after the delay and act at once, and a cut fades what is still in it.
+     It is left for the rest of the chat when it gives no shape for 2 s of sound, or when a
+     drawing takes over 50 ms on average for 2 s.
+  2. `lips`: HeadAudio (`static/headaudio/`, vendored whole). It needs audio worklets and DisPatch
+     serving `.mjs` as JavaScript and `.bin` at all.
+  3. Loudness.
+  4. The phone's own voice gives a page no sound: the mouth keeps the pace of each sentence's text.
+  Each step down is a console line; there is no setting.
 - It is the same character as in the rest of DisPatch. A DisPatch that keeps characters hands
   over, with the picture, the bot's `rig` and `loadStage()`; the first of these that works is
   drawn: the saved character (fetched from this DisPatch's `/api/` only, JSON only, only

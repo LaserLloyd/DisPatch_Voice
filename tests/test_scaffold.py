@@ -120,17 +120,18 @@ def _kit_notes(path: Path) -> bool:
     return rel.parts[0] == "ui-theme" and (path.suffix in {".md", ".svg", ".py", ".ts", ".txt"} or path.name == "VERSION")
 
 
-def _headaudio_extra(path: Path) -> bool:
-    """HeadAudio is shipped whole: its licence (never served) and its model, which needs a DisPatch whose
-    /ext/ type list has ``bin`` (without it the mouth follows loudness)."""
-    return path.relative_to(PKG / "static").as_posix() in {"headaudio/LICENSE", "headaudio/model-en-mixed.bin"}
+def _mouth_extra(path: Path) -> bool:
+    """HeadAudio and the viseme network are shipped whole: the licence (never served) and the model, which
+    needs a DisPatch whose /ext/ type list has ``bin`` (without it the mouth follows loudness)."""
+    return path.relative_to(PKG / "static").as_posix() in {
+        "headaudio/LICENSE", "headaudio/model-en-mixed.bin", "viseme-model/LICENSE", "viseme-model/viseme-model.bin"}
 
 
 def test_standalone_page_moved_and_static_is_assets_only():
     assert not (PKG / "static" / "voices.html").exists()
     allowed = {".js", ".mjs", ".css", ".json", ".map", ".wasm", ".onnx", ".wav", ".mp3", ".ogg",
                ".png", ".jpg", ".webp", ".woff2"}
-    bad = [p for p in (PKG / "static").rglob("*") if p.is_file() and p.suffix.lower() not in allowed and not _kit_notes(p) and not _headaudio_extra(p)]
+    bad = [p for p in (PKG / "static").rglob("*") if p.is_file() and p.suffix.lower() not in allowed and not _kit_notes(p) and not _mouth_extra(p)]
     assert bad == []
 
 
@@ -313,7 +314,7 @@ def test_serve_static_hashes_the_real_static_dir(fake_ctx):
     v1 = fake_ctx.serve_static(PKG / "static", entry="index.js", css=["voice.css"], locales=True)
     assert len(v1) == 16
     assert [r for r in fake_ctx.static["not_served"] if not _kit_notes(PKG / "static" / r)
-            and not _headaudio_extra(PKG / "static" / r)] == []
+            and not _mouth_extra(PKG / "static" / r)] == []
     assert fake_ctx.serve_static(PKG / "static", entry="index.js") == v1
 
 

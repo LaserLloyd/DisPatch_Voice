@@ -122,6 +122,7 @@ export const monoNow = fn(linkMod, 'monoNow') || fn(opusMod, 'monoNow')
 export const createPlayerClient = fn(playerMod, 'createPlayerClient');
 export const createOptimisticDuck = fn(playerMod, 'createOptimisticDuck');
 export const heardPlayedMs = fn(playerMod, 'heardPlayedMs');
+export const FLUSH_FADE_MS = playerMod.FLUSH_FADE_MS || 0;
 export const createEchoBias = fn(micMod, 'createEchoBias');
 export const isBluetoothOutput = fn(micMod, 'isBluetoothOutput');
 export const gateFromReady = fn(micMod, 'gateFromReady');

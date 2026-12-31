@@ -53,7 +53,7 @@ const {
   PATIENCE_PRESETS, loadDriveSettings, saveDriveSettings, onDriveSettings, startPayload,
   buildQuickSheet, MIC_ICON, phoneVoices, isAndroid, canPickSpeaker, deviceOptions,
 } = await import(`./drive-settings.js${Q}`);
-const { assetUrl, isBluetoothOutput } = await import(`./bridge.js${Q}`);
+const { assetUrl, isBluetoothOutput, FLUSH_FADE_MS } = await import(`./bridge.js${Q}`);
 const { createDriveAudio, createBufferPlayerClient } = await import(`./drive-audio.js${Q}`);
 // The character in the ring is an extra: without its module the picture stays.
 const { createCharacter } = await import(`./drive-stage.js${Q}`).catch(() => ({ createCharacter: null }));
@@ -733,14 +733,15 @@ export function openDrive(thread, ctx) {
   const ac = new AC();
   ac.resume().catch(() => {});
   if (settings.sinkId && typeof ac.setSinkId === 'function') ac.setSinkId(settings.sinkId).catch(() => {});
-  // Reply audio (player worklet) → duck gain → out. The ring's speaking level
-  // comes from the player's own `level` reports.
+  // Reply audio (player worklet) → voice node → duck gain → out. The ring's speaking level
+  // comes from the player's own `level` reports; the character listens at the voice node, and
+  // the speakers can run a little behind it (setLate).
   let duckGain = null;
   try {
     duckGain = ac.createGain();
   } catch { duckGain = null; }
   // The Speaker button's mute: one master gain after the duck, and the tones go through it
-  // too. Reply audio -> duck gain -> master gain -> out. It is the only thing the mute touches.
+  // too. Voice node -> duck gain -> master gain -> out. It is the only thing the mute touches.
   let masterGain = null;
   try {
     masterGain = ac.createGain();
@@ -751,6 +752,35 @@ export function openDrive(thread, ctx) {
     try { if (duckGain) duckGain.connect(ac.destination); } catch { /* closed context */ }
   }
   const soundOut = () => masterGain || ac.destination;   // where a player or a tone plugs in
+  let voiceNode = null;
+  try {
+    voiceNode = ac.createGain();
+    voiceNode.connect(duckGain || soundOut());
+  } catch { voiceNode = null; }
+  // While the character's mouth is read by `hearing` the reply is heard this much after the voice
+  // node has it: voice node -> delay -> tail gain -> duck gain. It changes only while nothing plays.
+  let lateS = 0;
+  let lateWanted = 0;
+  let lateLine = null;          // { delay, tail }
+  function setLate(seconds) {
+    lateWanted = seconds;
+    if (!voiceNode || lateWanted === lateS || !duckGain || audio.playingKind) return;
+    voiceNode.disconnect(lateLine ? lateLine.delay : duckGain);
+    if (lateLine) lateLine.tail.disconnect();
+    lateLine = null;
+    lateS = lateWanted;
+    if (!lateS) { voiceNode.connect(duckGain); return; }
+    lateLine = { delay: new DelayNode(ac, { delayTime: lateS }), tail: ac.createGain() };
+    voiceNode.connect(lateLine.delay).connect(lateLine.tail).connect(duckGain);
+  }
+  /** The player was cut: what is still on its way to the speakers fades with it. */
+  function cutLate() {
+    if (!lateLine) return;
+    const g = lateLine.tail.gain;
+    g.cancelScheduledValues(ac.currentTime);
+    g.setTargetAtTime(0, ac.currentTime, 0.02);
+    g.setTargetAtTime(1, ac.currentTime + FLUSH_FADE_MS / 1000 + lateS, 0.005);
+  }
   let speakerMuted = false;                               // this voice chat only: never saved
 
   // ---- DOM --------------------------------------------------------------
@@ -786,8 +816,8 @@ export function openDrive(thread, ctx) {
   // The talking character (drive-stage.js), drawn over the picture once it can be.
   const character = createCharacter
     ? createCharacter({
-      // `duckGain` carries the reply before the speaker mute: a muted speaker still has a talking mouth.
-      ring, picture: avatar.src, voice: duckGain, load: ctx.stageLoad, identify: ctx.stageIdentify,
+      // The voice node carries the reply before the speaker mute: a muted speaker still has a talking mouth.
+      ring, picture: avatar.src, voice: voiceNode, late: setLate, load: ctx.stageLoad, identify: ctx.stageIdentify,
       // From a DisPatch that keeps characters; an older one gives neither.
       rig: avatar.rig, shellStage: typeof avatar.loadStage === 'function' ? () => avatar.loadStage() : null,
     })
@@ -943,13 +973,15 @@ export function openDrive(thread, ctx) {
     android: isAndroid(),
     bluetooth,
     effectiveType: (navigator.connection && navigator.connection.effectiveType) || '',
-    latency: () => ({ outputLatency: ac.outputLatency, baseLatency: ac.baseLatency }),
+    latency: () => ({ outputLatency: (ac.outputLatency || ac.baseLatency || 0) + lateS }),
     stream: streamId,
     ui: {
       onSay: (m) => onSayUi(m),
       onSentence: (x) => addSentence(x),
       onNow: (key) => markNow(key),
-      onPlaying: () => { if (!closed) paintIfChanged(); },
+      onPlaying: () => { if (!closed) { setLate(lateWanted); paintIfChanged(); } },
+      onFlush: () => cutLate(),
+      onPhoneWords: (text) => { if (character && !reducedMotion()) character.words(text); },
       onActivity: () => quiet.activity(),
       onLevel: (v) => {
         if (!replyOn() || reducedMotion()) return;
@@ -1319,11 +1351,11 @@ export function openDrive(thread, ctx) {
       await ac.audioWorklet.addModule(assetUrl('voice-player-worklet.js'));
       if (closed) return;
       const pn = new AudioWorkletNode(ac, 'drive-player', { numberOfInputs: 0, outputChannelCount: [1] });
-      pn.connect(duckGain || soundOut());
+      pn.connect(voiceNode || soundOut());
       audio.setPlayer(pn.port);
     } catch {
       if (closed) return;
-      audio.setPlayer(createBufferPlayerClient(ac, duckGain || soundOut(), audio.playerCallbacks));
+      audio.setPlayer(createBufferPlayerClient(ac, voiceNode || soundOut(), audio.playerCallbacks));
     }
   }
   /**

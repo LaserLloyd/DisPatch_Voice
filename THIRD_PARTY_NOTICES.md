@@ -2,8 +2,8 @@
 
 dispatch-voice itself is licensed MIT No Attribution (MIT-0, see `LICENSE`). It depends on, downloads,
 or ships the following third-party material. Nothing below is bundled in this
-repository except HeadAudio (under "Mouth shapes") and the stock-voice reference
-clip noted under "Stock voice clip".
+repository except HeadAudio and the viseme model (under "Mouth shapes") and the
+stock-voice reference clip noted under "Stock voice clip".
 
 ## Speech model (downloaded at runtime, not redistributed)
 
@@ -67,6 +67,15 @@ that package, not by this one.
 - Shipped unchanged in `src/dispatch_voice/static/headaudio/` (the two modules, the
   `model-en-mixed.bin` model, the licence and `SOURCE.json` with each file's sha256),
   served to the browser by DisPatch and run there. No sound leaves the browser.
+
+**viseme-model**, part of talking-avatar by InterviewFlowAI
+- Source: https://github.com/interviewflowai/talking-avatar (commit
+  `489c0b820b15498d2a0084ed477d11a5aadb8cd0`)
+- Licence: MIT, `src/dispatch_voice/static/viseme-model/LICENSE`. Copyright (c) 2026 InterviewFlowAI.
+- Its authors trained it on **LibriTTS-R** (Koizumi and others, https://www.openslr.org/141/), speech
+  licensed under CC BY 4.0. No recording is part of the model file.
+- Shipped in `src/dispatch_voice/static/viseme-model/`: the model unchanged, its code rewritten in plain
+  JavaScript by ThemeForge, the licence and `SOURCE.json` with each file's sha256. No sound leaves the browser.
 
 ## Stock voice clip (shipped in this repository)
 

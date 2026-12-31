@@ -155,11 +155,12 @@ export function splitUtterance(text, max = LOCAL_VOICE.maxChars) {
  * Callbacks: onDone({gen, seq, kind, messageId, final, why}) after each sentence — `final`
  * means "send playback_done now" (the last sentence after `say_end`, or the queue drained
  * 400 ms ago with no say pending); onFail(reason) once, when the phone's voice gave up
- * (two failures); onSpeaking(bool) for the uplink `local_speaking` flag and the worklet.
+ * (two failures); onSpeaking(bool) for the uplink `local_speaking` flag and the worklet;
+ * onWords(text) as each utterance begins to sound.
  */
 export function createLocalVoice({
   synth, rate = 1, voice = null, lang = '', onDone = () => {}, onFail = () => {}, onSpeaking = () => {},
-  now = () => Date.now(), setTimer = (f, ms) => setTimeout(f, ms), clearTimer = (h) => clearTimeout(h),
+  onWords = () => {}, now = () => Date.now(), setTimer = (f, ms) => setTimeout(f, ms), clearTimer = (h) => clearTimeout(h),
   Utterance = globalThis.SpeechSynthesisUtterance, config = {},
   volume = () => 1,           // 0 while the speaker is muted: read when each utterance is made
 } = {}) {
@@ -248,6 +249,7 @@ export function createLocalVoice({
       if (startTimer !== null) { clearTimer(startTimer); startTimer = null; }
       if (cur.piece === 0 && cur.startedAt === null) cur.startedAt = now();
       setSpeaking(true);
+      onWords(text);
       const ms = text.length / cfg.endCharsPerSec / Math.max(0.5, rate) * 1000 + cfg.endPadMs;
       endTimer = setTimer(() => {
         endTimer = null;

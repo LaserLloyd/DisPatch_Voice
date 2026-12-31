@@ -11,12 +11,14 @@ import { join } from 'node:path';
 
 import { HAS_DOM, STATIC, settle } from './_shell-fake.js';
 import { domSkip } from './_require-dom.js';
-import { animalFor, createCharacter, loadStage, ANIMAL_PICTURES, CORE_NEEDS, FLUSH_MS } from '../../src/dispatch_voice/static/drive-stage.js';
+import {
+  animalFor, createCharacter, loadStage, watchHearing, ANIMAL_PICTURES, CORE_NEEDS, FLUSH_MS, HEARING_BEHIND_S, HEARING_LATE_S,
+} from '../../src/dispatch_voice/static/drive-stage.js';
 
 const require = createRequire(import.meta.url);
 const dom = { skip: domSkip(HAS_DOM ? false : 'jsdom is not installed (npm install)') };
 const PARTS = join(STATIC, 'ui-theme', 'parts');
-const FILES = ['ui-stage.css', 'ui-stage.js', 'ui-rigs.js', 'ui-animals.js', 'ui-lips.js'];
+const FILES = ['ui-stage.css', 'ui-stage.js', 'ui-rigs.js', 'ui-animals.js', 'ui-hearing.js', 'ui-lips.js'];
 
 // A failed assertion must not leave a window (and its animation frames) holding the run open.
 const windows = [];
@@ -327,7 +329,99 @@ test('lips fallback: ui-lips.js is a 404: the character stays and follows loudne
   const p = page();
   const said = await talking(p, { voice: voiceNode(p.win), broken: { 'ui-lips.js': '404' } });
   assert.equal(said.length, 1, said.join(' | '));
-  assert.match(said[0], /^voice: no mouth shapes/);
+  assert.match(said[0], /^voice: no mouth shapes from `lips`/);
+});
+
+test('hearing: the vendored files are the ones SOURCE.json names', () => {
+  const src = JSON.parse(readFileSync(join(STATIC, 'viseme-model', 'SOURCE.json'), 'utf8'));
+  for (const [name, { sha256 }] of Object.entries(src.files)) {
+    assert.equal(createHash('sha256').update(readFileSync(join(STATIC, 'viseme-model', name))).digest('hex'), sha256, name);
+  }
+});
+
+/** The shell's parts as records of what the character asks of them. */
+function mouthParts(win, { hearing = {} } = {}) {
+  const seen = { readers: [], ears: [], late: [], read: [] };
+  const stage = Object.assign(() => ({
+    ready: Promise.resolve(true), problem: null, on() {}, audio: () => true, stop() {}, destroy() {},
+    state: (w) => seen.read.push(`state ${w}`),
+    lips: (reader) => seen.readers.push(reader),
+    read: () => ({ add(text) { seen.read.push(text); return this; }, end() {}, stop: () => seen.read.push('stop') }),
+  }), { rigs: { frog: {}, owl: {} } });
+  install(win, {
+    stage,
+    lips: () => 'lips',
+    hearing: (options) => {
+      const ears = { options, on: true, why: '', mouth: 3, open() {}, close() {}, read: () => ears.mouth, destroy() { ears.gone = true; }, ...hearing };
+      seen.ears.push(ears);
+      return ears;
+    },
+  });
+  return seen;
+}
+async function mouth(p, { secure = true, cores = 8, worklets = true } = {}) {
+  Object.defineProperty(p.win, 'isSecureContext', { value: secure, configurable: true });
+  Object.defineProperty(p.win.navigator, 'hardwareConcurrency', { value: cores, configurable: true });
+  const seen = mouthParts(p.win);
+  const c = make(p, async () => assert.fail('the shell has the parts'), { voice: voiceNode(p.win, { worklets }), late: (s) => seen.late.push(s) });
+  assert.equal(await c.ready, true);
+  return { c, seen };
+}
+
+test('hearing reads the mouth with the speakers late, and is ended with the voice chat', dom, async () => {
+  const p = page();
+  const { c, seen } = await mouth(p);
+  assert.ok(seen.ears[0].options.from.endsWith('/static/viseme-model/'));
+  assert.equal(seen.ears[0].options.late, HEARING_LATE_S);
+  assert.equal(seen.readers[0].read(0.02), 3);
+  assert.deepEqual(seen.late, [HEARING_LATE_S]);
+  c.destroy();
+  assert.equal(seen.ears[0].gone, true);
+  assert.deepEqual(seen.late, [HEARING_LATE_S, 0]);
+});
+
+for (const [what, device] of [['an insecure page', { secure: false }], ['no worklets', { worklets: false }], ['two cores', { cores: 2 }]]) {
+  test(`hearing is not started with ${what}: lips, and the speakers are on time`, dom, async () => {
+    const { c, seen } = await mouth(page(), device);
+    assert.deepEqual([seen.ears.length, seen.readers, seen.late], [0, ['lips'], []]);
+    c.destroy();
+  });
+}
+
+test('hearing that fails gives way to lips for the rest of the chat', dom, async () => {
+  const { c, seen } = await mouth(page());
+  seen.ears[0].why = 'viseme-model.bin could not be loaded (404)';
+  const said = await warnings(async () => { seen.readers[0].read(0.02); seen.readers[0].read(0.02); });
+  assert.equal(said.length, 1);
+  assert.match(said[0], /404/);
+  assert.equal(seen.readers[1], 'lips');
+  assert.equal(seen.ears[0].gone, true);
+  assert.deepEqual(seen.late, [HEARING_LATE_S, 0]);
+  c.destroy();
+});
+
+test('watchHearing: a network that falls behind, or a slow drawing, is told once', () => {
+  const watch = (ears, dt, seconds) => {
+    const said = [];
+    const reader = watchHearing({ on: true, why: '', open() {}, close() {}, ...ears }, (why) => said.push(why));
+    for (let t = 0; t < seconds; t += dt) reader.read(dt);
+    return said;
+  };
+  assert.deepEqual(watch({ read: () => 1 }, 0.033, 10), []);
+  assert.match(watch({ read: () => null }, 0.02, HEARING_BEHIND_S + 1).join(), /^it fell behind/);
+  assert.deepEqual(watch({ read: () => null, on: false }, 0.02, 10), [], 'not while it still loads');
+  assert.match(watch({ read: () => 1 }, 0.08, 10).join(), /^this device draws too slowly/);
+});
+
+test('words(): the phone\'s own voice moves the mouth by its text', dom, async () => {
+  const { c, seen } = await mouth(page());
+  seen.read.length = 0;
+  c.state('speaking');
+  c.words('One moment.');
+  c.words('Here it is.');
+  c.words('');
+  assert.deepEqual(seen.read, ['state speaking', 'state auto', 'One moment.', 'stop', 'state auto', 'Here it is.', 'stop']);
+  c.destroy();
 });
 
 test('level(): not used while the stage hears the voice, used when it cannot', dom, async () => {
@@ -587,7 +681,7 @@ test('the shell\'s loadStage comes first: one stage on the page, the other parts
   assert.equal(await c.ready, true);
   assert.equal(calls.length, 1);
   assert.equal(shell.stage.fromShell, true);
-  assert.deepEqual(asked, ['ui-rigs.js', 'ui-animals.js', 'ui-lips.js'], 'no stage of our own');
+  assert.deepEqual(asked, ['ui-rigs.js', 'ui-animals.js', 'ui-hearing.js', 'ui-lips.js'], 'no stage of our own');
   c.destroy();
 });
 

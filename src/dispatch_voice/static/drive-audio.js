@@ -297,6 +297,7 @@ export function createDriveAudio({
   function playerDo(op, ...a) {
     if (!player || resetPending) { held.push([op, a]); return; }
     try { player[op](...a); } catch { /* a closed context */ }
+    if (op === 'flush') cb('onFlush');
   }
   function flushHeld() {
     const q = held;
@@ -419,6 +420,7 @@ export function createDriveAudio({
         onDone: (d) => onPhoneDone(d),
         onFail: () => onPhoneFail(),
         onSpeaking: (on) => onLocalSpeaking(on),
+        onWords: (text) => cb('onPhoneWords', text),
       });
     } catch { localVoice = null; }
   }
@@ -430,6 +432,7 @@ export function createDriveAudio({
     if (bias) micPost({ echoBiasDb: bias.value });
     if (on) showPhoneCaption();
     cb('onPlaying', on ? 'reply' : null);
+    if (!on) cb('onPhoneWords', '');
   }
   function showPhoneCaption() {
     if (!localVoice) return;

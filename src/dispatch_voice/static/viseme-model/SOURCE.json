@@ -1,0 +1,24 @@
+{
+  "name": "viseme-model",
+  "version": "0.0.0-2026-12-15",
+  "license": "MIT",
+  "author": "InterviewFlowAI",
+  "source": "https://github.com/interviewflowai/talking-avatar",
+  "commit": "489c0b820b15498d2a0084ed477d11a5aadb8cd0",
+  "changed": "the model: nothing; network.js is the authors' TypeScript rewritten in plain JavaScript",
+  "data": "trained by its authors on LibriTTS-R (CC BY 4.0)",
+  "files": {
+    "LICENSE": {
+      "from": "LICENSE",
+      "sha256": "7fd507aff0c0a220e9665b0bc928dc8f0f2c51c178d89b42147925aecf573668"
+    },
+    "viseme-model.bin": {
+      "from": "model/viseme-model.bin",
+      "sha256": "f1cdf2b76b9f2da8730b1d3e47d7e05a2b79c9b92d00dd00c595d64e471f419c"
+    },
+    "network.js": {
+      "from": "src/visemeModel.ts, src/resampler.ts, src/visemeDetector.ts, rewritten",
+      "sha256": "5f8548833883ccd9a25729caa8b0f407cf805f98669cff03c88225e7cecc1721"
+    }
+  }
+}
