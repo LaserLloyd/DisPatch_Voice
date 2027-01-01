@@ -1,7 +1,7 @@
 /* GENERATED part ui-stage.js: CoreForge 3.0.0, drop-in bundle (ui-theme/).
    https://github.com/LaserLloyd/CoreForge . Do not edit this copy: update the whole
    folder (python ui-theme/update.py) and keep app styles in the app.
-   body sha256: 6baf3f8269b70eb3 */
+   body sha256: d594d9fac68f9576 */
 /* ui-stage.js: a character in a circle that waits, listens, thinks and talks: from a picture and a
    sound alone, or from a rig drawn in layers (optional part of CoreForge; needs ui-components.js).
    Directions: docs/parts/stage.md. The rig format: docs/RIGS.md
@@ -607,7 +607,7 @@
         if (p.t >= c.length) { playing.delete(k); over = true; tell('clip', { name: p.name, on: false }); }
         while (p.mark < c.marks.length && c.marks[p.mark][0] <= p.t) tell('mark', { clip: p.name, name: c.marks[p.mark++][1] });
         if (p.t >= c.length) return;
-        const ha = soft && p.name === 'laugh' ? laughAt(p.t / 1000) : null; if (ha) laugh = Object.assign(ha, { t: p.t / 1000 }); if (soft && p.name === 'laugh') { if (ha) { const n = PACE.laugh; ch['head.nod'] = (ch['head.nod'] || 0) - n.nod * ha.size + n.nod * .5 * ha.shake; ch['body.rise'] = (ch['body.rise'] || 0) + n.shake * .5 * ha.shake; if (!speaks && !p.end) art.mouth = ha.open > .3 ? 'wide' : 'smile'; } return; }
+        const ha = soft && p.name === 'laugh' ? laughAt(p.t / 1000) : null; if (ha) laugh = Object.assign(ha, { t: p.t / 1000 }); if (soft && p.name === 'laugh') { if (ha) { const n = PACE.laugh; ch['head.nod'] = (ch['head.nod'] || 0) - n.nod * ha.size + n.nod * .5 * ha.shake; ch['body.rise'] = (ch['body.rise'] || 0) + n.shake * .5 * ha.shake; if (!speaks && !p.end) art.mouth = ha.open > .7 ? 'open' : ha.open > .3 ? 'wide' : 'smile'; } return; }
         at(c, p.t, out, p.w * (soft && own(PACE.clips, p.name) ? PACE.clips[p.name] : 1), p.side, !p.end); if (soft && ch.lids > 1) ch.lids = 1;
       });
       if (soft && read1) delete art.mouth;                                                       // a sentence keeps the mouth to its end, also where the lips close
@@ -5918,6 +5918,7 @@ await taken(b, until);
   /* Which look a mood takes, where the character has no picture of the mood itself, and how much of it. */
   const LIKE = { relaxed: ['happy', .5], concerned: ['sad', .6] };
 
+  const SLIPS = .25;          // a picture of the mouth is often drawn a little to one side: so much of that is left
   /* bend(art, size): one face. pose(moment, dt) works out its numbers and gives a word for them, so that nothing is drawn twice;
      paint(ctx, pictures, W, base, alpha) draws it. pictures may still be growing: sheets of frames come last. */
   function bend(art, size, pictures, apart = []) {
@@ -5994,10 +5995,11 @@ await taken(b, until);
     let leads = null, since = 9;
     /* A grin drawn from cheek to cheek makes no small mouth of its own: while it speaks, one of the other pictures is always seen, shut lips too, and one is cut to the
        next instead of faded, as two outlines so unlike would both be seen. */
-    const grins = !!m && !!m.room && open && m.room[2] > h.w * .45 && shots.length > 0, least = grins && shots.slice().sort((a, b) => a.own[5] + a.own[6] - b.own[5] - b.own[6])[0];
-    function turnsOver(seen, total, dt, fits) {
+    const grins = !!m && !!m.room && open && shots.length > 0, tall = (s) => s.own[5] + s.own[6], least = grins && shots.slice().sort((a, b) => tall(a) - tall(b) || (b.name === 'smile') - (a.name === 'smile'))[0];
+    const LOW = .6, lower = (deep) => grins && leads && leads !== least && deep < tall(leads) * LOW && tall(least) < tall(leads) * .7;          // a tall mouth pressed nearly shut drags the skin and every line beside it along: the lowest picture is right then
+    function turnsOver(seen, total, dt, fits, deep) {
       const best = seen.slice().sort((a, b) => b.n - a.n)[0], mine = seen.find((x) => x.s === leads);
-      const Q = PACE.takes, was = leads; since += max(0, dt); if (grins && words > .5 && total < (leads ? Q.until : Q.from)) leads = leads || least; else if (total < (leads ? Q.until : Q.from)) { if (since > Q.stay || !(dt > 0)) leads = null; } else if (!mine || (best.n > mine.n + .12 && (since > Q.stay || fits(leads) < .9 || !(dt > 0)))) leads = best.s; if (leads !== was) { since = 0; if (leads && was && fits(was) < .9) leads.on = max(leads.on, was.on); }          // the one that no longer fits hands over at once, or there would be a gap
+      const Q = PACE.takes, was = leads; since += max(0, dt); if (grins && words > .5 && total < (leads ? Q.until : Q.from)) leads = leads || least; else if (total < (leads ? Q.until : Q.from)) { if (since > Q.stay || !(dt > 0)) leads = null; } else if (!mine || (best.n > mine.n + .12 && (since > Q.stay || fits(leads) < .9 || !(dt > 0)))) leads = best.s; if (words > .5 && lower(deep) && (was === leads || was === least)) leads = least; if (leads !== was) { since = 0; if (leads && was && fits(was) < .9) leads.on = max(leads.on, was.on); }          // the one that no longer fits hands over at once, or there would be a gap
       const step = dt > 0 ? dt / Q.change : 1, first = shots.indexOf(leads), above = shots.some((s, i) => s.on >= 1 && i > first);
       if (leads) leads.on = above ? 1 : min(1, leads.on + step);
       shots.forEach((s) => { if (s !== leads && (!leads || leads.on >= 1)) s.on = max(0, s.on - (first > shots.indexOf(s) ? 1 : step)); });
@@ -6022,7 +6024,7 @@ await taken(b, until);
         /* A picture of a wide mouth is often a shout. A quick "ee" takes only as much of its opening as the sound needs; asked for by its
            own name (wide), or for an "ah", a mouth is as it was drawn. */
         const needs = (s) => { let n = 0, all1 = 0; names.forEach((k) => { if (k !== s.name && home(k) !== s.name) return; const tall = s.own[5] + s.own[6]; n += all[k] * (heavy ? clamp(jaw / max(.05, LOOKS[k][0]) * (k === 'aa' ? 1 : clamp(LOOKS[k][0] * most * 1.2 / max(.05, tall), .4, 1)), .05, 1) : k === s.name ? 1 : k === 'aa' ? min(1, loud / .96) : clamp(LOOKS[k][0] * most * 1.2 / max(.05, tall), .4, 1)); all1 += all[k]; }); return all1 ? n / all1 : 1; };
-        const goal = LOOKS.closed.map(() => 0); seen.forEach((x) => { const f = needs(x.s); x.s.own.forEach((v, i) => { goal[i] += (i === 5 || i === 6 ? v * f : i === 3 && x.s.name === 'wide' ? v * f + max(v, 1.08) * (1 - f) : i === 7 ? rest[7] + (v - rest[7]) * f : v) * x.n / total; }); });
+        const goal = LOOKS.closed.map(() => 0); seen.forEach((x) => { const f = needs(x.s); x.s.own.forEach((v, i) => { goal[i] += (i === 0 ? v * SLIPS : i === 5 || i === 6 ? v * f : i === 3 && x.s.name === 'wide' ? v * f + max(v, 1.08) * (1 - f) : i === 7 ? rest[7] + (v - rest[7]) * f : v) * x.n / total; }); });
         /* What the sounds without a picture ask for, and what those with one show, by their shares. */
         const rests = names.filter((k) => !seen.some((x) => k === x.s.name || home(k) === x.s.name)), left = rests.reduce((n, k) => n + all[k], 0), without = left > .001 ? LOOKS.closed.map((_, i) => rests.reduce((n, k) => n + LOOKS[k][i] * all[k], 0) / left) : LOOKS.closed, drop = dropOf(without[0] * more);
         shape = mixed([0, without[2] * lifts, 0, wider(without[1]), rest[4], rest[5] * (1 - close) + drop * without[3], rest[6] * (1 - close) + drop * (1 - without[3]), rest[7] + drop * .9 - rest[6] * close * .7], goal, min(1, total));
@@ -6030,7 +6032,7 @@ await taken(b, until);
       }
       /* A picture of the mouth shows only while the mouth is about as open as in it: teeth that are drawn shut are not pulled over a yawn. */
       const fits = (s) => 1 - smooth(clamp(((shape[5] + shape[6]) / max(.14, s.own[5] + s.own[6]) - PACE.takes.wide[0]) / (PACE.takes.wide[1] - PACE.takes.wide[0]))); seen.forEach((x) => { x.n *= fits(x.s); });
-      turnsOver(seen, seen.reduce((n, x) => n + x.n, 0), dt, fits);
+      turnsOver(seen, seen.reduce((n, x) => n + x.n, 0), dt, fits, shape[5] + shape[6]);
       if (grins && leads) { const k = (leads.own[5] + leads.own[6]) * 1.2 / max(.01, shape[5] + shape[6]); if (k < 1) { shape[7] -= shape[6] * (1 - k); shape[5] *= k; shape[6] *= k; } }          // no wider than the picture of it bears
       const only = grins && (leads && leads.on >= .5 ? leads : shots.filter((s) => s.on >= .5).pop());
       shots.filter((s) => (grins ? s === only : s.on > 0)).forEach((s) => layers.push({ shot: s, on: grins ? 1 : smooth(s.on) * (1 - smooth(clamp((shut - .55) / .45))) * fits(s) }));          // shut lips are those of the picture itself
@@ -6079,7 +6081,7 @@ await taken(b, until);
         set.turned = around && there('turn') && (met || !patient || !aside) ? around.step(max(0, num(dt)), v('head.around'), moment.talks ? moment.mouth !== 'closed' || (moment.say && moment.say.score) ? 'now' : 'back' : '') : -1; if (set.turned >= 0) set.turned = around.lidded(set.turned, v('lids')); else set.beside = -1;
         fronts = set.turned >= 0 ? 0 : toward(fronts, 1, dt, .15); const turn = fronts * v('head.turn') * (face && face.side ? 1 - near : 1), brows = set.mood ? 1 - .6 * min(1, set.mood[7] / 4) : face && !face.side ? 1 - .8 * near : 1;
         set.pose = [turn * h.w * .085, v('head.nod') * h.h * .06, v('head.tilt') * .1, moment.laugh ? num(moment.laugh.shake) * h.h * PACE.laugh.body : 0]; set.body = [v('body.lean') * h.w * .05, v('body.rise') * h.h * .025, v('breath') * h.h * .013, num(moment.shoulders) * h.w * .085 * PACE.body.side]; set.push = moment.push && !moment.still ? moment.push.map((n) => num(n) * h.h) : [0, 0];
-        set.lids = v('lids'); set.wink = max(set.lids, v('wink')); set.look = [v('eyes.x'), v('eyes.y')]; set.brow = [v('brows.lift') * brows, v('brows.tilt') * brows];
+        set.lids = v('lids'); if (moment.laugh && !set.mood && T.eyes.shut) set.lids = max(set.lids, smooth(clamp((moment.laugh.size - .2) * 5))); /* with no picture of a laugh, it laughs with its eyes shut, as they were drawn */ set.wink = max(set.lids, v('wink')); set.look = [v('eyes.x'), v('eyes.y')]; set.brow = [v('brows.lift') * brows, v('brows.tilt') * brows];
         time += max(0, dt); bones.forEach((b) => {
           if (moment.still) { if (b.swing) { b.swing.reset(); b.now = [0, 0]; } if (b.way === WAYS.feels) b.now = b.way(v, time, b.up, b.mind, clamp(dt, 0, .05), b); return; }
           /* With a spring, what only swings is left to it; an ear still perks up, and trembles after that. */

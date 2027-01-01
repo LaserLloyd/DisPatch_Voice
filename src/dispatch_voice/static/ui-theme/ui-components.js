@@ -1,7 +1,7 @@
 /* GENERATED component helpers: CoreForge 3.0.0, drop-in bundle (ui-theme/).
    https://github.com/LaserLloyd/CoreForge . Do not edit this copy: update the whole
    folder (python ui-theme/update.py) and keep app styles in the app.
-   body sha256: 5f5a3e6658f56245 */
+   body sha256: af8a4293b21d0d7f */
 /* ============================================================================
    ui-components.js — behaviour for the component layer (optional) · CoreForge
    ----------------------------------------------------------------------------
@@ -918,6 +918,8 @@
     makerWayPartFor: 'Everything else stays as it is. Good for a closed or small mouth.',
     makerWayWhole: 'Redraw the whole picture and fit it back',
     makerWayWholeFor: 'Good for a wide grin with teeth: nothing of it is left.',
+    makerMouthAsk: 'Anything special about the mouth? For example fangs, braces, a gap',
+    makerShutHere: 'Drawn here, without the picture service.',
     makerWaySuggested: 'Suggested',
     makerStopped: 'Stopped: {done} of {count} are there.',
     makerSomeOff: 'Did not work: {names}. It does without.',
