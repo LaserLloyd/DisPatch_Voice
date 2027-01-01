@@ -1,7 +1,7 @@
 /* GENERATED part ui-stage.js: CoreForge 3.0.0, drop-in bundle (ui-theme/).
    https://github.com/LaserLloyd/CoreForge . Do not edit this copy: update the whole
    folder (python ui-theme/update.py) and keep app styles in the app.
-   body sha256: bc44cdf0256d83b2 */
+   body sha256: 55a428975d56070a */
 /* ui-stage.js: a character in a circle that waits, listens, thinks and talks: from a picture and a
    sound alone, or from a rig drawn in layers (optional part of CoreForge; needs ui-components.js).
    Directions: docs/parts/stage.md. The rig format: docs/RIGS.md
@@ -3656,7 +3656,7 @@
         return each((x, y) => numbers[floor(y / h * height) * width + floor(x / w * width)]);
       }
       if (picture) {
-        const g = canvasOf(w, h).getContext('2d');
+        const g = canvasOf(w, h).getContext('2d', { willReadFrequently: true });
         g.drawImage(picture, 0, 0, w, h);
         const dots = g.getImageData(0, 0, w, h).data;
         return each((x, y, i) => dots[i * 4] / 255 * dots[i * 4 + 3] / 255);
@@ -3769,7 +3769,7 @@
 
     /* The dots of a picture at the size of the map. */
     const dotsOf = (picture) => {
-      const g = canvasOf(MAP, MAP).getContext('2d');
+      const g = canvasOf(MAP, MAP).getContext('2d', { willReadFrequently: true });
       g.drawImage(picture, 0, 0, MAP, MAP);
       return g.getImageData(0, 0, MAP, MAP).data;
     };
@@ -5518,9 +5518,10 @@ void main() {
 
   /* One hidden canvas draws every face on the page; a browser gives only a few of these. */
   let bench = null;
-  function bender() {
+  /* side: as large as the first who asks needs it. Making it larger later waits for the card, with the whole page. */
+  function bender(side = 16) {
     if (bench && !bench.gl.isContextLost()) return bench; if (bench && bench.waits) return null;
-    const canvas = canvasOf(16, 16), gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false }); if (!gl) throw flaw('canvas', 'this browser cannot move a picture');
+    const canvas = canvasOf(side, side), gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false }); if (!gl) throw flaw('canvas', 'this browser cannot move a picture');
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const mine = bench = { canvas, gl, programs: new Map(), used: null, skins: new WeakMap(), waits: false };
     /* The browser may take the graphics card away for a while: then faces stand still, and go on when it is back. */
@@ -5561,8 +5562,8 @@ void main() {
   }
   /* The program is long, and a graphics card may take seconds to translate it, once. Whoever asks for it before it is done waits with the whole page; so
      it is asked for when it is done, and drawn with once where nobody sees it, which is when some cards do the rest. */
-  async function benched(kinds = []) {
-    const b = bender(); if (!b) return; const { gl } = b, wait = () => new Promise((ok) => global.setTimeout(ok, 8)), until = global.performance.now() + 15000, on = () => b === bench && !gl.isContextLost() && global.performance.now() < until, far = gl.getExtension('KHR_parallel_shader_compile');
+  async function benched(kinds = [], side = 16) {
+    const b = bender(side); if (!b) return; const { gl } = b, wait = () => new Promise((ok) => global.setTimeout(ok, 8)), until = global.performance.now() + 15000, on = () => b === bench && !gl.isContextLost() && global.performance.now() < until, far = gl.getExtension('KHR_parallel_shader_compile');
     kinds.forEach(([mode, soft]) => programOf(b, mode, soft)); const due = [...b.programs.values()].filter((p) => !p.tried); if (!due.length) return;
     for (const p of due) { while (far && on() && !gl.getProgramParameter(p.program, far.COMPLETION_STATUS_KHR)) await wait(); if (b !== bench || gl.isContextLost()) return; if (p.tried) continue; p.tried = true; takeUp(b, p); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, 1, 1); gl.viewport(0, 0, 1, 1); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
 await taken(b, until);
@@ -5596,7 +5597,7 @@ await taken(b, until);
   const farthest = ({ width, height, data }) => { let most = 0; for (let y = 4; y < height; y += 8) for (let x = 4, i = (y * width + x) * 2; x < width; x += 8, i += 16) most = max(most, abs(data[i]), abs(data[i + 1])); return most; };
   /* The part of a cut-out where there is anything, as shares of it. */
   function filled(image) {
-    const n = 64, g = canvasOf(n, n).getContext('2d'); g.drawImage(image, 0, 0, n, n); const d = g.getImageData(0, 0, n, n).data; let x0 = n, y0 = n, x1 = 0, y1 = 0; for (let i = 0; i < n * n; i++) if (d[i * 4 + 3]) { const x = i % n, y = floor(i / n); x0 = min(x0, x); y0 = min(y0, y); x1 = max(x1, x + 1); y1 = max(y1, y + 1); }
+    const n = 64, g = canvasOf(n, n).getContext('2d', { willReadFrequently: true }); g.drawImage(image, 0, 0, n, n); const d = g.getImageData(0, 0, n, n).data; let x0 = n, y0 = n, x1 = 0, y1 = 0; for (let i = 0; i < n * n; i++) if (d[i * 4 + 3]) { const x = i % n, y = floor(i / n); x0 = min(x0, x); y0 = min(y0, y); x1 = max(x1, x + 1); y1 = max(y1, y + 1); }
     return x1 ? [max(0, x0 - 1) / n, max(0, y0 - 1) / n, min(n, x1 + 1) / n, min(n, y1 + 1) / n] : [0, 0, 1, 1];
   }
   /* A picture on the card, in one of the program's places. A sheet of shut eyes hangs on its picture (whose), so both go together. */
@@ -5606,6 +5607,14 @@ await taken(b, until);
     gl.bindTexture(gl.TEXTURE_2D, skin.on); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, !whose);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image); if (!whose) gl.generateMipmap(gl.TEXTURE_2D);
     smoothly(gl, whose ? gl.LINEAR : gl.LINEAR_MIPMAP_LINEAR);
+  }
+
+  /* For an app, before the first character is opened. The browser wakes the graphics card for a page once, and everything stands still for as long as that takes. side: of the canvas, in dots. */
+  const prepare = async (side = 640) => { try { await benched([], clamp(round(num(side, 640)), 16, 1024)); return !!bench; } catch (e) { return false; } };
+  /* The pictures a character is drawn with first, one after the other, with time for the page between them: all at once they are the longest part of opening one. */
+  async function uploaded(rig, pictures, on) {
+    const b = bender(), rest = () => new Promise((ok) => global.setTimeout(ok)); await rest();
+    for (const name of new Set(rig.parts.flatMap((p) => Object.values(p.arts)).filter((a) => a.face || a.with).map((a) => a.image))) { if (!on() || !b || b !== bench || b.gl.isContextLost()) return; const i = pictures[name]; if (i && !b.skins.has(i)) { skinOf(b, 0, i); await rest(); } }
   }
 
   /* A sheet of frames is large: unpacked and copied at the moment it is first needed it holds the page up for a quarter of a second, in the middle of a
@@ -5783,6 +5792,8 @@ await taken(b, until);
       /* Something is still on its way, whatever the head does: a drawn turn, a spring, a soft part, a mouth or a mood that changes. */
       get moves() { return !!around && !around.rests || !!soft && (soft.ripples || life.busy) || stirs.on; }, reset() { stirs.reset(); life.reset(); stays = 0; mouth = leads = null; if (walker) walker.reset(); Object.values(moods).forEach((x) => x.reset()); if (around) around.reset(); if (soft) soft.reset(); bones.forEach((q) => { if (q.swing) q.swing.reset(); }); glad = null; set.mood = null; shots.forEach((s) => { s.on = 0; }); spoke = 0; face = null; near = on = 0; },
       /* dots: how many of the screen's to one of the picture's units. A mouth of a few dots opens more, or nobody would see it. */
+      /* Its soft parts, worked out before the first drawing asks for them. */
+      load: () => !!soft && soft.load(pictures || {}),
       pose(moment, dt, dots = 9, placed = null) {
         more = m ? 1 + 1.3 * clamp((26 - long(m.from, m.to) * dots) / 20) : 1;
         const c = moment.ch, v = (k) => num(c[k]); words = clamp(dt > 0 ? words + clamp((moment.talks ? 1 : 0) - words, -dt / PACE.talk.out, dt / PACE.talk.in) : moment.talks ? 1 : 0); playMood(moment, dt); otherFace(moment, v, dt); set.strip = null; /* Before the picture of a laugh the lips part, and after it they close: so it is no change from shut to open. */ if (m && speaks() === 'strip') { set.strip = walker.step(max(0, num(dt)), set.turned >= 0 ? { sound: 'closed', size: 0 } : moment.say || (whole && face && !face.side && face.shows && face.own[5] + face.own[6] > .12 ? { sound: 'wide', size: 1.2 } : null) || { sound: (moment.talks || !moment.still) && !(set.mood && !moment.talks) ? moment.mouth : 'closed', size: 1.2 }); set.lips = rest; set.shots = []; set.drawn = 0; set.more = [1, 1, 0, edge]; set.tight = 1; set.paint = [0, 0, 0, 0]; } else if (m) lipsNow(moment, v, dt);
@@ -5995,7 +6006,7 @@ await taken(b, until);
       if (rig.pixel) { const scale = max(1, floor(W / face.w)); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, W); ctx.imageSmoothingEnabled = false; ctx.drawImage(cells, 0, 0, cells.width * scale, cells.width * scale); }
       return true;
     }
-    return { draw, hit, press, wide: face.w, spot: (u, v) => [face.x + (u - .5) * face.w, face.y + (v - .5) * face.w], /* What is seen still moves, though nothing drives it any more. */ get moves() { return stirs.on || [...faces].some(([a, f]) => drawn.has(a) && f.moves); }, soft: faces.size > 0, get lips() { return speaks(); }, mouthWidth: lips ? num(lips.width, 0) : 0, has: (c) => used.has(c), channels: () => [...used], reset(all) { last = ''; springs.clear(); stirs.reset(); faces.forEach((f) => f.reset()); if (all) { sprites.clear(); cells = null; } } };
+    return { draw, load: () => [...faces.values()].filter((f) => f.load()).length > 0, hit, press, wide: face.w, spot: (u, v) => [face.x + (u - .5) * face.w, face.y + (v - .5) * face.w], /* What is seen still moves, though nothing drives it any more. */ get moves() { return stirs.on || [...faces].some(([a, f]) => drawn.has(a) && f.moves); }, soft: faces.size > 0, get lips() { return speaks(); }, mouthWidth: lips ? num(lips.width, 0) : 0, has: (c) => used.has(c), channels: () => [...used], reset(all) { last = ''; springs.clear(); stirs.reset(); faces.forEach((f) => f.reset()); if (all) { sprites.clear(); cells = null; } } };
   }
 
   /* ---- The sound: whatever the app has, turned into a loudness ---- */
@@ -6358,8 +6369,8 @@ await taken(b, until);
         }
         if (mine.signal.aborted || over) return false;
         if (!ctx) throw flaw('canvas', 'nothing to draw on');
-        if (got.parts.some((x) => Object.values(x.arts).some((a) => a.face))) { await benched(kindsFor(got)); if (mine.signal.aborted || over) return false; }
-        whole = wholeOf(got); const next = puppet(got, pictures, whole); framed(got.size); size();
+        if (got.parts.some((x) => Object.values(x.arts).some((a) => a.face))) { await benched(kindsFor(got), sideOf()); await uploaded(got, pictures, () => !mine.signal.aborted && !over); if (mine.signal.aborted || over) return false; }
+        whole = wholeOf(got); const next = puppet(got, pictures, whole); if (next.load()) { await new Promise((ok) => global.setTimeout(ok)); if (mine.signal.aborted || over) return false; } framed(got.size); size();
         const before = art ? mapsOn(Object.values(art[1])) : [];
         next.draw(ctx, W, make(got, next).out, 0, true);                                       // it has to draw once before it takes the old one's place
         if (art) Object.values(art[1]).forEach((i) => { if (!Object.values(pictures).includes(i)) forget(i); }); forgetMaps(before); doll = next; art = [got, pictures]; rig = got; name = o.name || got.name; if (!o.still && typeof got.still === 'string') { try { showStill(pictureUrl(got.still, '')); } catch (e) { /* it has a letter */ } }
@@ -6368,8 +6379,9 @@ await taken(b, until);
       } catch (e) { if (mine.signal.aborted) return false; fail(e, 'avatar'); label(); return false; }
     }
 
+    const wideOf = () => max(el.clientWidth, whole ? el.clientHeight : 0) || num(o.size, 160), sideOf = () => clamp(round(wideOf() * min(global.devicePixelRatio || 1, tier > 1 ? 1 : 2)), 16, 1024);
     function size() {
-      const w = max(el.clientWidth, whole ? el.clientHeight : 0) || num(o.size, 160), n = clamp(round(w * min(global.devicePixelRatio || 1, tier > 1 ? 1 : 2)), 16, 1024);
+      const w = wideOf(), n = sideOf();
       el.toggleAttribute('data-ui-small', w < 140);
       if (n !== W || canvas.width !== n) { W = n; canvas.width = canvas.height = n; if (doll) { doll.reset(); far(); } }
     }
@@ -6818,7 +6830,7 @@ await taken(b, until);
     return check(JSON.parse(await file.text()), { dataOnly: true }).rig;
   }
 
-  UI.stage = Object.assign(stage, { create: stage, views: (rig) => Object.keys(viewsOf(rig)), clock: sharedClock, contract: 1, check, open, rigs: {}, scenes: {}, checkScene, states: STATES, follows: FOLLOWS, reactions: Object.keys(REACTIONS), ways: Object.keys(WAYS), senses: SENSES, sense, moods: Object.keys(MOODS), strengths: STRENGTHS, visemes: Object.keys(VISEMES), feel: FEEL, pace: PACE });
+  UI.stage = Object.assign(stage, { create: stage, views: (rig) => Object.keys(viewsOf(rig)), clock: sharedClock, prepare, contract: 1, check, open, rigs: {}, scenes: {}, checkScene, states: STATES, follows: FOLLOWS, reactions: Object.keys(REACTIONS), ways: Object.keys(WAYS), senses: SENSES, sense, moods: Object.keys(MOODS), strengths: STRENGTHS, visemes: Object.keys(VISEMES), feel: FEEL, pace: PACE });
   UI.stage.sums = { viewsOf, seenIn, nearestView, viewAt, lineSound, loudness, fitted, blobOf, keeper, tape, filmType, audioContext, cleanClip, mind, puppet, plan, pacer, snap, keyed, shapeOf, score, aimAt, shutAt, mouthOf, graphOf, stepsOf, walkerOf, laughAt, moodOf, aroundOf, pulls, springOf, chainOf, fleshOf, swingOf, softsOf, turnedOf, softMesh, softFigure, carried, eventsOf, EVENTS, touchesOf, TOUCHES, bodyOf, cleanSofts, SOFT_BODIES, COVERS, CLOTHS, LEVELS, LIFE, lifeOf, weightsOf, cleanSpring, SPRINGS, MATERIALS, takes: TAKES, MIGRATE, SHAPES, listen };
   UI.part('stage', /*@version*/'3.0.0', true);
 })(typeof window !== 'undefined' ? window : globalThis);

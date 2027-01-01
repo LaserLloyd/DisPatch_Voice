@@ -31,3 +31,9 @@ then too. When the wait ends, the character goes back to its own guess and finis
 between two pieces of text) drops what was not said yet. Each new wait needs its own `follow`. A reply that fails after its
 first word has no wait left: `bot.state('error')`, and `bot.state('auto')` when it has been seen. One wait at a time:
 a new `follow`, `off()`, `follow(null)` and `destroy()` let go.
+
+## Before the first character
+
+The browser wakes the graphics card for a page once, and the page stands still meanwhile: from a fifth of a second to two.
+`UIComponents.stage.prepare()` does that while the app starts, behind its loading picture, so that opening the first chat does
+not. It resolves to whether the card is there, and may be called again at no cost; `prepare(900)` for a stage larger than 640 dots.
