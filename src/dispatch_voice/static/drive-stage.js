@@ -298,7 +298,8 @@ export function createCharacter({
     host.className = 'drive-stage';
     host.setAttribute('aria-hidden', 'true');
     ring.insertBefore(host, ring.querySelector('.drive-dot'));
-    bot = core.stage(host, { avatar, still: picture, ring: false, ...(view ? { view: inRound(avatar, view) } : {}) });
+    // (A tap on the picture mutes, wherever it lands: nothing of the character takes the finger here.)
+    bot = core.stage(host, { avatar, still: picture, ring: false, touch: false, ...(view ? { view: inRound(avatar, view) } : {}) });
     // A stage from 2.4.2 on says where it failed and a short word for why.
     const named = (error) => {
       const p = bot && bot.problem;
