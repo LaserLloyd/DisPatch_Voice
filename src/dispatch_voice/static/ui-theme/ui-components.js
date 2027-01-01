@@ -1,7 +1,7 @@
 /* GENERATED component helpers: CoreForge 3.0.0, drop-in bundle (ui-theme/).
    https://github.com/LaserLloyd/CoreForge . Do not edit this copy: update the whole
    folder (python ui-theme/update.py) and keep app styles in the app.
-   body sha256: f2f582747022390c */
+   body sha256: 266527afad685a85 */
 /* ============================================================================
    ui-components.js — behaviour for the component layer (optional) · CoreForge
    ----------------------------------------------------------------------------
@@ -396,6 +396,14 @@
     framesTipSideClick: 'Drag to move this side. Click to add a point.',
     framesTipCorner: 'Drag this corner anywhere. Double-click or right-click removes it.',
     framesTipGap: 'Drag to move both frames at this gap.',
+    regionsLabel: 'Region painter',
+    regionsTools: 'Painting tools',
+    regionsMove: 'Move',
+    regionsRegions: 'Regions',
+    regionsPoint: '{name}, point at {x}, {y}',
+    regionsLine: '{name}, line',
+    regionsStart: '{name}, start of the line at {x}, {y}',
+    regionsEnd: '{name}, end of the line at {x}, {y}',
     waitWorking: 'Working',
     waitThinking: 'Thinking',
     waitDrafting: 'Writing',
@@ -698,7 +706,17 @@
     chartNone: 'no value',
     chartSecond: 'Change',
     chartUp: 'up {value}',
-    chartDown: 'down {value}'
+    chartDown: 'down {value}',
+    // the part numbers
+    numbersChanged: 'changed',
+    numbersReset: 'Reset {name} to {value}',
+    numbersPresets: 'Presets',
+    makerName: 'Name',
+    makerNameHint: 'Give it a name',
+    makerHear: 'Hear it speak',
+    makerHearStop: 'Stop speaking',
+    makerHearLine: 'Hello! How does my mouth look when I talk? We were often five or more, and above all we laughed.',
+    makerDone: 'All its faces are drawn. You can save it and leave.'
   };
   // The languages in locales/ besides English (a test compares them with the folder).
   var SHIPPED = ['ar', 'de', 'es', 'fr', 'ja', 'pt', 'zh'];

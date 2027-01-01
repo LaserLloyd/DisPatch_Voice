@@ -44,7 +44,7 @@ In a file each is a part with a picture of its own over the face `face`, which t
 ```
 
 `with`: the part whose face it goes along with, in the same dots; `of`: the soft part or cloth that carries it, left out for an arm before them.
-Order by `z`: `chest-1`, `chest-2`, `top`. The [maker](maker.layers.md) makes them. They stay and move while a turned head is played. On the points of a mesh:
+Order by `z`: `chest-1`, `chest-2`, `top`. The [maker](maker.layers.md) makes them. While a turned head is played its frames show all of it, moving alike. On the points of a mesh:
 
 ```js
 const soft = UIComponents.stage.sums.softMesh({ regions, size, head: 210, layered: true });

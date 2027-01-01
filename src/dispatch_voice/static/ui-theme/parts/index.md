@@ -24,6 +24,8 @@ An app names the ones it uses under `parts` in its `forgeui.json`; what a part n
 | tables | tables with search, filters, columns to move and resize, rows to choose, open and edit, groups, totals, any number of rows | layers, lists, menus, select, dates |
 | lanes | columns of cards that go from one to the next, as on a kanban board: drag, add, fold, undo | layers, menus, lists |
 | charts | bars, lines, small trend lines, gauges, rings and maps of heat, from numbers or from a table | core |
+| numbers | rows of numbers to set: a slider and a field each, back to the default, a mark on what changed, groups that fold, presets | core |
+| trace | a small graph of values while they change: one to four curves over time, a line for now, a band to reach | charts |
 | picker | a bar of characters, voices, models or accounts to choose from | layers, menus, lists |
 | files | files dropped, pasted or chosen, with small pictures, progress and retry | core |
 | composer | the box a message is written in: grows, files, quotes, drafts for each chat, menus on / and @, Send and Stop | layers, menus, files |
@@ -41,6 +43,7 @@ An app names the ones it uses under `parts` in its `forgeui.json`; what a part n
 | forms | a field for a secret, a form in steps | core |
 | board | a surface to arrange things on: drag, resize, line up, undo | layers, menus |
 | frames | a frame editor on a picture: panels, crops, regions | menus |
+| regions | paint the regions of a picture with a brush, and place points and lines on it; each region a small grey picture | viewer |
 | stage | a character in a circle that listens, thinks and talks, from a picture or a rig | core |
 | rigs | two ready characters for the stage: a person and a pixel frog | stage |
 | animals | eleven more characters for the stage: owl, penguin, tortoise, bee, bat, octopus, lobster, duck, cat, dog, robot | stage |

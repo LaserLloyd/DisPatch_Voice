@@ -1,7 +1,7 @@
 {
   "name": "CoreForge",
   "version": "3.0.0",
-  "hash": "475ce5b709a8",
+  "hash": "e49f89d083ff",
   "repo": "LaserLloyd/CoreForge",
   "parts": {
     "core": {
@@ -114,6 +114,16 @@
       "needs": [],
       "use": "bars, lines, small trend lines, gauges, rings and maps of heat, from numbers or from a table"
     },
+    "numbers": {
+      "needs": [],
+      "use": "rows of numbers to set: a slider and a field each, back to the default, a mark on what changed, groups that fold, presets"
+    },
+    "trace": {
+      "needs": [
+        "charts"
+      ],
+      "use": "a small graph of values while they change: one to four curves over time, a line for now, a band to reach"
+    },
     "picker": {
       "needs": [
         "layers",
@@ -218,6 +228,12 @@
         "menus"
       ],
       "use": "a frame editor on a picture: panels, crops, regions"
+    },
+    "regions": {
+      "needs": [
+        "viewer"
+      ],
+      "use": "paint the regions of a picture with a brush, and place points and lines on it; each region a small grey picture"
     },
     "stage": {
       "needs": [],
@@ -421,18 +437,18 @@
   },
   "files": {
     "README.md": "b01400896967986155e1d2d1b858aa53fd68f75d2f416f32523fb28d018dbd88",
-    "VERSION": "49835e852de7a145bb0c5e30f782a7c662b3a47bd386412afd1f686932745277",
+    "VERSION": "0c5b92749c33e1adf677ac02869383b94d29c4818882eec315de9d68fe96d657",
     "icons.svg": "73675c3673bde938db78d392da34b112c1887e479a6b71870a63c9c1d8eb08bf",
     "parts/animals.md": "b854b5ff571ec3bce1cde775da94e24d2f8ee9945f751de66fa37eb443480087",
     "parts/core.md": "f89ebd6abed87dbcaf639dee6949ba9aadd2719cfc86adfa668328398b02dd18",
     "parts/hearing.md": "7e6e0e118f8321a3ac2036fd98f8d787cd84b432074aa992b55c47b3a47a8cf2",
-    "parts/index.md": "312d35377d68b199f08c5950e1c4f9fd9d0a9c6fcafb44176bed694e033e72f6",
+    "parts/index.md": "77c7a170eb06abe86500cfecffe06e16dee31837690cf372de3bc155d81e7f1d",
     "parts/lips.md": "e9ebdb358fcecc26e86eb3ecd2f8ce6312e34493a022c83be026519e591788c2",
     "parts/menus.commands.md": "359a8fe2d73f676845e244540d111bc2fd215f450026dffb8fac212a3faaf9fb",
     "parts/menus.md": "09a8e201a501aa4740642f028da0556cbd5cc8cda2e3961338ffc41dd0592f17",
     "parts/rigs.md": "916143347ebde7cf284ef8f9360b3ede3100c718a3ce2049034d138a078ca541",
     "parts/stage.chat.md": "b7ebf569724312cc5801eb706348b96547e21d82f34f1ad7a76658a392c512e4",
-    "parts/stage.cloth.md": "f2777646535290b471fd59789aec9321b84655234ce03c967377bdaa54d9160f",
+    "parts/stage.cloth.md": "b608a09e7e640351177b25f06f16f1492dc66efd3c96bba41cfd298d2a2e4a1d",
     "parts/stage.fail.md": "fd6abe66323425398b18ae3cb9dae1ace6e290ff9030c37ef7c94be94e22ff23",
     "parts/stage.figure.md": "c24ea83cabc0e695cd15ab5a8ec18aa4ef32621f7cc5e5844f063d4af888adb2",
     "parts/stage.film.md": "b5c41014a058e7b3559626e244bbd7093ec295e8a6e1eb99133cc590bc7a3558",
@@ -448,11 +464,11 @@
     "parts/ui-menus.js": "69068f6f275323cbd9b815476a5de5e67d4832b4b6a2cd455d4ea32eabcd2ff7",
     "parts/ui-rigs.js": "f83f5af54287f1296bb127f89ed6f2bfa7f59b98d18dcfc5a3195465a35385e1",
     "parts/ui-stage.css": "43fe53bb6aac2d0586f6f5dd891aabfb0cc47eb0f058c8bb4442fdc7bdda19cc",
-    "parts/ui-stage.js": "1bc1d8b5b83104c5a896263dc9b836323e48dcb786b8b66f38fbeb98d1cf68ff",
+    "parts/ui-stage.js": "87cad050fb6d7936717cc4ac85dc6af06fdb215b8200929a27724871d682752e",
     "parts/ui-voice.css": "ac9256aeabcaf989cda49c70ef577e3781435e041ad821675b84b83a15d674f4",
     "parts/ui-voice.js": "2535b0207fe4e00b6fd0bacb22e7f8ae6fd214f101055f56d9d3e95ae83be13f",
     "parts/voice.md": "2127954873bfa5ad3b09aa9c347c0b5d19139ed2e7bf264ad7cbaabaaaefe95f",
-    "ui-components.js": "56770a1de83d482da111d4e5ae494c234327b787a343516b33b2f283b23b5079"
+    "ui-components.js": "9e2d88dc8249b7fc3451deaa5993fdaa30d1d919abcb3c8951d16a607b891148"
   },
   "subset": {
     "files": [
