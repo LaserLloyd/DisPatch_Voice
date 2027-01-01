@@ -8,7 +8,7 @@ bot.react('celebrate');
 
 | Call or option | |
 |---|---|
-| `speak(text, { voice, rate, pitch, lang })` | in the voice of the device, the mouth on the words. Where the device has none it is read without sound. `.done` says which: `'end'`, `'stopped'`, or why not; `.stop()` |
+| `speak(text, { voice, rate, pitch, lang })` | in the voice of the device, the mouth on the words. Where the device has none, or it has not begun after two seconds, it is read without sound. `.done` says which: `'end'`, `'stopped'`, or why not; `.stop()` |
 | `react('laugh')` | a movement and a mood that goes again by itself: `agree` `disagree` `laugh` `surprise` `celebrate` `wink` `greet` `sympathy` |
 | `captions: element` | an element of yours shows the words as they are said, a line at a time. The word of the moment has `data-ui-now` |
 | `on('word', fn)` | the same for your own code: `{ text, index, start, end }`. With `say`, `read` and `speak` |
@@ -23,7 +23,7 @@ play it, and give the stage the player (`audio`) and, where you have them, the t
 
 **How much is seen:** `view: 'shoulders'`, or `bot.view('waist')` at any time: `face`, `shoulders`, `waist`, `whole`, or `{ x, y, w, shape }` in the picture's units. `bot.views` and `UIComponents.stage.views(rig)`
 list the ones this character has; of one it does not have, the widest before it is taken. `view('')` is what the file says (`focus`, and `shape: 'full'`). The file does not change: your app keeps the name. It comes before `shape`. A view somebody set by hand in the maker is in the file (`views`), so the name
-shows that one everywhere; `whole` is then a square.
+shows that one everywhere; `whole` is then a square, as is a frame of your own with `shape: 'full'`.
 
 **From spelling to mouth shapes** (`say`, `read`, `speak`): pairs of letters that are one sound (th, sh, oo, ea) and a silent e are known, and
 vowels last longer. It is made for English; other languages with Latin letters get plausible mouths, other scripts a rhythm.

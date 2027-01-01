@@ -1,7 +1,7 @@
 /* GENERATED component helpers: CoreForge 3.0.0, drop-in bundle (ui-theme/).
    https://github.com/LaserLloyd/CoreForge . Do not edit this copy: update the whole
    folder (python ui-theme/update.py) and keep app styles in the app.
-   body sha256: b12d8227ef45bcb4 */
+   body sha256: 5f5a3e6658f56245 */
 /* ============================================================================
    ui-components.js — behaviour for the component layer (optional) · CoreForge
    ----------------------------------------------------------------------------
@@ -912,6 +912,13 @@
     makerStyleClay: 'Clay',
     makerThenSmooth: 'After that it talks, and this computer makes it smooth in about {minutes} min. more.',
     makerDrawingFaces: 'Its mouth and eyes are being drawn: {done} of {count}.',
+    makerNowFace: 'Now: {names}.',
+    makerWays: 'How its faces are drawn',
+    makerWayPart: 'Change only the mouth and eyes',
+    makerWayPartFor: 'Everything else stays as it is. Good for a closed or small mouth.',
+    makerWayWhole: 'Redraw the whole picture and fit it back',
+    makerWayWholeFor: 'Good for a wide grin with teeth: nothing of it is left.',
+    makerWaySuggested: 'Suggested',
     makerStopped: 'Stopped: {done} of {count} are there.',
     makerSomeOff: 'Did not work: {names}. It does without.',
     makerOnlyNew: 'To let it talk, the service has to change a picture. This one only draws new ones.',
@@ -966,6 +973,7 @@
     makerIsFailed: 'did not work',
     makerMuchMore: 'It shows more than was asked for. It is used all the same.',
     makerBadHead: 'This is not the same head any more.',
+    makerBadPlace: 'It does not lie on your picture, so it would show beside it. It is not used.',
     makerBadSmall: 'It opens hardly more than the mouth that is just open.',
     makerBadStep: 'It does not lie between the resting picture and the full one.',
     makerBadMore: 'It changed more than the mouth: the colours around it are not the same.',
