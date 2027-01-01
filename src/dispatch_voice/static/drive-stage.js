@@ -147,7 +147,8 @@ async function savedRig(url, { win, stage }) {
     throw new Error('it has a picture that is not inside it');
   }
   const { rig } = stage.check(raw, { dataOnly: true });
-  return { rig, whole: raw.shape === 'full' };      // DisPatch keeps beside it how it is shown
+  const view = typeof raw.view === 'string' ? raw.view : '';      // DisPatch keeps in it how much of it shows
+  return { rig, view: view || (raw.shape === 'full' ? 'whole' : '') };
 }
 
 /**
@@ -271,14 +272,14 @@ export function createCharacter({
       useLips();
     }));
   }
-  /** Draw `avatar` in the ring, `whole` = all of its picture, in a frame; throws if it cannot be. */
-  async function draw(core, avatar, whole = false) {
+  /** Draw `avatar` in the ring, `view` = how much of it ('whole': all of its picture, in a frame); throws if it cannot be. */
+  async function draw(core, avatar, view = '') {
     host = doc.createElement('span');
     host.className = 'drive-stage';
     host.setAttribute('aria-hidden', 'true');
     ring.insertBefore(host, ring.querySelector('.drive-dot'));
-    if (whole && avatar.size) host.style.setProperty('--drive-whole', `${(avatar.size[0] / Math.hypot(...avatar.size)) * 100}%`);
-    bot = core.stage(host, { avatar, still: picture, ring: false, ...(whole ? { shape: 'full' } : {}) });
+    if (view === 'whole' && avatar.size) host.style.setProperty('--drive-whole', `${(avatar.size[0] / Math.hypot(...avatar.size)) * 100}%`);
+    bot = core.stage(host, { avatar, still: picture, ring: false, ...(view ? { view } : {}) });
     // A stage from 2.4.2 on says where it failed and a short word for why.
     const named = (error) => {
       const p = bot && bot.problem;
@@ -354,7 +355,7 @@ export function createCharacter({
       try {
         const avatar = await source();
         if (over) return false;
-        if (avatar) return await (avatar.rig ? draw(core, avatar.rig, avatar.whole) : draw(core, avatar));
+        if (avatar) return await (avatar.rig ? draw(core, avatar.rig, avatar.view) : draw(core, avatar));
       } catch (e) {
         if (over) return false;
         discard();
