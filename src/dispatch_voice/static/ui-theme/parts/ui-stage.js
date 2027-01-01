@@ -1,7 +1,7 @@
 /* GENERATED part ui-stage.js: CoreForge 3.0.0, drop-in bundle (ui-theme/).
    https://github.com/LaserLloyd/CoreForge . Do not edit this copy: update the whole
    folder (python ui-theme/update.py) and keep app styles in the app.
-   body sha256: d594d9fac68f9576 */
+   body sha256: 1d945bfa9a388a67 */
 /* ui-stage.js: a character in a circle that waits, listens, thinks and talks: from a picture and a
    sound alone, or from a rig drawn in layers (optional part of CoreForge; needs ui-components.js).
    Directions: docs/parts/stage.md. The rig format: docs/RIGS.md
@@ -5287,7 +5287,7 @@
      a fringe, stays. With a take of shut eyes the square shows that instead. It is the longest work of opening a character, so it is done in
      pieces (pieces.js). */
 
-  const SHUT_REACH = 2, SHUT_SIDE = 128;                            // the square: this many half eyes to each side; its dots
+  const SHUT_REACH = 2.5, SHUT_SIDE = 160;                          // the square: this many half eyes to each side; its dots
 
   /* shutEyes(eyes, image, size, take, mouth): one sheet with up to four shut eyes, and for each where its line runs, how light its skin is and how large
      the eye is on the picture. mouth, when there is one, is not copied from. take, when there is one: { image, at, lines: [[hang, height, slope] | null] }. */
@@ -5298,9 +5298,12 @@
     const lines = []; for (const [n, e] of eyes.entries()) {
       yield; const X = n % 2 * N, Y = floor(n / 2) * N, line = take && take.lines[n];
       if (!line) { const made = yield* shutEye(eyes, e, (g, x, y) => look(g, e, image, [0, 0, ...size], x, y), N, k, mouth); g.putImageData(made.picture, X, Y); lines.push(made.line); continue; }
-      g.save(); g.beginPath(); g.rect(X, Y, N, N); g.clip(); look(g, e, image, [0, 0, ...size], X + N / 2, Y + N / 2); look(g, e, take.image, take.at, X + N / 2, Y + N / 2); g.restore();
-      const got = g.getImageData(X, Y, N, N), t = got.data, q = (i) => (i + .5 - N / 2) / k; let light = 0, seen = 0;
-      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = (y * N + x) * 4; if (abs(q(x)) < .6 && q(y) < line[0] - .3 && q(y) > line[0] - .7) { light += lightOf(t, i); seen++; } t[i + 3] = 255 * clamp(3.6 - 2 * Math.hypot(q(x), q(y) * 1.1)); }
+      g.save(); g.beginPath(); g.rect(X, Y, N, N); g.clip(); look(g, e, image, [0, 0, ...size], X + N / 2, Y + N / 2); const was = g.getImageData(X, Y, N, N).data; look(g, e, take.image, take.at, X + N / 2, Y + N / 2); g.restore();
+      const got = g.getImageData(X, Y, N, N), t = got.data, q = (i) => (i + .5 - N / 2) / k, other = new Float32Array(N * N); let light = 0, seen = 0;
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = (y * N + x) * 4; if (abs(q(x)) < .6 && q(y) < line[0] - .3 && q(y) > line[0] - .7) { light += lightOf(t, i); seen++; } other[y * N + x] = abs(t[i] - was[i]) + abs(t[i + 1] - was[i + 1]) + abs(t[i + 2] - was[i + 2]) > 60 ? 1 : 0; }
+      /* Round the eye, and further to both sides, to the ends of long lashes, where the take shows something else than the picture. */
+      const spread = (o, by) => o.map((v, i) => (v + (o[i - 1] || 0) + (o[i + 1] || 0) + (o[i - N] || 0) + (o[i + N] || 0)) / by), firm = (o, least) => o.map((v) => (v > least ? 1 : 0)); let near = firm(spread(spread(other, 5), 5), .5); for (let r = 0; r < 4; r++) near = firm(spread(near, 1), .5); for (let r = 0; r < 4; r++) near = spread(near, 5);          // single dots are no lash
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) t[(y * N + x) * 4 + 3] = 255 * max(clamp(3.6 - 2 * Math.hypot(q(x), q(y) * 1.1)), clamp(near[y * N + x] * 1.4) * clamp((SHUT_REACH - abs(q(x))) * 6 - .5) * clamp((1.4 - abs(q(y))) * 5));
       g.putImageData(got, X, Y); lines.push(line.concat(light / max(1, seen) / 255, 0, 1, e.up, e.down));
     }
     return { sheet, lines };
@@ -5628,7 +5631,7 @@ vec2 mouthBack(vec2 p, int l, out float gap, out vec4 hole) {
   float part = (toEdge.y + toEdge.z) / max(.02, own.y + own.z); bool whole1 = ownAll[l * 4 + 2].x != 0.0 && own.y + own.z > .06 && (kind[l].x > 1 || part < 1.0);
   if (whole1) { x = u.x / oP.w; vec2 e = edgeAt(l, x) + oP.y * tips; float tall = e.y - e.x; part = max(part, .1 / max(.1, tall)); tipAt = 1.05; arch = fades(1.0, tipAt, abs(x)); up0 = mine + (e.x - mine) * arch; down0 = mine + (e.y - mine) * arch; up = now + (e.x - mine) * part * arch; down = now + (e.y - mine) * part * arch; }
   /* The lips and a little around them, up to the smile lines: all that a picture of the mouth may show. */
-  lipsOnly = fades(.3, .95, max(max(how[l].w > 0.0 ? (side - toPlace.w * .9) / .16 : (side - toPlace.w) / .4, (up - u.y) / .48), (u.y - down) / .55));
+  lipsOnly = how[l].w < 0.0 ? 1.0 : fades(.3, .95, max(max(how[l].w > 0.0 ? (side - toPlace.w * .9) / .16 : (side - toPlace.w) / .4, (up - u.y) / .48), (u.y - down) / .55));
   /* Around such a mouth the face stays: what it uncovers is the skin right beside it. */
   if (whole1 && u.y <= up) u.y = min(u.y, up0 - (up - u.y) * .03);
   else if (whole1 && (u.y >= down || abs(x) >= tipAt)) { float under = max(0.0, u.y - down); u.y = max(u.y - (toEdge.w - own.w) * exp(-x * x / (3.4 * clamp(mouthMore.w - 1.0, .4, 1.0))) * smoothstep(0.0, chin * .85, under) * fades(chin * .75, chin * 2.1 + abs(toEdge.w - own.w), under), down0 + under * .03); }
@@ -5971,7 +5974,7 @@ await taken(b, until);
       carrier.push(laugh ? laugh.shake : 0); return go(dt, pose, body);
     }
     const life = lifeOf(), stirs = stirsOf(), aside = soft && around ? turnedOf(soft, size) : null;
-    let held1 = null, stays = 0, kept = null, whole = false, mouth = null, words = 0, veil = 0, fronts = 1, spoke = 0, time = 0, face = null, near = 0, on = 0, shut = null, lidsDue = false, known = false, clear = false, figure = null, bright = 1, hued = 1, seam = null, more = 1;
+    let held1 = null, stays = 0, kept = null, whole = false, mouth = null, words = 0, veil = 0, fronts = 1, spoke = 0, time = 0, face = null, near = 0, heads = 0, on = 0, shut = null, lidsDue = false, known = false, clear = false, figure = null, bright = 1, hued = 1, seam = null, more = 1;
     /* From here to there in about `long` seconds; at once when no time goes by. */
     const toward = (from, to, dt, span) => (dt > 0 ? from + (to - from) * (1 - exp(-dt / span)) : to);
 
@@ -5985,9 +5988,9 @@ await taken(b, until);
     }
     function otherFace(moment, v, dt) {
       const go = clamp(abs(v('head.turn')) * 1.25 - .08), turn = go > .03 && !(moment.talks && speaks() === 'strip') ? turns[v('head.turn') < 0 ? 'left' : 'right'] : null, like = moment.look && !(played(moment)) && (looks[moment.look.name] ? [moment.look.name, 1] : LIKE[moment.look.name]), look = like && looks[like[0]];
-      if (!glad) stays = moment.talks ? 0 : look ? PACE.looks.linger : max(0, stays - max(0, dt)); if (look) kept = [look, like[1] * moment.look.much]; const lasts = !look && !glad && stays > 0 && dt > 0 && !moment.talks && kept, want = turn || look || (lasts ? kept[0] : null), far = turn ? go : look ? like[1] * moment.look.much : lasts ? kept[1] : 0; if (!(dt > 0) || !face) { if (face !== want) near = on = 0; face = want; }
-      const due = face === want ? far : 0; whole = !moment.talks && (due > .3 || on > .02); near = toward(near, due, dt, face && face.side ? .05 : PACE.looks.go);
-      const seen = near > (on > .5 ? .42 : .56) ? 1 : 0; on = dt > 0 ? clamp(on + clamp(seen - on, -dt / (face && face.side ? .05 : PACE.looks.change), dt / (face && face.side ? .05 : PACE.looks.change))) : seen; if (face !== want && near < .03 && on === 0) { face = want; near = 0; }
+      if (!glad) stays = moment.talks ? 0 : look ? PACE.looks.linger : max(0, stays - max(0, dt)); if (look) kept = [look, like[1] * moment.look.much]; const lasts = !look && !glad && stays > 0 && dt > 0 && !moment.talks && kept, want = turn || look || (lasts ? kept[0] : null), far = turn ? go : look ? like[1] * moment.look.much : lasts ? kept[1] : 0; if (!(dt > 0) || !face) { if (face !== want) near = heads = on = 0; face = want; }
+      const due = face === want ? far : 0; whole = !moment.talks && (due > .3 || on > .02); heads = face && face.side ? toward(heads, due, dt, .09) : due; near = toward(near, heads, dt, face && face.side ? .07 : PACE.looks.go);          // a head gathers way and comes to rest: it is seen going through the middle
+      const seen = near > (on > .5 ? .42 : .56) ? 1 : 0; on = dt > 0 ? clamp(on + clamp(seen - on, -dt / (face && face.side ? .05 : PACE.looks.change), dt / (face && face.side ? .05 : PACE.looks.change))) : seen; if (face !== want && near < .03 && on === 0) { face = want; near = heads = 0; }
     }
 
     /* Which picture of the mouth is seen. All of them are bent to the shape of the moment, so one fades into the next while the mouth
@@ -6019,6 +6022,7 @@ await taken(b, until);
       const dropOf = (n) => max(0, n * most - (rest[5] + rest[6]) * (.6 + .4 * clamp((rest[5] + rest[6] - .4) * 4)) * (1 - close)), flat = (n) => clamp(rest[4] * .9 * max(0, n), -.14, .14) * narrow, bent = (own1) => { const drop = dropOf(jaw); return [0, look[2] * lifts, 0, wider(look[1]), own1[4] - flat(look[7]), own1[5] * (1 - close) + drop * look[3], own1[6] * (1 - close) + drop * (1 - look[3]), own1[7] + drop * .9 - own1[6] * close * .7]; };
       let shape = bent(rest); const layers = [], share = (s) => names.reduce((n, k) => n + (k === s.name || (home(k) === s.name && !QUIET.includes(k)) ? all[k] : 0), 0) / sum;
       if (face && face.shows && !face.side && quiet > 0) { const late = near * smooth(clamp((near - .4) / .6)); shape = mixed(shape, face.own, near * quiet * (1 - words)).map((v, i) => (i === 5 || i === 6 ? shape[i] + (face.own[i] - shape[i]) * late * quiet * (1 - words) : v)); }          // the lips part only once the other picture shows them so
+      if (face && face.shows && face.side && quiet > 0) shape = mixed(shape, face.own, on * quiet * (1 - words));          // a turned head at rest has the mouth it was drawn with, be the other open or shut
       const seen = shots.map((s) => ({ s, n: share(s) })).filter((x) => x.n > .02).sort((a, b) => b.n - a.n).slice(0, 2).sort((a, b) => shots.indexOf(a.s) - shots.indexOf(b.s)), total = seen.reduce((n, x) => n + x.n, 0);
       if (total) {
         /* A picture of a wide mouth is often a shout. A quick "ee" takes only as much of its opening as the sound needs; asked for by its
@@ -6035,12 +6039,17 @@ await taken(b, until);
       turnsOver(seen, seen.reduce((n, x) => n + x.n, 0), dt, fits, shape[5] + shape[6]);
       if (grins && leads) { const k = (leads.own[5] + leads.own[6]) * 1.2 / max(.01, shape[5] + shape[6]); if (k < 1) { shape[7] -= shape[6] * (1 - k); shape[5] *= k; shape[6] *= k; } }          // no wider than the picture of it bears
       const only = grins && (leads && leads.on >= .5 ? leads : shots.filter((s) => s.on >= .5).pop());
+      /* Each of these pictures stays close to how it was drawn, as the corners of a grin sit high in the cheeks and those of a small mouth do not: half way from the one to the other
+         the teeth would be bars, and the eyes and the jaw would be pulled along. What speaks is the opening, and the change from one picture to the next. */
+      const drawn1 = grins && !(face && near > .02 && words < .5) ? (only ? only.own : rest) : null;
+      if (drawn1) { const near1 = (i, by) => drawn1[i] + clamp(shape[i] - drawn1[i], -by, by), all1 = max(.01, drawn1[5] + drawn1[6]), much = clamp((shape[5] + shape[6]) / all1, only ? LOW : .85, only ? 1.2 : 1.05), above = only && only.all[2].some(Boolean) ? drawn1[4] - (only.all[0][3] + only.all[1][0]) / 2 : drawn1[5]; shape = [near1(0, .03), near1(1, .04), near1(2, .02), drawn1[3] * clamp(shape[3] / drawn1[3], .94, 1.06), drawn1[4] - above * (1 - much), drawn1[5] * much, drawn1[6] * much, drawn1[7]]; }          // the upper lip stays where it is, as it does in speech: what it uncovered would be the nose, pulled long; and the jaw is the picture's
       shots.filter((s) => (grins ? s === only : s.on > 0)).forEach((s) => layers.push({ shot: s, on: grins ? 1 : smooth(s.on) * (1 - smooth(clamp((shut - .55) / .45))) * fits(s) }));          // shut lips are those of the picture itself
       /* p, b, m: the lips meet while the jaw stays where it is, and press. */
-      if (shut) { shape = shape.map((n, i) => (i === 5 || i === 6 ? n * (1 - shut) : i === 7 ? n - (n - rest[7]) * .55 * shut : n + (rest[i] - n) * .75 * shut)); look[7] = look[7] * (1 - shut) - num(moment.press); }
+      if (shut && drawn1) { shape[5] *= 1 - .2 * shut; shape[6] *= 1 - .2 * shut; look[7] = look[7] * (1 - shut) - num(moment.press); }
+      else if (shut) { shape = shape.map((n, i) => (i === 5 || i === 6 ? n * (1 - shut) : i === 7 ? n - (n - rest[7]) * .55 * shut : n + (rest[i] - n) * .75 * shut)); look[7] = look[7] * (1 - shut) - num(moment.press); }
       const deep = shape[5] + shape[6]; set.lips = shape; set.shots = layers;
       /* tight: a grin from ear to ear says "oo" with its middle alone. */
-      set.drawn = max(0, ...layers.map((l) => l.on)); set.more = [max(shut, 1 - (layers.length && layers.every((l) => same(l.shot.own)) ? 0 : min(1, total))) * (face && face.shows ? 1 - near * (face.side ? 1 : quiet * (1 - words)) : 1), clamp(m.nose, .25, 1.4), look[7] * narrow, edge]; set.tight = 1 - .62 * max(0, look[7]) * (1 - narrow); set.paint = [min(.24, deep * .46) * look[4], min(.16, deep * .24) * look[5] * clamp(deep * 3), .2 + .5 * look[6] + .25 * (more - 1), more - 1];
+      set.drawn = max(0, ...layers.map((l) => l.on)); set.more = [drawn1 && only ? 0 : max(shut, 1 - (layers.length && layers.every((l) => same(l.shot.own)) ? 0 : min(1, total))) * (face && face.shows ? 1 - near * (face.side ? 1 : quiet * (1 - words)) : 1), clamp(m.nose, .25, 1.4), look[7] * narrow, edge]; set.tight = 1 - .62 * max(0, look[7]) * (1 - narrow); set.paint = [min(.24, deep * .46) * look[4], min(.16, deep * .24) * look[5] * clamp(deep * 3), .2 + .5 * look[6] + .25 * (more - 1), more - 1];
     }
 
     /* A picture of its own that lies on this one and goes along with it: `of` names the soft part that carries it, else it goes as the figure does. The numbers are those the
@@ -6067,7 +6076,7 @@ await taken(b, until);
       touch: (what, o) => (soft ? soft[what](o) : null), get swings() { return soft ? soft.swings : []; },
       get speaks() { return speaks(); },
       /* Something is still on its way, whatever the head does: a drawn turn, a spring, a soft part, a mouth or a mood that changes. */
-      get moves() { return !!around && !around.rests || !!soft && (soft.ripples || life.busy) || stirs.on; }, reset() { stirs.reset(); life.reset(); stays = 0; mouth = leads = null; if (walker) walker.reset(); Object.values(moods).forEach((x) => x.reset()); if (around) around.reset(); if (soft) soft.reset(); bones.forEach((q) => { if (q.swing) q.swing.reset(); }); glad = null; set.mood = null; shots.forEach((s) => { s.on = 0; }); spoke = 0; face = null; near = on = 0; },
+      get moves() { return !!around && !around.rests || !!soft && (soft.ripples || life.busy) || stirs.on; }, reset() { stirs.reset(); life.reset(); stays = 0; mouth = leads = null; if (walker) walker.reset(); Object.values(moods).forEach((x) => x.reset()); if (around) around.reset(); if (soft) soft.reset(); bones.forEach((q) => { if (q.swing) q.swing.reset(); }); glad = null; set.mood = null; shots.forEach((s) => { s.on = 0; }); spoke = 0; face = null; near = heads = on = 0; },
       /* dots: how many of the screen's to one of the picture's units. A mouth of a few dots opens more, or nobody would see it. */
       /* Its soft parts, worked out before the first drawing asks for them. */
       load: () => !!soft && soft.load(pictures || {}),
@@ -6113,9 +6122,11 @@ await taken(b, until);
         /* Where a take has just the corners of the picture (they were tapped, not found), the picture's own ends of the line stay: two that lie
            a little apart would fade through skin. */
         const fine = (img, wide) => max(0, Math.log2(dot * img.naturalWidth / wide)), layers = [], shown = m ? set.shots : [], groups = [null], full = [0, 0, ...size];
+        /* A grin gives way to a picture as a whole: that one has the place of all of the old mouth, and was drawn on a face that is not bent. So the face under it stays as it is. */
+        const bare1 = grins && shown.length && shown[0].shot.take.at[0] <= m.room[0] + 1 && shown[0].shot.take.at[0] + shown[0].shot.take.at[2] >= m.room[0] + m.room[2] - 1 ? shown[0].shot.own : null;
         groups.forEach((_, g) => {
-          const add = (role, unit, take, on, at1, own1, goes) => { if (take) skinOf(b, unit, pictures[take.image]); layers.push({ kind: [role, unit, g, goes], box: take ? take.at : full, how: [on, take ? fine(pictures[take.image], take.at[2]) : fine(image, size[0]), role > 1 ? .04 : .02, role === 1 && face.side && clear ? 1 : role > 1 && same(own1) ? 1 : 0], at: at1, own: own1, all: role > 1 ? shown.find((s) => s.shot.take === take).shot.all : role || at1 !== at ? drawnIn(null) : drawnIn(m, at) }); };
-          const seen = face ? smooth(on) : 0, lent = face && !face.side ? smooth(words) : 0; if (seen < 1 || lent > 0) add(0, 0, null, 1, at, rest, 0);
+          const add = (role, unit, take, on, at1, own1, goes) => { if (take) skinOf(b, unit, pictures[take.image]); layers.push({ kind: [role, unit, g, goes], box: take ? take.at : full, how: [on, take ? fine(pictures[take.image], take.at[2]) : fine(image, size[0]), role > 1 ? .04 : .02, role === 1 && face.side && clear ? 1 : role > 1 && bare1 ? -1 : role > 1 && same(own1) ? 1 : 0], at: at1, own: own1, all: bare1 && !role ? drawnIn(null) : role > 1 ? shown.find((s) => s.shot.take === take).shot.all : role || at1 !== at ? drawnIn(null) : drawnIn(m, at) }); };
+          const seen = face ? smooth(on) : 0, lent = face && !face.side ? smooth(words) : 0; if (seen < 1 || lent > 0) add(0, 0, null, 1, at, bare1 || rest, 0);
           if (seen > 0) { add(0, 0, null, seen, face.at, face.own, 1); add(1, 1, face.take, seen, face.at, face.own, 1); }
           shown.forEach((s, i) => add(2, 2 + i, s.shot.take, s.on, at, s.shot.own, 0));
         });

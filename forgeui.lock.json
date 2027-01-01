@@ -1,10 +1,10 @@
 {
   "note": "Written by python -m forgeui refresh. Do not edit.",
   "version": "3.0.0",
-  "commit": "958ccb3c29eb",
+  "commit": "954ed25d8f69",
   "kind": "dev",
-  "date": "2027-01-02T03:23:46+09:00",
-  "hash": "a37de8bc0c7a",
+  "date": "2027-01-02T05:59:21+09:00",
+  "hash": "b47fcdbbfe8a",
   "parts": [
     "core",
     "stage",
@@ -21,9 +21,9 @@
   "files": {
     "scripts/themeforge/check.py": "c51e244c62a0f7b58ec377c031316917a00c17de8506c710dc37f71d5a0fb90b",
     "src/dispatch_voice/static/ui-theme/README.md": "b01400896967986155e1d2d1b858aa53fd68f75d2f416f32523fb28d018dbd88",
-    "src/dispatch_voice/static/ui-theme/VERSION": "251b296e6456a7bd7f3d66b85ed11afb375f2bd23606f2ca3ae37883e2513db3",
+    "src/dispatch_voice/static/ui-theme/VERSION": "94c0c0ec3e1f2526d8aef71b429807a6f8a6970d5c6f7020b892d1c7ff6922e2",
     "src/dispatch_voice/static/ui-theme/app.json": "8d324ebe706a03f2808d19ba388db320a83ed66f129970aa9d3be94c2ac3c4e8",
-    "src/dispatch_voice/static/ui-theme/files.json": "49e86f577ce90523ca4b736e70715e321d3877922e9eb424f1d6ba1650919c64",
+    "src/dispatch_voice/static/ui-theme/files.json": "8a5c53e2f4d751dfafe27fa43e4368baf2dda47190e19dc58d16c5c0aae3df5f",
     "src/dispatch_voice/static/ui-theme/icons.svg": "73675c3673bde938db78d392da34b112c1887e479a6b71870a63c9c1d8eb08bf",
     "src/dispatch_voice/static/ui-theme/parts/animals.md": "b854b5ff571ec3bce1cde775da94e24d2f8ee9945f751de66fa37eb443480087",
     "src/dispatch_voice/static/ui-theme/parts/core.md": "f89ebd6abed87dbcaf639dee6949ba9aadd2719cfc86adfa668328398b02dd18",
@@ -52,11 +52,11 @@
     "src/dispatch_voice/static/ui-theme/parts/ui-menus.js": "69068f6f275323cbd9b815476a5de5e67d4832b4b6a2cd455d4ea32eabcd2ff7",
     "src/dispatch_voice/static/ui-theme/parts/ui-rigs.js": "f83f5af54287f1296bb127f89ed6f2bfa7f59b98d18dcfc5a3195465a35385e1",
     "src/dispatch_voice/static/ui-theme/parts/ui-stage.css": "2b475b5d35560b48dc2dbc81a6ad9a762157886d7487ef8334148190cc392541",
-    "src/dispatch_voice/static/ui-theme/parts/ui-stage.js": "bc252985ca083a58978c9293ee6d431a2473fd51288a8e0af57ecef12d684c11",
+    "src/dispatch_voice/static/ui-theme/parts/ui-stage.js": "b307f27d18e4b66f1c6b33e832cecd3ea26065d1068eaedd37fe86f69b025af3",
     "src/dispatch_voice/static/ui-theme/parts/ui-voice.css": "ac9256aeabcaf989cda49c70ef577e3781435e041ad821675b84b83a15d674f4",
     "src/dispatch_voice/static/ui-theme/parts/ui-voice.js": "2535b0207fe4e00b6fd0bacb22e7f8ae6fd214f101055f56d9d3e95ae83be13f",
     "src/dispatch_voice/static/ui-theme/parts/voice.md": "2127954873bfa5ad3b09aa9c347c0b5d19139ed2e7bf264ad7cbaabaaaefe95f",
-    "src/dispatch_voice/static/ui-theme/ui-components.js": "975f25588899c16749f8f0af1a60bb92da10cf0ddf98ffbf973414565701ce7b"
+    "src/dispatch_voice/static/ui-theme/ui-components.js": "afea1561c68baeba18030c2dcdeeeed977ba87353e82ac8d491002578a0269f7"
   },
   "sections": {
     "README.md": "052972f0332c202159a975930b42050f83ad7fa8a2b55436434cb0fe997442b7",
