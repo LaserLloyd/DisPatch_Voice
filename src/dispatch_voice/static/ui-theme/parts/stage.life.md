@@ -21,4 +21,8 @@ this was there. How much all of it moves: `lively`, by the names of `UIComponent
 **Seen small.** A part whose half width is less than 34 pixels on the screen is moved by as much more, up to 2.2 times, so it is still seen at the size of a
 chat. That is a larger movement of the trunk, not a softer part; a film and a large view get none of it.
 
+**How soon it is still.** As it comes, and calm, natural or lively, a part is still within a second when what carries it stops dead. That holds for these
+settings and not for every number: `weight` 10 swings for about three seconds, `bounce` 4 for one and a half, `weight` 3 a little over one. Nothing holds such numbers back.
+`lively` is how much a part moves by itself. A touch goes as far on a calm part as on a lively one, and `lively: 0` is still for everything.
+
 `personality: { life: 0 }` turns it off together with the small sway of the head. With less motion there is none of it. The numbers, by eye: `src/parts/stage/life.js`.

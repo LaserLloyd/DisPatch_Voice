@@ -1,7 +1,7 @@
 /* GENERATED part ui-stage.js: CoreForge 3.0.0, drop-in bundle (ui-theme/).
    https://github.com/LaserLloyd/CoreForge . Do not edit this copy: update the whole
    folder (python ui-theme/update.py) and keep app styles in the app.
-   body sha256: c4f7ed9b8f10dd7b */
+   body sha256: 4d3c96d3c370b15a */
 /* ui-stage.js: a character in a circle that waits, listens, thinks and talks: from a picture and a
    sound alone, or from a rig drawn in layers (optional part of CoreForge; needs ui-components.js).
    Directions: docs/parts/stage.md. The rig format: docs/RIGS.md
@@ -1720,7 +1720,7 @@
   /* ---- Springs: kinds, materials, and how a file names them ----
      gain: how much of the movement it feels, sideways and up and down. far: the most it moves, as a share of its own length. hang: 1
      stays upright in the world when the head tilts. breath: how far a breath lifts it, as a share of its length. heavy: see spring.js.
-     Every kind settles within about a second: longer looks like jelly. All these numbers are chosen by eye.
+     As it comes every kind settles within about a second: longer looks like jelly. All these numbers are chosen by eye.
      core: how much of a region goes along wholly. feels: what it takes less or more of than others. A chest is slower here than a real
      one, which swings about four times a second: in a drawing that reads as a tremble. */
   const SPRINGS = {
@@ -1784,7 +1784,10 @@
      held: how much less of the movement shows at its upper side, where it is held. straps, under: how much of it is held to both sides
      of its top, and of its lower end, 0 to 1.
      like: how big such a part usually is, in heights of the head: a bigger one is slower.
-     hold: where it is attached, when the file does not say. */
+     hold: where it is attached, when the file does not say.
+     Calm, natural or lively, they are still within a second of a dead stop; as they come each swing is at most .3 of the last one to
+     that side (stoppedDead in tests/parts-bodies.js says how that is measured). Numbers far from these take longer: a weight of 10 about three
+     seconds, a bounce of 4 one and a half. That is what was asked for then, and nothing holds it back. */
   const SOFT_BODIES = {
     /* Broad and heavy: slow, one clear swing back and a faint one. */
     bust: {
@@ -1794,13 +1797,13 @@
     },
     /* Fuller and firmer, waves run across it. */
     buttocks: {
-      hz: 2.5, damp: 0.31, ripple: .2, firm: .4, far: .13, thick: .8, sag: .58, gain: 1.5, sink: 1.5, late: .12,
+      hz: 2.5, damp: 0.34, ripple: .2, firm: .4, far: .13, thick: .8, sag: .58, gain: 1.5, sink: 1.5, late: .12,
       wide: .45, dent: .2, wave: .75, held: .45, straps: 0, under: .45, depth: 1, like: .5,
       on: 'body', hold: 'behind', feels: { laugh: .3 }
     },
     /* Much of it hangs together: rolls. */
     belly: {
-      hz: 1.75, damp: 0.32, ripple: .45, firm: 1, far: .12, thick: .6, sag: .6, gain: 1.2, sink: 1.2, late: .1,
+      hz: 1.75, damp: 0.35, ripple: .45, firm: 1, far: .12, thick: .6, sag: .6, gain: 1.2, sink: 1.2, late: .1,
       wide: .55, dent: .17, wave: .75, held: .45, straps: 0, under: 0, depth: 1, like: .6,
       on: 'body', hold: 'behind', feels: {}
     },
@@ -1838,7 +1841,7 @@
   const COVERED = { free: 'bare', shirt: 'tight', jacket: 'stiff' }, LEVELS = { subtle: .5, calm: .5, natural: 1, lively: 1.7 };
   /* The names to offer, from little to much: what `lively` of a file takes. */
   const STRENGTHS = ['calm', 'natural', 'lively'];
-  /* From where to where each number may be set: the bounds are where the sums stay sound. */
+  /* From where to where each number may be set: the bounds are where the sums stay sound. How long it then swings is another matter. */
   const BODY_NUMBERS = {
     hz: [.2, 12], damp: [.01, 3], ripple: [0, .98], firm: [0, 8], far: [.001, 2], thick: [.02, 4], sag: [0, 1], gain: [0, 10],
     depth: [0, 10], along: [0, 2], sink: [0, 12], late: [0, .3],
@@ -1877,8 +1880,11 @@
     const tip = own(SIDES, s.hold) || Array.isArray(s.hold) ? 1.45 : 1;
     const slower = big ? clamp((K.like / big) ** .55, .6, 1.5) : 1;
     const hz = clamp(K.hz * quicker * beat * slower / sqrt(s.weight), ...BODY_NUMBERS.hz);
+    /* lively is how much it moves by itself, a touch is pushed from outside: that goes as far whatever lively is. Nothing touches what is
+       still: lively 0, or what lies under a plate. */
+    const reach = s.lively > 0 ? num(s.set.far, K.far * left * tip) : 0;
     return Object.assign({}, K, {
-      hz, side,
+      hz, side, reach,
       along: along * max(1, live) ** .55,
       late: K.late * K.hz / hz,          // the same share of a swing for every size
       damp: clamp(K.damp * stops / s.bounce / Math.pow(live, .15), ...BODY_NUMBERS.damp),
@@ -2611,6 +2617,11 @@
   const RIM_NEAR = .6;          // from which share of the way to the rim on that is done, little by little
   const RIM_BAND = 3.2;          // over how many times the way inwards that runs out at the rim of the picture
   const PULL_SEEN = 5.5;          // how much more than it is a change of the pull counts, to be seen in a small tilt
+  /* What is said of a part whose links are stiffer than its steps can follow: '' when all of them are kept. */
+  function easedNote(s, { there, flesh }) {
+    const { eased = 1, firmed = 1 } = (there && flesh) || {}, share = (v) => `${round(v * 100)}%`;
+    return min(eased, firmed) < .9 ? `"${s.group || s.name || s.kind}" is stiffer than can be reckoned with: ${share(firmed)} of firm and ${share(eased)} of ripple is left` : '';
+  }
   function bodyOf(s, size, drawn = [0, 1], headH = 0) {
     let region = null, dents = null;
     /* Of the grid: how far each place goes (x, y), how high it comes, the same with the dents, how light it is. */
@@ -2917,12 +2928,12 @@
     function hit({ at, to = [0, 0, -1], size: wide, share = .45, hard = 1 }) {
       if (!region) return false;
       const { T, g, half, lies, flesh } = region, p = spotOf(at);
-      if (!on(p)) return false;
+      if (!T.reach || !on(p)) return false;
       const [x, y] = turnBy(to, -seen[2] - lies), z = num(to[2]), long = Math.hypot(x, y, z), l = max(1, long);
       const spot = (num(wide) || share * half) / g, force = num(hard, 1);
       const deep = T.dent * half / g * 1.25 * Math.tanh(force / 1.25) * min(1, long);
       /* The whole of it leans away broadly, on the grid; the dent and the ring are laid over that. */
-      flesh.hit({ at: p, to: [x * .6, y * .6, z * .4], size: spot * 1.7, hard: force * .5 });
+      flesh.hit({ at: p, to: [x * .6, y * .6, z * .4], size: spot * 1.7, hard: force * .5 * T.reach / T.far });
       dents.add(p, [x / l, y / l], deep, spot, { much: 1, ring: deep * T.wave }, max(0, -z) / l);
       return true;
     }
@@ -2931,10 +2942,10 @@
     function press({ at, size: wide, share = .45, beside = [0, 0], most = false, takes = .4 }) {
       if (!region) return null;
       const { T, g, half, lies, flesh } = region, from = spotOf(at);
-      if (!on(from)) return null;
+      if (!T.reach || !on(from)) return null;
       const aside = turnBy(beside, -seen[2] - lies), p = [from[0] + aside[0] * half / g, from[1] + aside[1] * half / g];
       const spot = (num(wide) || share * half) / g, hand = flesh.press({ at: p, size: spot });
-      const k = most ? T.far * half / g : 1 / g, R = T.dent * half / g;
+      const k = most ? T.reach * half / g : 1 / g, R = T.dent * half / g;
       let dent = null;
       return {
         to(v) {
@@ -2982,6 +2993,8 @@
       get ripples() { return !!region && dents.all.some((o) => !o.stays); },
       get half() { return region ? region.half : 1; },
       get most() { return region ? region.T.far * region.half : 0; },
+      /* How far a hand may take it. */
+      get reach() { return region ? region.T.reach * region.half : 0; },
       /* One for each that was given, in that order: the picture knows them by their number. What lies where nothing moves stays. */
       get rides() { return (s.rides || []).map((_, i) => (region && region.rideAt[i] ? region.rideAt[i].now : STAYS)); },
       get marks() { return region ? marksNow() : []; },
@@ -3215,12 +3228,13 @@
       }
     };
   }
-  /* Two of different parts that lie beside each other: both on the body or both on the head, near enough to come together, neither with its middle in the other. */
-  const NEAR = .5;          // that far apart, in halves of the smaller one
+  /* Two of different parts that lie beside each other: both on the body or both on the head, near enough to come together, neither with its middle in the other. How far each of them goes counts
+     too: a lively one reaches a neighbour that a calm one never comes to. */
+  const NEAR = .5;          // that far apart, in halves of the smaller one, and as far as both of them go
   const meetBeside = (p, q) => {
     if (!p.body.there || !q.body.there || p.body.shape.T.on !== q.body.shape.T.on) return false;
     const { way, apart } = meetingOf(p.s, q.s), one = reachAlong(p.s, way), two = reachAlong(q.s, way);
-    return apart > max(one, two) && apart - one - two < NEAR * min(one, two);
+    return apart > max(one, two) && apart - one - two < NEAR * min(one, two) + [p, q].reduce((far, { body }) => far + max(body.most, body.reach), 0);
   };
   /* Every pair of a list of { s, body }, and what else lies beside each other. Two pairs may have one name, so the other half is known by its place as well. */
   function contactsOf(list) {
@@ -3885,7 +3899,7 @@
   }
   /* apart: the names of those that are drawn by themselves, each on a picture of its own. Each has a map of its own then (mapFor), and the
      picture below them stands still there. */
-  function softsOf(list, f, size, apart = new Set()) {
+  function softsOf(list, f, size, apart = new Set(), note = () => {}) {
     const cell = [size[0] / MAP, size[1] / MAP], drawnPull = f.gravity || [0, 1];
     const newMap = () => ({ width: MAP, height: MAP, two: true, data: new Float32Array(MAP * MAP * 2), deep: null, turn: 0, far: 0 });
     const newDeep = () => ({ width: MAP, height: MAP, data: new Float32Array(MAP * MAP) }), own1 = new Map(), map = newMap();
@@ -4062,6 +4076,7 @@
       if (ready) return true;
       layers = sheet || layers;
       ready = true;
+      bodies.map((q) => easedNote(q.s, q.body)).filter(Boolean).forEach(note);
       return ready;
     }
     const stopHand = (q) => {
@@ -4172,7 +4187,7 @@
       const to = [0, 0], was = q.passed || to;
       pressing.forEach((h) => {
         if (!q.s.half || h.on.has(q) || ![...h.on].some((o) => o.s.group === q.s.group)) return;
-        const long = Math.hypot(...h.way) || 1, much = min(long, .45 * q.body.most) / long * PASSES * (q.s.front ? BEHIND : 1);          // a hand that goes further takes nothing more along
+        const long = Math.hypot(...h.way) || 1, much = min(long, .45 * q.body.reach) / long * PASSES * (q.s.front ? BEHIND : 1);          // a hand that goes further takes nothing more along
         to[0] -= h.way[0] * much;
         to[1] -= h.way[1] * much;
       });
@@ -4187,11 +4202,11 @@
       return {
         /* Where on the part it is, from its middle, as shares of its half size. */
         from: first && first.s.at && first.s.size ? [0, 1].map((n) => (o.at[n] - first.s.at[n]) / first.s.size[n]) : [0, 0],
-        on: once(got.map(({ q }) => nameOf(q))), most: max(0, ...got.map(({ q }) => q.body.most)),
+        on: once(got.map(({ q }) => nameOf(q))), most: max(0, ...got.map(({ q }) => q.body.reach)),
         to(v) {
           got.forEach(({ hand, q }) => {
             hand.to(v);
-            if (o.most) one.way = [num(v[0]) * q.body.most, num(v[1]) * q.body.most];
+            if (o.most) one.way = [num(v[0]) * q.body.reach, num(v[1]) * q.body.reach];
             else one.way = [num(v[0]), num(v[1])];
           });
           if (got.length) pressing.add(one);
@@ -4617,9 +4632,8 @@
     const parts = [], nameOf = (s) => s.group || s.name || s.kind;
     bodies.forEach(({ s, body }) => body.load(s.mask ? masks[s.mask] : null, {}));
     bodies.forEach(({ s, body }) => {
-      const { eased = 1, firmed = 1 } = (body.there && body.flesh) || {}, share = (v) => `${round(v * 100)}%`;
-      const left = `${share(firmed)} of firm and ${share(eased)} of ripple is left`;
-      if (min(eased, firmed) < .9) note(`"${nameOf(s)}" is stiffer than can be reckoned with: ${left}`);
+      const text = easedNote(s, body);
+      if (text) note(text);
     });
     const contacts = contactsOf(bodies), once = (names) => names.filter((v, i) => names.indexOf(v) === i);
     const cloths = softs.filter((s) => s.cloth).map((s) => {
@@ -5160,6 +5174,7 @@
       const wide = (num(size) || K.size * size1), landed = (p) => {
         const hits = [];
         masses.forEach((m) => {
+          if (!m.T.reach) return;
           const q = m.local(p.map((v, k) => v - m.o.centre[k])), x = q[0] / m.g + m.middle, y = q[1] / m.g + m.middle;
           const i = round(y) * m.side + round(x), end = m.side - .5;
           if (x >= 0 && y >= 0 && x < end && y < end && abs(q[2]) < m.o.radius * 1.5 && m.share[i] > .15) hits.push([m, [x, y]]);
@@ -5895,7 +5910,7 @@ await taken(b, until);
     const speaks = () => (graph && there('mouth') ? 'strip' : plainly);
     const pieced = !!f.pieces && !!pictures && !!pictures[f.pieces], bones = f.bones.slice().sort((a, b) => (pieced ? !!a.piece - !!b.piece : 0)).map((b, n) => ({ piece: pieced && b.piece, from: b.from, at: [b.at[0], b.at[1], b.tip[0] - b.at[0], b.tip[1] - b.at[1]], wide: b.wide / long(b.at, b.tip), more: ((l, r, end) => [r, end(l), end(r)])(b.wide / long(b.at, b.tip), (b.wide2 || b.wide) / long(b.at, b.tip), (w) => (b.soft ? w + b.soft / long(b.at, b.tip) : w * 1.9 + .1)), reach: clamp(h.h / long(b.at, b.tip), .3, 1.5), way: WAYS[b.how], swing: b.spring && swingOf(b, f, size), pin: b.how === 'stays' ? 1 : 0, mind: { n }, now: [0, 0],
       up: abs(b.tip[0] - b.at[0]) > long(b.at, b.tip) * .25 ? (b.tip[0] > b.at[0] ? -1 : 1) : b.at[0] < h.x ? 1 : -1 }));
-    const soft = f.soft && f.soft.length ? softsOf(f.soft, f, size, new Set(apart.map((a) => a.of).filter(Boolean))) : null;
+    const soft = f.soft && f.soft.length ? softsOf(f.soft, f, size, new Set(apart.map((a) => a.of).filter(Boolean)), (text) => global.console.warn('stage: ' + text)) : null;
     /* Where the soft parts are in a frame of a turn, looked up from the frame before it. That takes some ms for each, so it is done while the page has time, in pieces and one
        after the other from the front, as soon as the sheet has come. On a stage (patient) the head turns when all are known; who draws by hand has a frame looked up when it is shown. */
     const lieOf = (n, pictures, how = 'lies') => { const s = strips.turn, i = pictures[s.sheet], [w1, h1] = s.cell, row = floor(i.naturalWidth / w1), of = (k) => [i, k % row * w1, floor(k / row) * h1, w1, h1, s.at]; return aside[how](n, pictures[art.image], [{ image: pictures[art.image], at: [0, 0, ...size] }, ...apart.map((a) => ({ image: pictures[a.image], at: a.at })).filter((a) => a.image)], of, around.before); };

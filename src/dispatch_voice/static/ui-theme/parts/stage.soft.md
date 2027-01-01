@@ -1,7 +1,7 @@
 # stage: soft parts of a figure
 
 A soft part of a [character](stage.md) from one picture, moving with weight, any way up. A slap
-is a dent with one soft shade, a ripple, and a rebound.
+is a dent with a shade, a ripple, a rebound.
 
 `soft` in the face of a picture ([RIGS.md](../RIGS.md)) lists the parts. In dots of the picture, y down:
 
@@ -21,12 +21,12 @@ is a dent with one soft shade, a ripple, and a rebound.
 | `at` `size` `turn` | its middle, half its width and height, its turn in degrees. Lay it on the drawn outline: that goes along, a ring around it lets go |
 | `mask` | the name of a picture, white where something may move; with or instead of `at` and `size` |
 | `hold` | where it is attached: `"behind"` (as when not said) for a part seen from the front or back; seen from the side, a side of the oval (`"top"` `"bottom"` `"left"` `"right"`, turned with it) or a point |
-| `fold` | two points: the line where two halves meet. Two masses of their own, and cloth over them: [stage.cloth.md](stage.cloth.md) |
+| `fold` | two points: the line where two halves meet. Two masses, cloth over them: [stage.cloth.md](stage.cloth.md) |
 | `floor` | two points: the ground it lies on. There it stays, and goes to the sides instead |
 | `rides` | up to 6 things that lie on it stiff, a hand, a pendant: `outline` (3 to 60 points) or a `mask`; `hold`: the point it turns about |
 | `material` | what lies over it: `bare` `loose` `tight` `bra` `sport` `stiff` `plate` (nothing moves) |
-| `lively` | `"calm"` `"natural"` `"lively"`, or a number: 1 as it comes |
-| `weight` `bounce` | heavier (or bigger) is slower; bouncier swings longer. 1 as it comes |
+| `lively` | `"calm"` `"natural"` `"lively"`, or a number: 1 as it comes, 0 still, also when touched |
+| `weight` `bounce` | heavier (or bigger) is slower; bouncier swings longer ([life](stage.life.md)). 1 as it comes |
 | `on` | what carries it: `"head"`, `"body"`, or a name your app carries (`carry`, below) |
 | `inputs` | how much of each cause it feels: `turn` `nod` `tilt` `sway` `rise` `breath` `laugh` `push` |
 | `name` | what the events call it; else its kind |
@@ -67,8 +67,8 @@ const hand = she.press({ at: [512, 700] });  hand.to([20, -8, 0]);  hand.free();
 
 With less motion soft parts stand still.
 
-**Rate.** A real chest swings 4 to 5 times a second. In a drawing that trembles: these are slower.
+**Rate.** A real chest swings 4 to 5 times a second. Drawn, that trembles: slower here.
 **Separate parts.** `UIComponents.stage.sums.softMesh` moves the points of a mesh: `src/parts/stage/flesh-mesh.js`.
 
 **Based on.** Linear elasticity on a grid, blows as in Dynamic Kelvinlets (de Goes and James, 2018), softer up than down (Cai and others, 2018). The picture: a grid
-drawn as triangles (Pineda, 1988), read by cubic B-spline (Sigg and Hadwiger, 2005). Own code.
+drawn as triangles (Pineda, 1988), read by cubic B-spline (Sigg and Hadwiger, 2005).

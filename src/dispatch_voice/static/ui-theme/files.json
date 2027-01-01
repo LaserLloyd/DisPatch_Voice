@@ -1,7 +1,7 @@
 {
   "name": "CoreForge",
   "version": "3.0.0",
-  "hash": "8add3f44c6ea",
+  "hash": "6c5d46913632",
   "repo": "LaserLloyd/CoreForge",
   "parts": {
     "core": {
@@ -452,7 +452,7 @@
   },
   "files": {
     "README.md": "b01400896967986155e1d2d1b858aa53fd68f75d2f416f32523fb28d018dbd88",
-    "VERSION": "398dbac6b2581d6f145a5138024f33ef42328bb501849e3e44e6345eabf17378",
+    "VERSION": "f11346802f82628b29b738c9d14c3dfa0ff0dc1a715d26193675099f463aae6b",
     "icons.svg": "73675c3673bde938db78d392da34b112c1887e479a6b71870a63c9c1d8eb08bf",
     "parts/animals.md": "b854b5ff571ec3bce1cde775da94e24d2f8ee9945f751de66fa37eb443480087",
     "parts/core.md": "f89ebd6abed87dbcaf639dee6949ba9aadd2719cfc86adfa668328398b02dd18",
@@ -467,10 +467,10 @@
     "parts/stage.fail.md": "fd6abe66323425398b18ae3cb9dae1ace6e290ff9030c37ef7c94be94e22ff23",
     "parts/stage.figure.md": "c24ea83cabc0e695cd15ab5a8ec18aa4ef32621f7cc5e5844f063d4af888adb2",
     "parts/stage.film.md": "b5c41014a058e7b3559626e244bbd7093ec295e8a6e1eb99133cc590bc7a3558",
-    "parts/stage.life.md": "078bda54db9161fdfd2f35ff8c534d54e67b67520e643d4cb35707501adbd830",
+    "parts/stage.life.md": "f44fb99c5e32796c656be6298c9cc109a9de2f881ae879052e3cbc5c89597be8",
     "parts/stage.md": "b77b7a6c1ea52f3de6141313da02f76f8186390164bf09271086e511b0cbb4e7",
     "parts/stage.reply.md": "48193af1a7c3e32f160aa39b85e9f3b69851476d03e986da6a36550d8e9785a9",
-    "parts/stage.soft.md": "6d4be9eea68ba64f6a9e3cbe22ee09755ffcb7d875cdd9b74af6e5ca636d1113",
+    "parts/stage.soft.md": "3e67d5efeeaefc2dc223d5aab8b3bb523c070a28d43fc2b9246453837b931914",
     "parts/stage.sound.md": "d34e812d90dd5d3f18dbf6eb7e99dfd32f69cb7ea661dfe931ccc3b06f59434c",
     "parts/stage.speak.md": "8b0a3db519ef171f28916c5d6a6c92c05898c2ef996fe2cfe9d6bf243ee7469d",
     "parts/stage.touch.md": "0f2afe1657054696912250ee25922651b5d4a137c7552fe9890c40948d04e408",
@@ -480,8 +480,8 @@
     "parts/ui-menus.css": "06441f9297aeacbe7f5ef3d2791c97d0a661a048692ea1793510736f7b588677",
     "parts/ui-menus.js": "69068f6f275323cbd9b815476a5de5e67d4832b4b6a2cd455d4ea32eabcd2ff7",
     "parts/ui-rigs.js": "f83f5af54287f1296bb127f89ed6f2bfa7f59b98d18dcfc5a3195465a35385e1",
-    "parts/ui-stage.css": "43fe53bb6aac2d0586f6f5dd891aabfb0cc47eb0f058c8bb4442fdc7bdda19cc",
-    "parts/ui-stage.js": "00c4963eaea8936d9dbab2c73ab851aec78a32b7a03f88a6c0ffb43853cae19c",
+    "parts/ui-stage.css": "2b475b5d35560b48dc2dbc81a6ad9a762157886d7487ef8334148190cc392541",
+    "parts/ui-stage.js": "af19d9bbb697b9bcff3afe76d59cc31c191ee700eba4d86cac7e53734c908665",
     "parts/ui-voice.css": "ac9256aeabcaf989cda49c70ef577e3781435e041ad821675b84b83a15d674f4",
     "parts/ui-voice.js": "2535b0207fe4e00b6fd0bacb22e7f8ae6fd214f101055f56d9d3e95ae83be13f",
     "parts/voice.md": "2127954873bfa5ad3b09aa9c347c0b5d19139ed2e7bf264ad7cbaabaaaefe95f",
