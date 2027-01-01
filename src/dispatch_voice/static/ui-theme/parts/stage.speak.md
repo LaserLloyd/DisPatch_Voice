@@ -13,13 +13,16 @@ bot.react('celebrate');
 | `captions: element` | an element of yours shows the words as they are said, a line at a time. The word of the moment has `data-ui-now` |
 | `on('word', fn)` | the same for your own code: `{ text, index, start, end }`. With `say`, `read` and `speak` |
 | `watch: true`, `watch(on)` | the eyes follow the pointer while it moves |
-| `shape: 'full'` | the whole picture in a frame, instead of a face in a circle |
+| `shape` | `'full'`: the whole picture in a frame; `'circle'`: a face in a circle. Without it, as the character's file says |
 
 **Its mouth on a person's voice** (a puppet): `bot.audio(microphoneStream)`. `bot.mic(stream)` is the other thing: it listens to you.
 
 **The voice of the device** is the browser's `speechSynthesis`. It tells no page what it sounds like, only, with most voices, which word it has
 reached. So the mouth follows a plan of the words, and each word it reaches sets the plan right. A voice from a service of yours is better:
 play it, and give the stage the player (`audio`) and, where you have them, the times of the words (`say`).
+
+**How much is seen:** `view: 'shoulders'`, or `bot.view('waist')` at any time: `face`, `shoulders`, `waist`, `whole`, or `{ x, y, w, shape }` in the picture's units. `bot.views` and `UIComponents.stage.views(rig)`
+list the ones this character has; of one it does not have, the widest before it is taken. `view('')` is what the file says (`focus`, and `shape: 'full'`). The file does not change: your app keeps the name. It comes before `shape`.
 
 **From spelling to mouth shapes** (`say`, `read`, `speak`): pairs of letters that are one sound (th, sh, oo, ea) and a silent e are known, and
 vowels last longer. It is made for English; other languages with Latin letters get plausible mouths, other scripts a rhythm.
