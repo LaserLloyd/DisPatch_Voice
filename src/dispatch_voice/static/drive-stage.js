@@ -146,7 +146,8 @@ async function savedRig(url, { win, stage }) {
   if (typeof images !== 'object' || !Object.values(images).concat(raw?.still || []).every((v) => typeof v === 'string' && INSIDE.test(v))) {
     throw new Error('it has a picture that is not inside it');
   }
-  return stage.check(raw, { dataOnly: true }).rig;
+  const { rig } = stage.check(raw, { dataOnly: true });
+  return { rig, whole: raw.shape === 'full' };      // DisPatch keeps beside it how it is shown
 }
 
 /**
@@ -270,13 +271,14 @@ export function createCharacter({
       useLips();
     }));
   }
-  /** Draw `avatar` in the ring; throws if it cannot be. */
-  async function draw(core, avatar) {
+  /** Draw `avatar` in the ring, `whole` = all of its picture, in a frame; throws if it cannot be. */
+  async function draw(core, avatar, whole = false) {
     host = doc.createElement('span');
     host.className = 'drive-stage';
     host.setAttribute('aria-hidden', 'true');
     ring.insertBefore(host, ring.querySelector('.drive-dot'));
-    bot = core.stage(host, { avatar, still: picture, ring: false });
+    if (whole && avatar.size) host.style.setProperty('--drive-whole', `${(avatar.size[0] / Math.hypot(...avatar.size)) * 100}%`);
+    bot = core.stage(host, { avatar, still: picture, ring: false, ...(whole ? { shape: 'full' } : {}) });
     // A stage from 2.4.2 on says where it failed and a short word for why.
     const named = (error) => {
       const p = bot && bot.problem;
@@ -352,7 +354,7 @@ export function createCharacter({
       try {
         const avatar = await source();
         if (over) return false;
-        if (avatar) return await draw(core, avatar);
+        if (avatar) return await (avatar.rig ? draw(core, avatar.rig, avatar.whole) : draw(core, avatar));
       } catch (e) {
         if (over) return false;
         discard();

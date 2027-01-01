@@ -97,7 +97,10 @@ body.drive-open { overflow: hidden; }
   transition: opacity .2s ease, filter .2s ease;
 }
 .drive-stage:not([data-live]), .drive-stage:not([data-live]) * { visibility: hidden !important; }
+.drive-stage { display: grid; place-items: center; }
 .drive-stage > .ui-stage { inline-size: 100%; }
+/* A whole picture in its frame: as large as it fits into the round of the ring (drive-stage.js gives its share of the diagonal). */
+.drive-stage > .ui-stage[data-ui-shape="full"] { inline-size: calc(var(--drive-whole) * 1.12); }
 .drive-stage .ui-stage__disc { background: var(--bg-tertiary); }
 .drive-face[hidden] { display: none; }
 .drive-letter {

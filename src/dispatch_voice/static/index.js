@@ -366,10 +366,12 @@ export function createVoiceApp(shell, { shellMod, drive: D, settings: DS, tools:
   // ---- a character's Details: one "Voice" row (DisPatch 4.3, `ctx.surface`) --
   const detailRows = new Set();  // { node, bot, onChange }
   function detailRow(h) {
-    return DS.characterDetailsRow(h.bot, status, h.onChange, {
+    const row = DS.characterDetailsRow(h.bot, status, h.onChange, {
       voiceOn, canFlags: voiceAdmin(), notify: (m) => toast(m, true),
       saved: () => { refreshStatus(); },
     });
+    row.dataset.uiSave = 'off';   // it saves by itself: the page's save bar leaves it alone, redrawn too
+    return row;
   }
   function paintDetails() {
     for (const h of detailRows) {
@@ -379,6 +381,16 @@ export function createVoiceApp(shell, { shellMod, drive: D, settings: DS, tools:
       h.node.replaceWith(next);
       h.node = next;
     }
+  }
+  // The preview of a bot's talking character, and the character maker: the bot's own voice says the line.
+  if (!lockedMount && shell.bots && shell.bots.voiceSample) {
+    const dispose = shell.bots.voiceSample(async (bot, line, signal) => {
+      if (!status) status = await DS.voiceStatus();
+      const r = await fetch(`/api/voice/preview?voice=${encodeURIComponent(bot.voice || status.default_voice || '')}&text=${encodeURIComponent(line)}`, { credentials: 'same-origin', signal });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.blob();
+    });
+    if (typeof dispose === 'function') disposers.push(dispose);
   }
   if (!lockedMount && shell.bots && shell.bots.rowExtra) {
     const dispose = shell.bots.rowExtra((bot, onChange, ctx) => {
