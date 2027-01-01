@@ -37,3 +37,6 @@ a new `follow`, `off()`, `follow(null)` and `destroy()` let go.
 The browser wakes the graphics card for a page once, and the page stands still meanwhile: from a fifth of a second to two.
 `UIComponents.stage.prepare()` does that while the app starts, behind its loading picture, so that opening the first chat does
 not. It resolves to whether the card is there, and may be called again at no cost; `prepare(900)` for a stage larger than 640 dots.
+
+Opening a character is work in pieces of a few ms, with the page in between. For a moment after `ready` its eyes stay open, until their lids are made, and
+a head that has a sheet of turns begins to use it when all its frames are known. A puppet drawn by hand, a film and a still wait for neither.
