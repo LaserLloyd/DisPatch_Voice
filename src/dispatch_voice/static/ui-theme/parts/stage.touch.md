@@ -21,5 +21,8 @@ const hand = bot.press({ at }); hand.to([20, -8, -10]); hand.free();
 | `hit({ at, to: [x, y, z], hard, size })` | one blow; z goes in when it is below 0. Gives the parts it landed on |
 | `press({ at, size })` | a hand that stays. `to([x, y, z])`: how far it has gone since, in units of the package; `free()` lets go; `on`: the parts under it |
 
+**How far it is now:** `bot.swings` gives `[{ on, name, x, y }]`, one for each soft part, each half of a pair by itself: how far it is
+from how it was drawn, where it has gone furthest, in pixels of the screen. For a graph or a test.
+
 `on` has the `name` of a part, else its `group`, else its `kind`. A hand that is held stays through another `view` and another character. With less motion nothing is touched. On a character an app draws by itself the
 same calls are on `bot.standIn()`. The numbers of a finger, by eye: `src/parts/stage/hand.js`.
