@@ -103,6 +103,7 @@ MIT No Attribution ([MIT-0](LICENSE)). Releases up to 1.6.0 were MIT. The speech
 
 ## Recent updates
 
+- **2027-01-01:** A voice chat shows a character in the frame that was set by hand for it in DisPatch's character maker.
 - **2027-01-01:** The interface kit is refreshed, the same as DisPatch Chat.
 - **2027-01-01:** The interface kit is refreshed, the same as DisPatch Chat: the halves of a chest lie on layers of their own.
 - **2027-01-01:** The interface kit is refreshed, the same as DisPatch Chat: a chest moves when the character talks, breathes and turns. A tap on the picture in a voice chat mutes, as always.

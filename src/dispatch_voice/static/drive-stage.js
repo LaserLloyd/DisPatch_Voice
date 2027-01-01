@@ -158,6 +158,8 @@ async function savedRig(url, { win, stage }) {
  */
 export function inRound(rig, view) {
   if (view !== 'whole' && view !== 'waist') return view;
+  const own = rig.views?.[view];                      // its frame was set by hand in the maker
+  if (own) return { x: own.x, y: own.y, w: own.w };
   const [w, h] = rig.size;
   const art = rig.parts.flatMap((p) => (p.arts ? Object.values(p.arts) : [p.art])).find((a) => a?.face?.head);
   const side = Math.min(w, h);

@@ -717,6 +717,8 @@ test('the ring is round: the whole picture is its widest circle, with the head a
   const rig = (size, head, at = [0, 0]) => ({ size, parts: [{ arts: { rest: { at, face: { head } } } }] });
   for (const plain of ['', 'face', 'shoulders']) assert.equal(inRound(rig([10, 10], {}), plain), plain);
   assert.deepEqual(inRound(rig([1000, 1000], { x: 400, y: 300, w: 180, h: 200 }), 'whole'), { x: 500, y: 500, w: 1000 });
+  const set = { ...rig([1000, 1000], { x: 400, y: 300, w: 180, h: 200 }), views: { whole: { x: 300, y: 350, w: 420 } } };
+  assert.deepEqual([inRound(set, 'whole'), inRound(set, 'waist').w], [{ x: 300, y: 350, w: 420 }, 1000], 'a frame set by hand comes first');
   assert.deepEqual(inRound({ size: [600, 800], parts: [{ art: {} }] }, 'whole'), { x: 300, y: 400, w: 600 }, 'nobody: the middle');
   for (const [size, tall] of [[[800, 1600], 160], [[800, 1600], 220], [[1600, 800], 200]]) {
     for (const view of ['whole', 'waist']) {
