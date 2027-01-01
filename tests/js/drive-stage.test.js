@@ -11,7 +11,7 @@ import { join } from 'node:path';
 
 import { HAS_DOM, STATIC, settle } from './_shell-fake.js';
 import { domSkip } from './_require-dom.js';
-import {
+import { inRound,
   animalFor, createCharacter, loadStage, watchHearing, ANIMAL_PICTURES, CORE_NEEDS, FLUSH_MS, HEARING_BEHIND_S, HEARING_LATE_S,
 } from '../../src/dispatch_voice/static/drive-stage.js';
 
@@ -712,3 +712,19 @@ for (const [what, shellStage, lines] of [
     assert.equal(said.length, lines, said.join(' | '));
   });
 }
+
+test('the ring is round: the whole picture is its widest circle, with the head and the chest in it', () => {
+  const rig = (size, head, at = [0, 0]) => ({ size, parts: [{ arts: { rest: { at, face: { head } } } }] });
+  for (const plain of ['', 'face', 'shoulders']) assert.equal(inRound(rig([10, 10], {}), plain), plain);
+  assert.deepEqual(inRound(rig([1000, 1000], { x: 400, y: 300, w: 180, h: 200 }), 'whole'), { x: 500, y: 500, w: 1000 });
+  assert.deepEqual(inRound({ size: [600, 800], parts: [{ art: {} }] }, 'whole'), { x: 300, y: 400, w: 600 }, 'nobody: the middle');
+  for (const [size, tall] of [[[800, 1600], 160], [[800, 1600], 220], [[1600, 800], 200]]) {
+    for (const view of ['whole', 'waist']) {
+      const head = { x: size[0] / 2, y: tall, w: tall * 0.9, h: tall };
+      const { x, y, w } = inRound(rig(size, head), view);
+      assert.ok(x - w / 2 >= 0 && x + w / 2 <= size[0] && y - w / 2 >= 0 && y + w / 2 <= size[1], 'inside the picture');
+      assert.ok(Math.hypot(head.x - x, head.y - tall / 2 - y) < w / 2, 'the top of the head is in the circle');
+      assert.ok(Math.hypot(head.x - x, head.y + tall * 1.6 - y) < w / 2, 'the chest too');
+    }
+  }
+});

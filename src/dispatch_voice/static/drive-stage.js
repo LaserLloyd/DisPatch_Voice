@@ -152,6 +152,26 @@ async function savedRig(url, { win, stage }) {
 }
 
 /**
+ * How much of a character shows in the ring, which is round: a name of the stage's views, or the
+ * place of a circle in the picture. 'whole' is the widest circle the picture has, not a frame, and
+ * this and 'waist' stand low enough to have the chest in them and high enough to keep the top of the head.
+ */
+export function inRound(rig, view) {
+  if (view !== 'whole' && view !== 'waist') return view;
+  const [w, h] = rig.size;
+  const art = rig.parts.flatMap((p) => (p.arts ? Object.values(p.arts) : [p.art])).find((a) => a?.face?.head);
+  const side = Math.min(w, h);
+  if (!art) return view === 'whole' ? { x: w / 2, y: h / 2, w: side } : view;
+  const { head } = art.face;
+  const [left, top] = art.at || [0, 0];
+  const tall = Math.max(head.w, head.h);
+  const across = view === 'whole' ? side : Math.min(side, tall * 5.2);        // the stage's own measure for 'waist'
+  const inside = (at, size) => Math.max(across / 2, Math.min(size - across / 2, at));
+  const low = Math.max(0, Math.min(tall * 1.5, across / 2 - tall * 0.8));
+  return { x: inside(left + head.x, w), y: inside(top + head.y + low, h), w: across };
+}
+
+/**
  * `ears` (the part `hearing`) as the stage's reader, which calls `down(why)` once when it did not
  * start, falls behind the voice, or the drawing has become slow beside it (`slow`: s for one).
  */
@@ -272,14 +292,13 @@ export function createCharacter({
       useLips();
     }));
   }
-  /** Draw `avatar` in the ring, `view` = how much of it ('whole': all of its picture, in a frame); throws if it cannot be. */
+  /** Draw `avatar` in the ring, `view` = how much of it (inRound); throws if it cannot be. */
   async function draw(core, avatar, view = '') {
     host = doc.createElement('span');
     host.className = 'drive-stage';
     host.setAttribute('aria-hidden', 'true');
     ring.insertBefore(host, ring.querySelector('.drive-dot'));
-    if (view === 'whole' && avatar.size) host.style.setProperty('--drive-whole', `${(avatar.size[0] / Math.hypot(...avatar.size)) * 100}%`);
-    bot = core.stage(host, { avatar, still: picture, ring: false, ...(view ? { view } : {}) });
+    bot = core.stage(host, { avatar, still: picture, ring: false, ...(view ? { view: inRound(avatar, view) } : {}) });
     // A stage from 2.4.2 on says where it failed and a short word for why.
     const named = (error) => {
       const p = bot && bot.problem;

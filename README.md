@@ -103,6 +103,7 @@ MIT No Attribution ([MIT-0](LICENSE)). Releases up to 1.6.0 were MIT. The speech
 
 ## Recent updates
 
+- **2027-01-01:** In a voice chat the picture or the talking character is round and fills the ring, however much of it shows.
 - **2027-01-01:** The interface kit is refreshed, the same as DisPatch Chat: a chest moves with the cloth over it, and the voice chat shows as much of a character as was chosen for it.
 - **2027-01-01:** The preview of a talking character in DisPatch speaks in the bot's own voice. A character shown as a whole picture is whole in the voice chat too.
 - **2027-01-01:** The interface kit is refreshed, the same as DisPatch Chat: soft parts of a talking character go on moving while it turns its head.
