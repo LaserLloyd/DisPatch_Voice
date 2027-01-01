@@ -1,7 +1,7 @@
 /* GENERATED part ui-stage.js: CoreForge 3.0.0, drop-in bundle (ui-theme/).
    https://github.com/LaserLloyd/CoreForge . Do not edit this copy: update the whole
    folder (python ui-theme/update.py) and keep app styles in the app.
-   body sha256: 4d3c96d3c370b15a */
+   body sha256: b82eaf9c8489fac2 */
 /* ui-stage.js: a character in a circle that waits, listens, thinks and talks: from a picture and a
    sound alone, or from a rig drawn in layers (optional part of CoreForge; needs ui-components.js).
    Directions: docs/parts/stage.md. The rig format: docs/RIGS.md
@@ -142,6 +142,8 @@
     const f = plain(rig.focus) ? rig.focus : {};
     rig.focus = { x: num(f.x, size[0] / 2), y: num(f.y, size[1] / 2), w: clamp(num(f.w, min(size[0], size[1])), big / 64, big * 2), face: num(f.face, 0) };
     if (rig.focus.face > 0 && rig.focus.w > rig.focus.face * FEEL.minView) { rig.focus.w = rig.focus.face * FEEL.minView; notes.push('moved closer: the face was too small to see it talk'); }
+    /* What is seen in a view of that name, when somebody set it: numbers only. */
+    if (rig.views !== undefined) { const own1 = {}; VIEWS.forEach((k) => { const v = ownView(rig, k); if (v) own1[k] = { x: clamp(v.x, 0, size[0]), y: clamp(v.y, 0, size[1]), w: clamp(v.w, big / 64, big * 2) }; }); if (Object.keys(own1).length) rig.views = own1; else delete rig.views; }
     if (rig.shape !== 'full') delete rig.shape;          // for a stage that is not told a shape
     rig.style = rig.style === 'stepped' ? 'stepped' : 'smooth'; rig.rate = clamp(num(rig.rate, 12), 6, 24); rig.pixel = rig.pixel === true;
     const clips = {};
@@ -1995,7 +1997,9 @@
      mask: { width, height, data }, one number for each place of the picture, 1 where something may move, or nothing; masks: those of
      what lies on it. Nothing comes back when nothing of it can move. */
   const regionOf = (...given) => atOnce(regionIn(...given));
-  function* regionIn(s, size, drawn, headH, mask, masks) {
+  function* regionIn(s, size, weight, headH, mask, masks) {
+    /* Hung from further round it is as if the whole of it was drawn turned by that: the grid, what holds it and the weight alike. */
+    const turned = num(s.anchor) * PI / 180, drawn = turned ? turnBy(weight, turned) : weight;
     if (!COVERS[s.material][2]) return null;          // under a plate nothing gives
     const read = (m, x, y) => {
       const column = clamp(floor(x / size[0] * m.width), 0, m.width - 1);
@@ -2201,7 +2205,7 @@
       meets: s.other ? turnBy(meetingOf(s, s.other).way, -lies).concat(MEETS) : null
     });
     return {
-      T, w, h, g, half, lies, down, held, part, shows, swells, about, tightest, seam, sideOf, across, ground, rides, rideAt, flesh,
+      T, w, h, g, half, lies, turned, down, held, part, shows, swells, about, tightest, seam, sideOf, across, ground, rides, rideAt, flesh,
       toGrid, toPicture, middle: at, oval: long,
       /* Places of the grid against the oval: how far out, 1 on its edge, and which way outwards is. */
       offOf(p) {
@@ -2896,7 +2900,7 @@
        the picture itself. */
     function step(dt, place = [0, 0, 0], pull = drawn, seenAt = place) {
       if (!region) return;
-      const { T, g, half, lies, down, flesh } = region, to = [num(place[0]) / g, num(place[1]) / g, num(place[2]), num(place[3]) / g];
+      const { T, g, half, lies, turned, down, flesh } = region, to = [num(place[0]) / g, num(place[1]) / g, num(place[2]), num(place[3]) / g];
       seen = seenAt;
       if (dt > .4) restart();
       if (!was || !(dt > 0)) {
@@ -2905,17 +2909,17 @@
       }
       /* The grid lies turned on the picture, so the way is turned into it. A jump from here to there between two pictures is no blow
          without end: its speed is taken up in a few steps. */
-      const go = turnBy([(to[0] - was[0]) / dt, (to[1] - was[1]) / dt], -lies);
+      const go = turnBy([(to[0] - was[0]) / dt, (to[1] - was[1]) / dt], turned - lies);
       const fasterX = go[0] - speed[0], fasterY = go[1] - speed[1], fasterZ = (to[3] - was[3]) / dt - speed[2];
       const top = T.far * half / g * T.hz * 10, faster = Math.hypot(fasterX, fasterY, fasterZ);
       const k = faster > 1e-3 ? top * Math.tanh(faster / top) / faster : 1;
       speed = [speed[0] + fasterX * k, speed[1] + fasterY * k, speed[2] + fasterZ * k];
-      jolt = turnBy([fasterX * k * g * T.gain * T.side, fasterY * k * g * T.gain], lies);
+      jolt = turnBy([fasterX * k * g * T.gain * T.side, fasterY * k * g * T.gain], lies - turned);
       leans = [num(pull[0]) - drawn[0], num(pull[1]) - drawn[1]];
       was = to;
       place1 = [place1[0] + speed[0] * T.gain * T.side * dt, place1[1] + speed[1] * T.gain * dt, to[2], place1[3] + speed[2] * T.gain * dt];
       /* What is drawn is how much further it hangs than it was drawn. */
-      const slept = flesh.rests, hangs = turnBy([num(pull[0]), num(pull[1])], -to[2] - lies);
+      const slept = flesh.rests, hangs = turnBy([num(pull[0]), num(pull[1])], turned - to[2] - lies);
       flesh.step(dt, place1, hangs.map((v, i) => down[i] + PULL_SEEN * (v - down[i])));
       if (slept && flesh.rests && !dents.any) return;
       dents.step(dt);
@@ -3503,7 +3507,7 @@
     }
     /* Where a part ends to the side, seen along the pull: out from there. */
     function rimAt(i, between) {
-      const { shape, far } = under.reduce((a, q) => (q.far[i] < a.far[i] ? q : a)), [x, y] = turnBy(shape.down, shape.lies);
+      const { shape, far } = under.reduce((a, q) => (q.far[i] < a.far[i] ? q : a)), [x, y] = turnBy(shape.down, shape.lies - shape.turned);
       const [a, b] = shape.outward(shape.toGrid(left + (i % w + .5) * g, top + (floor(i / w) + .5) * g)), l = Math.hypot(x, y);
       const across = l ? (a * y - b * x) / l : 0;
       if (!l) return [0, 0, 0];
@@ -4329,6 +4333,7 @@
       }
       const group = typeof s.name === 'string' && s.name ? s.name.slice(0, 40) : s.kind;
       const places = two.map((o) => ({ at: point(o.at), size: [o.size[0], o.size[1]], turn: num(o.turn, num(s.turn)) }));
+      /* Where it hangs from is said of each half, or once for both. */
       return two.map((o, n) => Object.assign({}, s, { beat: num(s.beat) + n * 1.2, name: `${group}-${n + 1}` }, o, places[n], {
         group, half: n + 1, other: places[1 - n], fold: null, rides: o.rides, ofBoth: n ? null : s.rides
       }));
@@ -4353,7 +4358,7 @@
           other: s.half ? s.other : null, dressed: typeof s.dressed === 'boolean' ? s.dressed : s.material !== undefined,
           hold: holdOf(s), fold: lineOf(s.fold), floor: lineOf(s.floor), rides: cleanShapes(s.rides, point, images, note),
           ofBoth: s.half ? cleanShapes(s.ofBoth, point, images, note) : []
-        }, s.half && (s.front === 1 || s.front === 2) ? { front: s.front } : {}, s.half && num(s.tied) > 0 ? { tied: min(num(s.tied), TIED_MOST) } : {});
+        }, s.half && (s.front === 1 || s.front === 2) ? { front: s.front } : {}, num(s.anchor) ? { anchor: clamp(num(s.anchor), -180, 180) } : {}, s.half && num(s.tied) > 0 ? { tied: min(num(s.tied), TIED_MOST) } : {});
       }
       const spring = cleanSpring(s);
       if (!spring || !placed) {
@@ -6134,7 +6139,7 @@ await taken(b, until);
     const lips = parts.find((p) => plain(p.swap) && p.swap.by === 'mouth' && Object.keys(p.arts).length > 1), speaks = () => !!lips || [...faces.keys()].some((a) => a.face.mouth && faces.get(a).speaks !== 'still');          // asked anew: a sheet of frames may come later
     const colour = (c) => (typeof c === 'string' ? (own(rig.palette, c) ? rig.palette[c] : c) : 'transparent');
     const path = (s) => { let p = paths.get(s.path); if (!p) { p = new global.Path2D(s.path); paths.set(s.path, p); } return p; };
-    const size = rig.size, face = whole ? { x: rig.size[0] / 2, y: rig.size[1] / 2, w: max(rig.size[0], rig.size[1]) } : rig.focus; let cells = null;
+    const size = rig.size, face = whole ? ownView(rig, 'whole') || { x: rig.size[0] / 2, y: rig.size[1] / 2, w: max(rig.size[0], rig.size[1]) } : rig.focus; let cells = null;
 
     /* Which drawing of a part is due: a clip's word, the mouth, or a channel past its marks. */
     function drawing(p, m) {
@@ -6436,14 +6441,19 @@ await taken(b, until);
 
   /* ---- How much of a character is seen ----
      viewsOf(rig) → { face, shoulders, waist, whole }, each { x, y, w } in the units of the picture, `whole` with shape 'full'. Only those that show clearly
-     more than the one before: a picture that ends at the shoulders has no waist. For a character without a face of its own on a picture: only `whole`. */
+     more than the one before: a picture that ends at the shoulders has no waist. For a character without a face of its own on a picture: only `whole`. What the file says itself about one of them
+     (`views`, { x, y, w } for each name) comes first. */
   const VIEWS = ['face', 'shoulders', 'waist', 'whole'], VIEW_STEP = 1.12;
   /* The nearest view: the head with room around it, with the tips of what else moves. At most as wide as the picture's shorter side. */
   function nearestView({ head: h, bones }, [w, t], least1 = .4) {
     const near = max(h.w, h.h) * 1.75, needs = max(near, ...(bones || []).map(({ tip }) => 2.1 * max(abs(tip[0] - h.x), abs(tip[1] - h.y)))), least = min(w, t); return clamp(min(needs, h.w * 2.4), least * least1, least);
   }
   const viewAt = (v, w, size) => clamp(v, min(w / 2, size / 2), max(size - w / 2, size / 2));
+  const ownView = (rig, k) => (plain(rig.views) && plain(rig.views[k]) && num(rig.views[k].w) > 0 ? { x: num(rig.views[k].x), y: num(rig.views[k].y), w: num(rig.views[k].w), face: 0 } : null);
   function viewsOf(rig) {
+    const out = foundIn(rig); VIEWS.forEach((k) => { const v = ownView(rig, k); if (v) out[k] = k === 'whole' ? Object.assign(v, { shape: 'full' }) : v; }); return out;
+  }
+  function foundIn(rig) {
     const [W, H] = rig.size, out = {}, least = min(W, H), all = { x: round(W / 2), y: round(H / 2), w: max(W, H), face: 0, shape: 'full' }, art = (rig.parts || []).flatMap((p) => [p.art].concat(p.arts ? Object.values(p.arts) : [])).find((a) => a && a.face && a.face.head); if (!art) return { whole: all };
     const { head: h } = art.face, [ax, ay] = art.at || [0, 0], size = max(h.w, h.h); let w0 = nearestView(art.face, [W, H], .2); const put = (k, w, y) => { out[k] = { x: round(viewAt(ax + h.x, w, W)), y: round(viewAt(ay + y, w, H)), w: round(w), face: 0 }; w0 = w; }; put('face', w0, h.y);
     /* From a little above the hair down to the shoulders, or to the waist: so many heights of the face. */
@@ -6603,7 +6613,7 @@ await taken(b, until);
         if (mine.signal.aborted || over) return false;
         if (!ctx) throw flaw('canvas', 'nothing to draw on');
         if (got.parts.some((x) => Object.values(x.arts).some((a) => a.face))) { await benched(kindsFor(got), sideOf()); await uploaded(got, pictures, () => !mine.signal.aborted && !over); if (mine.signal.aborted || over) return false; }
-        whole = wholeOf(got); const next = puppet(got, pictures, whole); await inPieces(next.readied(), () => !mine.signal.aborted && !over); if (mine.signal.aborted || over) return false; if (next.soft) { await new Promise((ok) => global.setTimeout(ok)); if (mine.signal.aborted || over) return false; } framed(got.size); size();
+        whole = wholeOf(got); const next = puppet(got, pictures, whole); await inPieces(next.readied(), () => !mine.signal.aborted && !over); if (mine.signal.aborted || over) return false; if (next.soft) { await new Promise((ok) => global.setTimeout(ok)); if (mine.signal.aborted || over) return false; } framed(whole && ownView(got, 'whole') ? [1, 1] : got.size); size();
         const before = art ? mapsOn(Object.values(art[1])) : [];
         next.draw(ctx, W, make(got, next).out, 0, true);                                       // it has to draw once before it takes the old one's place
         if (art) Object.values(art[1]).forEach((i) => { if (!Object.values(pictures).includes(i)) forget(i); }); forgetMaps(before); unload1(); unload1 = () => late.abort(); doll = next; art = [got, pictures]; rig = got; name = o.name || got.name; if (!o.still && typeof got.still === 'string') { try { showStill(pictureUrl(got.still, '')); } catch (e) { /* it has a letter */ } }

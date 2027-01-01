@@ -11,10 +11,11 @@ over ribs that stay. What is worn lies over both as a thing of its own. Comes wi
 ]
 ```
 
-**A pair.** `pair` takes the place of `at` and `size`: two of `{ at, size, turn, mask, … }`. What stands beside it counts for both, what stands
+**A pair.** `pair` stands for `at` and `size`: two of `{ at, size, turn, mask, … }`. What stands beside it counts for both, what stands
 in one of them for that one. They are two bodies: where they would run into each other they push each other away, and are never seen in each other. The second is a little
 slower, so they are never quite in step (`beat` or `weight` in one of them says otherwise). Other parts that lie beside each other, a chest over a belly, push each other away as well. A touch reports the name of the pair; its halves are
-called `chest-1` and `chest-2`, or their own `name`. Buttocks may be a pair too.
+called `chest-1` and `chest-2`, or their own `name`. So may buttocks be.
+`anchor`: what it hangs from and swings along, in degrees clockwise from straight above (-180 to 180).
 `tied`, 0 to .9: what is worn over both ties them, and a poke on one brings the other that share of its way; the cloth between them goes the way of both. `front`, 1 or 2: that
 half lies before the other. They slide over each other, a poke where both are goes to the front one, and each has its own cloth (`over`: `["chest-1"]`, `["chest-2"]`). *One covering over both* is one cloth `over` `["chest"]`.
 Each hangs at its own place of the trunk: when the shoulders turn one comes forward while the other goes back, when the trunk leans one goes up while the
