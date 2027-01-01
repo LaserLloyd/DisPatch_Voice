@@ -1,10 +1,10 @@
 {
   "note": "Written by python -m forgeui refresh. Do not edit.",
   "version": "3.0.0",
-  "commit": "a71953e6dc84",
+  "commit": "ceefc8e37b55",
   "kind": "dev",
-  "date": "2027-01-01T14:54:36+09:00",
-  "hash": "69605f201b8c",
+  "date": "2027-01-01T15:43:39+09:00",
+  "hash": "0f06163eaac0",
   "parts": [
     "core",
     "stage",
@@ -21,9 +21,9 @@
   "files": {
     "scripts/themeforge/check.py": "c51e244c62a0f7b58ec377c031316917a00c17de8506c710dc37f71d5a0fb90b",
     "src/dispatch_voice/static/ui-theme/README.md": "b01400896967986155e1d2d1b858aa53fd68f75d2f416f32523fb28d018dbd88",
-    "src/dispatch_voice/static/ui-theme/VERSION": "289862fe229c668f03143b9e0afc56c45ca07cb9c98591a6f48f4a0a7bdb7007",
+    "src/dispatch_voice/static/ui-theme/VERSION": "8b6e109c00d2d448f78218f86cda9a19e8af81351cfdc70834f8c6da7be7ce09",
     "src/dispatch_voice/static/ui-theme/app.json": "8d324ebe706a03f2808d19ba388db320a83ed66f129970aa9d3be94c2ac3c4e8",
-    "src/dispatch_voice/static/ui-theme/files.json": "c6dc2993d1b7607a115bf4f37d06b9bd345e23e2398fcbe78f33eb1764b9f2c9",
+    "src/dispatch_voice/static/ui-theme/files.json": "bece31af483ef3af11d0c3a2b80a8a37f354aeb6d209093841ed81f7af886f52",
     "src/dispatch_voice/static/ui-theme/icons.svg": "73675c3673bde938db78d392da34b112c1887e479a6b71870a63c9c1d8eb08bf",
     "src/dispatch_voice/static/ui-theme/parts/animals.md": "b854b5ff571ec3bce1cde775da94e24d2f8ee9945f751de66fa37eb443480087",
     "src/dispatch_voice/static/ui-theme/parts/core.md": "f89ebd6abed87dbcaf639dee6949ba9aadd2719cfc86adfa668328398b02dd18",
@@ -34,7 +34,7 @@
     "src/dispatch_voice/static/ui-theme/parts/menus.md": "09a8e201a501aa4740642f028da0556cbd5cc8cda2e3961338ffc41dd0592f17",
     "src/dispatch_voice/static/ui-theme/parts/rigs.md": "916143347ebde7cf284ef8f9360b3ede3100c718a3ce2049034d138a078ca541",
     "src/dispatch_voice/static/ui-theme/parts/stage.chat.md": "7ffd0f7f9e36d46697224464302c572fc68152f59e5008078698f5ddbdbed71a",
-    "src/dispatch_voice/static/ui-theme/parts/stage.cloth.md": "b608a09e7e640351177b25f06f16f1492dc66efd3c96bba41cfd298d2a2e4a1d",
+    "src/dispatch_voice/static/ui-theme/parts/stage.cloth.md": "57173317ac8d5c1ecac71853ba50ee013f53efba8ff4f3a0ff7b389df22f764a",
     "src/dispatch_voice/static/ui-theme/parts/stage.fail.md": "fd6abe66323425398b18ae3cb9dae1ace6e290ff9030c37ef7c94be94e22ff23",
     "src/dispatch_voice/static/ui-theme/parts/stage.figure.md": "c24ea83cabc0e695cd15ab5a8ec18aa4ef32621f7cc5e5844f063d4af888adb2",
     "src/dispatch_voice/static/ui-theme/parts/stage.film.md": "b5c41014a058e7b3559626e244bbd7093ec295e8a6e1eb99133cc590bc7a3558",
@@ -52,11 +52,11 @@
     "src/dispatch_voice/static/ui-theme/parts/ui-menus.js": "69068f6f275323cbd9b815476a5de5e67d4832b4b6a2cd455d4ea32eabcd2ff7",
     "src/dispatch_voice/static/ui-theme/parts/ui-rigs.js": "f83f5af54287f1296bb127f89ed6f2bfa7f59b98d18dcfc5a3195465a35385e1",
     "src/dispatch_voice/static/ui-theme/parts/ui-stage.css": "43fe53bb6aac2d0586f6f5dd891aabfb0cc47eb0f058c8bb4442fdc7bdda19cc",
-    "src/dispatch_voice/static/ui-theme/parts/ui-stage.js": "38fde0eb5035c9d07e6a0b2e326633a6a0028d17f5572ea28389e8cac55b9c57",
+    "src/dispatch_voice/static/ui-theme/parts/ui-stage.js": "a9a2c10b730d5f868206646a8ff35e72a4b2d538a3d6040003931db8486b8a70",
     "src/dispatch_voice/static/ui-theme/parts/ui-voice.css": "ac9256aeabcaf989cda49c70ef577e3781435e041ad821675b84b83a15d674f4",
     "src/dispatch_voice/static/ui-theme/parts/ui-voice.js": "2535b0207fe4e00b6fd0bacb22e7f8ae6fd214f101055f56d9d3e95ae83be13f",
     "src/dispatch_voice/static/ui-theme/parts/voice.md": "2127954873bfa5ad3b09aa9c347c0b5d19139ed2e7bf264ad7cbaabaaaefe95f",
-    "src/dispatch_voice/static/ui-theme/ui-components.js": "9afc4ee316519c2799d50a3f1a32c0e459c0951a54ae5ad9d75b4a8510915edb"
+    "src/dispatch_voice/static/ui-theme/ui-components.js": "953daf98aa3f9635b976728f73c198d0ef0969785fa2c8dab80f03b3cba3bf48"
   },
   "sections": {
     "README.md": "052972f0332c202159a975930b42050f83ad7fa8a2b55436434cb0fe997442b7",

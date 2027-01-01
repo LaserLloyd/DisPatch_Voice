@@ -1,7 +1,7 @@
 {
   "name": "CoreForge",
   "version": "3.0.0",
-  "hash": "69605f201b8c",
+  "hash": "0f06163eaac0",
   "repo": "LaserLloyd/CoreForge",
   "parts": {
     "core": {
@@ -452,7 +452,7 @@
   },
   "files": {
     "README.md": "b01400896967986155e1d2d1b858aa53fd68f75d2f416f32523fb28d018dbd88",
-    "VERSION": "289862fe229c668f03143b9e0afc56c45ca07cb9c98591a6f48f4a0a7bdb7007",
+    "VERSION": "8b6e109c00d2d448f78218f86cda9a19e8af81351cfdc70834f8c6da7be7ce09",
     "icons.svg": "73675c3673bde938db78d392da34b112c1887e479a6b71870a63c9c1d8eb08bf",
     "parts/animals.md": "b854b5ff571ec3bce1cde775da94e24d2f8ee9945f751de66fa37eb443480087",
     "parts/core.md": "f89ebd6abed87dbcaf639dee6949ba9aadd2719cfc86adfa668328398b02dd18",
@@ -463,7 +463,7 @@
     "parts/menus.md": "09a8e201a501aa4740642f028da0556cbd5cc8cda2e3961338ffc41dd0592f17",
     "parts/rigs.md": "916143347ebde7cf284ef8f9360b3ede3100c718a3ce2049034d138a078ca541",
     "parts/stage.chat.md": "7ffd0f7f9e36d46697224464302c572fc68152f59e5008078698f5ddbdbed71a",
-    "parts/stage.cloth.md": "b608a09e7e640351177b25f06f16f1492dc66efd3c96bba41cfd298d2a2e4a1d",
+    "parts/stage.cloth.md": "57173317ac8d5c1ecac71853ba50ee013f53efba8ff4f3a0ff7b389df22f764a",
     "parts/stage.fail.md": "fd6abe66323425398b18ae3cb9dae1ace6e290ff9030c37ef7c94be94e22ff23",
     "parts/stage.figure.md": "c24ea83cabc0e695cd15ab5a8ec18aa4ef32621f7cc5e5844f063d4af888adb2",
     "parts/stage.film.md": "b5c41014a058e7b3559626e244bbd7093ec295e8a6e1eb99133cc590bc7a3558",
@@ -481,11 +481,11 @@
     "parts/ui-menus.js": "69068f6f275323cbd9b815476a5de5e67d4832b4b6a2cd455d4ea32eabcd2ff7",
     "parts/ui-rigs.js": "f83f5af54287f1296bb127f89ed6f2bfa7f59b98d18dcfc5a3195465a35385e1",
     "parts/ui-stage.css": "43fe53bb6aac2d0586f6f5dd891aabfb0cc47eb0f058c8bb4442fdc7bdda19cc",
-    "parts/ui-stage.js": "38fde0eb5035c9d07e6a0b2e326633a6a0028d17f5572ea28389e8cac55b9c57",
+    "parts/ui-stage.js": "a9a2c10b730d5f868206646a8ff35e72a4b2d538a3d6040003931db8486b8a70",
     "parts/ui-voice.css": "ac9256aeabcaf989cda49c70ef577e3781435e041ad821675b84b83a15d674f4",
     "parts/ui-voice.js": "2535b0207fe4e00b6fd0bacb22e7f8ae6fd214f101055f56d9d3e95ae83be13f",
     "parts/voice.md": "2127954873bfa5ad3b09aa9c347c0b5d19139ed2e7bf264ad7cbaabaaaefe95f",
-    "ui-components.js": "9afc4ee316519c2799d50a3f1a32c0e459c0951a54ae5ad9d75b4a8510915edb"
+    "ui-components.js": "953daf98aa3f9635b976728f73c198d0ef0969785fa2c8dab80f03b3cba3bf48"
   },
   "subset": {
     "files": [

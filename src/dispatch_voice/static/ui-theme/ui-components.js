@@ -1,7 +1,7 @@
 /* GENERATED component helpers: CoreForge 3.0.0, drop-in bundle (ui-theme/).
    https://github.com/LaserLloyd/CoreForge . Do not edit this copy: update the whole
    folder (python ui-theme/update.py) and keep app styles in the app.
-   body sha256: f498ffa681d6535e */
+   body sha256: 86d8e206867f6943 */
 /* ============================================================================
    ui-components.js — behaviour for the component layer (optional) · CoreForge
    ----------------------------------------------------------------------------
@@ -745,6 +745,20 @@
     makerHalfLow: 'Lowest point',
     makerHalfWide: 'Width',
     makerHalfReset: 'Start over: both halves back to your two taps',
+    makerChestMeet: 'Which one is in front: tap to change it',
+    makerChestMeets: 'Where they meet',
+    makerMeetLine: 'A line between them',
+    makerMeetLeft: 'The left one in front',
+    makerMeetRight: 'The right one in front',
+    makerChestWears: 'What is worn over it',
+    makerWearFollows: 'Follows the shape',
+    makerWearHangs: 'Hangs straight',
+    makerWearHard: 'Is firm and hardly gives',
+    makerUnder: 'Generate what is underneath',
+    makerUnderFree: 'Back to the free fill',
+    makerAdjustIt: 'Adjust',
+    makerTryHere: 'Try it',
+    makerTryHint: 'Press, drag and let go: it moves as it will in the app.',
     makerPreview: 'Preview',
     makerAtRest: 'At rest',
     makerTalking: 'Talking',

@@ -1,7 +1,7 @@
 /* GENERATED part ui-stage.js: CoreForge 3.0.0, drop-in bundle (ui-theme/).
    https://github.com/LaserLloyd/CoreForge . Do not edit this copy: update the whole
    folder (python ui-theme/update.py) and keep app styles in the app.
-   body sha256: 55a428975d56070a */
+   body sha256: 01a7bfdb54b10aba */
 /* ui-stage.js: a character in a circle that waits, listens, thinks and talks: from a picture and a
    sound alone, or from a rig drawn in layers (optional part of CoreForge; needs ui-components.js).
    Directions: docs/parts/stage.md. The rig format: docs/RIGS.md
@@ -578,7 +578,7 @@
         if (p.t >= c.length) { playing.delete(k); over = true; tell('clip', { name: p.name, on: false }); }
         while (p.mark < c.marks.length && c.marks[p.mark][0] <= p.t) tell('mark', { clip: p.name, name: c.marks[p.mark++][1] });
         if (p.t >= c.length) return;
-        const ha = soft && p.name === 'laugh' ? laughAt(p.t / 1000) : null; if (ha) laugh = ha; if (soft && p.name === 'laugh') { if (ha) { const n = PACE.laugh; ch['head.nod'] = (ch['head.nod'] || 0) - n.nod * ha.size + n.nod * .5 * ha.shake; ch['body.rise'] = (ch['body.rise'] || 0) + n.shake * .5 * ha.shake; if (!speaks && !p.end) art.mouth = ha.open > .3 ? 'wide' : 'smile'; } return; }
+        const ha = soft && p.name === 'laugh' ? laughAt(p.t / 1000) : null; if (ha) laugh = Object.assign(ha, { t: p.t / 1000 }); if (soft && p.name === 'laugh') { if (ha) { const n = PACE.laugh; ch['head.nod'] = (ch['head.nod'] || 0) - n.nod * ha.size + n.nod * .5 * ha.shake; ch['body.rise'] = (ch['body.rise'] || 0) + n.shake * .5 * ha.shake; if (!speaks && !p.end) art.mouth = ha.open > .3 ? 'wide' : 'smile'; } return; }
         at(c, p.t, out, p.w * (soft && own(PACE.clips, p.name) ? PACE.clips[p.name] : 1), p.side, !p.end); if (soft && ch.lids > 1) ch.lids = 1;
       });
       if (soft && read1) delete art.mouth;                                                       // a sentence keeps the mouth to its end, also where the lips close
@@ -867,13 +867,14 @@
      step(dt, side, home) → the frame to show, or -1 at the front. side: -1 all the way to the left of the picture, 1 to the right.
      home: 'back' when it is about to speak, 'now' when the voice is already there: the mouth is drawn from the front only. */
   function aroundOf(strip) {
-    const graph = graphOf(strip), front = graph.key('front'), places = [[0, -1]]; let x = 0, v = 0, goal = 0;
+    const graph = graphOf(strip), front = graph.key('front'), places = [[0, -1]], before = new Map(); let x = 0, v = 0, goal = 0;
     ['left', 'right'].forEach((s, n) => {
       let from = 0, last = front; const sign = n ? 1 : -1; Object.keys(strip.keys).filter((k) => k.startsWith(s)).map((k) => [num(parseFloat(k.slice(s.length)), 30), strip.keys[k]]).sort((a, b) => a[0] - b[0])
-        .forEach(([to, f]) => { const way = graph.way(last, f); way.forEach((g, i) => { if (i) places.push([sign * (from + (to - from) * i / (way.length - 1)), g]); }); from = to; last = f; });
+        .forEach(([to, f]) => { const way = graph.way(last, f); way.forEach((g, i) => { if (!i) return; places.push([sign * (from + (to - from) * i / (way.length - 1)), g]); if (!before.has(g) && g !== front) before.set(g, way[i - 1]); }); from = to; last = f; });
     });
     const ends = [min(...places.map((p) => p[0])), max(...places.map((p) => p[0]))];
     return {
+      before,          // of each frame, the one that comes before it from the front
       step(dt, side, home) {
         const to = clamp(side, -1, 1) * (side < 0 ? -ends[0] : ends[1]), w = 3.9 / PACE.around[home || 'go']; goal = to; if (!(dt > 0)) { x = to; v = 0; }
         for (let t = dt; t > 1e-6; t -= 1 / 240) { const h = min(t, 1 / 240); v += (w * w * (to - x) - 2 * w * v) * h; x += v * h; } if (abs(to - x) < .05 && abs(v) < .5) { x = to; v = 0; }
@@ -2204,7 +2205,8 @@
       let far = 0;
       while (far < 1.1 * R && offOf([p[0] - way[0] * far, p[1] - way[1] * far]) < 1) far += R / 24;
       /* Straight in, an outline goes in only where it is touched itself. */
-      const much = smooth(clamp(1.15 - far / R / 1.05)) * (slanted ? 1 : smooth(clamp((off - .7) / .25)));
+      const facing = outward([p[0] - way[0] * far, p[1] - way[1] * far]), across = clamp(1.5 * abs(way[0] * facing[0] + way[1] * facing[1]));          // along an outline nothing goes in
+      const much = smooth(clamp(1.15 - far / R / 1.05)) * (slanted ? across : smooth(clamp((off - .7) / .25)));
       if (much > .02 && off < 1.6) {
         edges.push({
           x: p[0] - way[0] * far, y: p[1] - way[1] * far, wayX: way[0], wayY: way[1], much: much * 1.05, wide: max(size, .42 * R)
@@ -2271,6 +2273,11 @@
      comes from. That has one answer only where the picture does not fold over itself. Being drawn out never folds it; being pressed
      together by more than all of it does. So only that is limited, and only where it happens. */
   const LINES = [[1, 0], [0, 1], [1, 1], [1, -1]];          // the ways it is looked at: along the rows, the columns and both diagonals
+  /* A cubic B-spline: how much each of four neighbours on a grid counts, a share f past the second. */
+  const spline = (f) => {
+    const g = 1 - f;
+    return [g * g * g / 6, (4 - 6 * f * f + 3 * f * f * f) / 6, (4 - 6 * g * g + 3 * g * g * g) / 6, f * f * f / 6];
+  };
   /* What one way gives the next may take back a little: so often at most, before and after it is evened out. */
   const ROUNDS = 3, LAST_ROUNDS = 12;
   const FLATTEST = .08, SMOOTHINGS = 24;          // a square keeps at least this share of its area; how often it is made even at most
@@ -2652,9 +2659,10 @@
       region.rides.forEach(carryRide);
     }
     /* What is seen gives way to something beside it: lists of how much each place does, how much of each list, and the way, on the grid.
-       Without a list it is again as it was. */
+       Without a list it is again as it was; with one after another it gives way to all of them. */
     function aside(lists, much, x, y) {
-      if (pushed) {
+      const kept = pushed;
+      if (pushed && !lists) {
         visible.set(before);
         moved = movedBefore;
         pushed = false;
@@ -2662,8 +2670,10 @@
         else ridesAtRest();
       }
       if (!lists) return;
-      before.set(visible);
-      movedBefore = moved;
+      if (!kept) {
+        before.set(visible);
+        movedBefore = moved;
+      }
       field.set(visible);
       lists.forEach((list, n) => {
         if (much[n]) for (let i = 0; i < list.length; i++) {
@@ -3012,9 +3022,15 @@
      A push takes time, and by then they are in each other. So what is left of that is taken out of what is seen, half from each: as
      much along every row as it needs with all others counted, and never a pull (projected Gauss-Seidel, as in Erleben, 2007).
 
-       const c = contactOf(one, other);
-       c.step(dt);          // before both take their step
+     The same holds for any two soft parts that lie beside each other, a chest over a belly or two thighs: but what is drawn within another
+     part lies on it and is carried by it, so those do not meet.
+
+       const [c] = contactsOf(bodies);          // all that meet, as one; none when nothing does
+       c.step(dt);          // before the bodies take their step
        c.part();            // after it */
+  /* What is worn over both is a tie as well: where one goes the other is drawn along, and the more the tighter it is. tied: the share of its way a half that is moved by itself
+     brings the other one to, 0 to this. Where one half lies before the other (front: 1 or 2) they slide over each other and nothing pushes. */
+  const TIED_MOST = .9, TIE_DAMPS = .5, EASY = .4;          // EASY: a body gives way in more than one manner, so less is needed than for a weight on a spring
   const ROWS = 7, PUSH = 4, SOFTEN = .5, RUB = .25;          // rows; how hard against the tie itself; how much is damped, across and along
   const PUSHED = .3;          // how far around a row the push reaches, as a share of half the width
   /* What is seen gives way from the rim as far as this into it, in halves of its width; so often the rows are balanced; and how much a
@@ -3031,7 +3047,35 @@
     const from = one.at[0] * way[0] + one.at[1] * way[1];
     return { way, from, apart: l, at: from + (l + reachAlong(one, way) - reachAlong(other, way)) / 2 };
   };
-  function contactOf(one, other) {
+  /* How hard each row pushes now, across and along, from how far it is apart and how fast that changes: null when it does not. For two or three
+     directions alike (flesh-figure.js). stiff: the stiffness of the two ties. */
+  function pushesOf(rows, dt, stiff) {
+    const k = min(...stiff) * PUSH, w = sqrt(min(...stiff));
+    return rows.map((r) => {
+      if (!r.now) return null;
+      const [gap, slid] = r.now, [wasGap, wasSlid] = r.was || r.now;
+      r.was = r.now;
+      return gap >= 0 ? null : [max(0, -gap * k - (gap - wasGap) / dt * w * SOFTEN * 2), -(slid - wasSlid) / dt * w * RUB];
+    });
+  }
+  /* How much each row has to give way so that none is in the other, when a bit of each comes to all: come[row][other]. */
+  function balanced(need, come) {
+    const much = need.map(() => 0);
+    for (let k = 0; k < BALANCED; k++) {
+      need.forEach((v, n) => { much[n] = max(0, much[n] + (v - come[n].reduce((sum, c, m) => sum + c * much[m], 0)) / max(LEAST_GIVEN, come[n][n])); });
+    }
+    return much;
+  }
+  /* What pushes on a body comes from all that it meets: kept for each of them, as the body takes one list. */
+  const gathered = () => {
+    const kept = new Map();
+    return (by, body, list) => {
+      const all = kept.get(body) || new Map();
+      kept.set(body, all.set(by, list));
+      body.flesh.shove([].concat(...all.values()));
+    };
+  };
+  function contactOf(one, other, shoved, pair = true) {
     const { way: [ex, ey], apart } = meetingOf(one.s, other.s), rows = [], both = [one.body, other.body];
     const tall = min(...[one, other].map(({ s }) => reachAlong(s, [-ey, ex])));
     /* The side of an oval that faces the other one, so far beside its middle; just inside, where it is all its own. */
@@ -3046,7 +3090,7 @@
       }
       return { edge: near, at: toGrid(...place(max(0, near - .15 * half))), rim: toGrid(...place(max(0, near - .03 * half))) };
     };
-    if (both.every((b) => b.there)) {
+    if (!(pair && one.s.front) && both.every((b) => b.there)) {
       for (let k = 0; k < ROWS; k++) {
         const off = tall * .8 * (k / (ROWS - 1) * 2 - 1), a = sideOf(one, off, 1), b = sideOf(other, off, -1);
         rows.push({ gap: max(0, apart - a.edge - b.edge), at: [a.at, b.at], rim: [a.rim, b.rim], was: null, now: null });
@@ -3087,59 +3131,100 @@
       const list = gives[n][k];
       return sum + (list[j] * (1 - u) + list[j + 1] * u) * (1 - t) + (list[j + w] * (1 - u) + list[j + w + 1] * u) * t;
     }, 0)));
-    const turnsOf = () => both.map((b) => b.now[1][1] + ':' + b.moved).join();
-    let parted = '';
+    const look = () => gaps().forEach((v, n) => { rows[n].now = v; });
     function part() {
-      if (!rows.length || turnsOf() === parted) return;
-      both.forEach((b) => b.aside(null));
-      gaps().forEach((v, n) => { rows[n].now = v; });
-      const need = gaps('rim').map(([gap]) => max(0, -gap)), much = need.map(() => 0);
-      if (need.some((v) => v > .01)) {
-        for (let k = 0; k < BALANCED; k++) {
-          for (let n = 0; n < ROWS; n++) {
-            const left = need[n] - come[n].reduce((sum, v, m) => sum + v * much[m], 0);
-            much[n] = max(0, much[n] + left / max(LEAST_GIVEN, come[n][n]));
-          }
-        }
-        both.forEach((b, n) => {
-          const { g, lies } = b.shape, [x, y] = turnBy([ex / g, ey / g], -lies), way = n ? 1 : -1;
-          b.aside(gives[n], much, x * way, y * way);
-        });
-      }
-      parted = turnsOf();
+      const need = gaps('rim').map(([gap]) => max(0, -gap));
+      if (!need.some((v) => v > .01)) return;
+      const much = balanced(need, come);
+      both.forEach((b, n) => {
+        const { g, lies } = b.shape, [x, y] = turnBy([ex / g, ey / g], -lies), way = n ? 1 : -1;
+        b.aside(gives[n], much, x * way, y * way);
+      });
+    }
+    /* Where the middle of each half is, and the places that are drawn along: all that is seen of it, most in the middle. */
+    const tied = pair && both.every((b) => b.there) ? num(one.s.tied) : 0, mids = tied ? [one, other].map(({ s, body }) => body.shape.toGrid(...s.at)) : [], drawn = tied ? both.map((b) => Array.from(b.shape.shows, (v, i) => [i, v]).filter((v) => v[1] > .05)) : [];
+    let before = null;
+    /* A spring between the two, so stiff that the one that is not touched comes as far as `tied` says: k / (k + its own) of the way. */
+    function pull(dt, pushes) {
+      const at = both.map((b, n) => goneOf(b, mids[n])), off = [0, 1].map((c) => at[0][c] - at[1][c]), fast = [0, 1].map((c) => (before ? (off[c] - before[c]) / dt : 0)); before = off;
+      if (Math.hypot(...off) < .01 && Math.hypot(...fast) < .1) return;
+      both.forEach((b, n) => {
+        const { lies, g, T } = b.shape, w = 2 * PI * T.hz, k = w * w * EASY * tied / (1 - tied), c = w * TIE_DAMPS * sqrt(tied / (1 - tied)), way = n ? 1 : -1;
+        const [x, y] = turnBy([(off[0] * k + fast[0] * c) * way / g, (off[1] * k + fast[1] * c) * way / g], -lies);
+        drawn[n].forEach(([i, much]) => pushes[n].push([i, x * much, y * much]));
+      });
     }
     function step(dt) {
-      if (!rows.length || !(dt > 0) || both.every((b) => b.flesh.rests)) return;          // both asleep: they press on each other as before
-      const pushes = [[], []], stiff = both.map((b) => (2 * PI * b.shape.T.hz) ** 2), k = min(...stiff) * PUSH, w = sqrt(min(...stiff));
-      rows.forEach((r, n) => {
-        if (!r.now) return;
-        const [gap, slid] = r.now, [wasGap, wasSlid] = r.was || [gap, slid];
-        r.was = [gap, slid];
-        if (gap >= 0) return;
-        const across = max(0, -gap * k - (gap - wasGap) / dt * w * SOFTEN * 2), along = -(slid - wasSlid) / dt * w * RUB;
+      if (!(rows.length || tied) || !(dt > 0) || both.every((b) => b.flesh.rests)) return;          // both asleep: they press on each other as before
+      const pushes = [[], []]; if (tied) pull(dt, pushes);
+      pushesOf(rows, dt, both.map((b) => (2 * PI * b.shape.T.hz) ** 2)).forEach((push, n) => {
+        if (!push) return;
+        const [across, along] = push;
         both.forEach((b, m) => {
           const facing = m ? 1 : -1, { lies, g } = b.shape;
           const [x, y] = turnBy([(across * ex - along * ey) * facing / g, (across * ey + along * ex) * facing / g], -lies);
           spots[m][n].forEach(([i, much]) => pushes[m].push([i, x * much, y * much]));
         });
       });
-      both.forEach((b, m) => b.flesh.shove(pushes[m]));
+      both.forEach((b, m) => shoved(both, b, pushes[m]));
     }
     return {
-      step, part, gaps: () => gaps('rim').map((v) => v[0]),
+      step, look, part, both, meets: rows.length > 0, gaps: () => gaps('rim').map((v) => v[0]),
       restart() {
         rows.forEach((r) => { r.was = r.now = null; });
-        parted = '';
-        both.forEach((b) => { if (b.there) b.flesh.shove([]); });
+        before = null;
+        both.forEach((b) => { if (b.there) shoved(both, b, []); });
       }
     };
   }
-  /* Every pair of a list of { s, body }. Two pairs may have one name, so the other half is known by its place as well. */
-  const contactsOf = (list) => list.filter((q) => q.s.half === 1).map((q) => {
-    const { group, other: { at: [x, y] } } = q.s;
-    const second = list.find(({ s }) => s.half === 2 && s.group === group && s.at[0] === x && s.at[1] === y);
-    return second ? contactOf(q, second) : null;
-  }).filter(Boolean);
+  /* Two of different parts that lie beside each other: both on the body or both on the head, near enough to come together, neither with its middle in the other. */
+  const NEAR = .5;          // that far apart, in halves of the smaller one
+  const meetBeside = (p, q) => {
+    if (!p.body.there || !q.body.there || p.body.shape.T.on !== q.body.shape.T.on) return false;
+    const { way, apart } = meetingOf(p.s, q.s), one = reachAlong(p.s, way), two = reachAlong(q.s, way);
+    return apart > max(one, two) && apart - one - two < NEAR * min(one, two);
+  };
+  /* Every pair of a list of { s, body }, and what else lies beside each other. Two pairs may have one name, so the other half is known by its place as well. */
+  function contactsOf(list) {
+    const shoved = gathered(), pairs = [], all = [];
+    list.filter((q) => q.s.half === 1).forEach((q) => {
+      const { group, other: { at: [x, y] } } = q.s;
+      const second = list.find(({ s }) => s.half === 2 && s.group === group && s.at[0] === x && s.at[1] === y);
+      if (!second) return;
+      pairs.push([q, second]);
+      all.push(contactOf(q, second, shoved));
+    });
+    list.forEach((p, n) => list.slice(n + 1).forEach((q) => {
+      if (!pairs.some((l) => l.includes(p) && l.includes(q)) && meetBeside(p, q)) all.push(contactOf(p, q, shoved, false));
+    }));
+    if (!all.length) return [];
+    const meets = all.filter((c) => c.meets), bodies = [...new Set(meets.flatMap((c) => c.both))];
+    const turns = () => bodies.map((b) => b.now[1][1] + ':' + b.moved).join();
+    let parted = '';
+    return [{
+      step(dt) { all.forEach((c) => c.step(dt)); },
+      /* One that gives way to its neighbour may come into the next one: so they are gone through twice when there are more. */
+      part() {
+        if (!meets.length || turns() === parted) return;
+        bodies.forEach((b) => b.aside(null));
+        meets.forEach((c) => c.look());
+        for (let k = meets.length > 1 ? 2 : 1; k > 0; k--) meets.forEach((c) => c.part());
+        parted = turns();
+      },
+      gaps: () => all.flatMap((c) => c.gaps()),
+      restart() {
+        parted = '';
+        all.forEach((c) => c.restart());
+      }
+    }];
+  }
+
+  /* Which of them a hand or a blow can reach: where one half lies before the other, what touches both touches the front one only. */
+  const reachedBy = (list, o) => list.filter(({ s: { front, half, other } }) => {
+    if (!front || front === half || !Array.isArray(o.at)) return true;
+    const { at: [x, y], size: [a, b], turn } = other, [u, v] = turnBy([num(o.at[0]) - x, num(o.at[1]) - y], -num(turn) * PI / 180);
+    return Math.hypot(u / a, v / b) > 1;
+  });
   /* ---- Springs: what is worn over soft parts ----
      Based on: a sheet with weight, held together by its own pull and carried by rubbing on what is under it, summed implicitly (Baraff and
      Witkin, SIGGRAPH 1998), by successive over-relaxation (Young, 1954). Own code.
@@ -3172,6 +3257,7 @@
   const HANGS = .02;          // what hangs free is held by this much, so it comes to rest where it was drawn
   const STRETCHES = .03, GATHERS = .15;          // how much longer cloth gets along the way it hangs, and how much shorter, as shares
   const FALLS = 45;          // how fast weight makes it go in a second, in heights of the head; without a head, in halves of the width
+  const SPANS = 2.4;          // one sheet over two halves that it ties together: how much of the bridge between them goes the way of both, for how much they are tied
   const CLOTH_TIGHTEST = .4;          // the share of its length it keeps when it is pushed together: the rest lies in folds
   /* From a file: { kind: 'cloth', over: names, material, outline or mask, lines: [[[x, y], …], …], and its numbers by name }. */
   function cleanCloth(s, point, images, note) {
@@ -3202,11 +3288,12 @@
        holds the one below it. */
     let coverAt, ends, heft, air, hangs, above = 0;
     let rims;          // drawn by itself: which way is out where a part ends beside it, x and y, and how much that counts
+    let spans = null;          // how much of each place is bridge, where it ties two halves
     let grip, hold, gap, aside, below, pulls, shows, cover, lines = [], field, visible, high, light, unfold, show;
     const toGrid = (x, y) => [(x - left) / g - .5, (y - top) / g - .5];
 
     function load(mask) {
-      under = all.filter((q) => q.body.there).map(({ body }) => ({ body, shape: body.shape }));
+      under = all.filter((q) => q.body.there).map(({ body, s: { tied, at } }) => ({ body, shape: body.shape, tied: num(tied), mid: at && tied ? body.shape.toGrid(...at) : null }));
       if (!under.length) return;
       half = under.reduce((a, q) => a + q.shape.half, 0) / under.length;
       const reach = under.map(({ shape: { middle: [x, y], oval, half: r, T } }) => {
@@ -3232,6 +3319,9 @@
       visible = many(2);
       under.forEach((q) => tieTo(q, count));
       for (let i = 0; i < count; i++) placeOf(i, mask);
+      const tied = under.filter((q) => q.mid);
+      spans = tied.length > 1 ? Float32Array.from(gap, (v) => v * min(1, tied[0].tied * SPANS)) : null;
+      if (spans) spans.forEach((v, i) => { grip[i] = max(grip[i], v); });
       air.set(gap);
       if (spread) hangFree(count);
       if (!layered) evened(cover, w, 1);
@@ -3425,6 +3515,20 @@
       });
       under.forEach(({ rests }) => { for (let i = 0; i < rests.length; i++) rested[i] += rests[i]; });
       for (let i = 0; i < rested.length; i++) if (rested[i]) for (let n = i * 3; n < i * 3 + 3; n++) wants[n] /= rested[i];
+      if (spans) {
+        const both = under.filter((q) => q.mid), way = [0, 0];
+        both.forEach(({ body, mid: [x, y] }) => {
+          const { field: goes, g: cell, w: wide, lies } = body.grid, j = (round(y) * wide + round(x)) * 2, [u, v] = turnBy([goes[j] * cell, goes[j + 1] * cell], lies);
+          way[0] += u / both.length;
+          way[1] += v / both.length;
+        });
+        for (let i = 0; i < spans.length; i++) {
+          const v = spans[i];
+          if (v < .01) continue;
+          wants[i * 3] += (way[0] - wants[i * 3]) * v;
+          wants[i * 3 + 1] += (way[1] - wants[i * 3 + 1]) * v;
+        }
+      }
     }
     /* One step of the sheet: from the speed it had to the one that fits what drags at it, what it lies on and its own pull, all as they
        will be at the end of the step. from, to: which share of the way of what is under it. */
@@ -4002,11 +4106,12 @@
     }
     /* What a hand does to one half of a pair goes through the ribs to the other, a little: as a jolt of what carries it. */
     const PASSES = .16, PASSED = .035;          // how much of the way, and in how many seconds
+    const BEHIND = .3;          // the share of that where one lies before the other
     function passOn(q, dt) {
       const to = [0, 0], was = q.passed || to;
       pressing.forEach((h) => {
         if (!q.s.half || h.on.has(q) || ![...h.on].some((o) => o.s.group === q.s.group)) return;
-        const long = Math.hypot(...h.way) || 1, much = min(long, .45 * q.body.most) / long * PASSES;          // a hand that goes further takes nothing more along
+        const long = Math.hypot(...h.way) || 1, much = min(long, .45 * q.body.most) / long * PASSES * (q.s.front ? BEHIND : 1);          // a hand that goes further takes nothing more along
         to[0] -= h.way[0] * much;
         to[1] -= h.way[1] * much;
       });
@@ -4017,7 +4122,7 @@
     const nameOf = ({ s }) => s.group || s.name || s.kind, once = (names) => names.filter((v, i) => names.indexOf(v) === i);
     /* A hand at a place of the picture: on every body that lies there. */
     function press(o) {
-      const got = bodies.map((q) => ({ q, hand: q.body.press(o) })).filter((x) => x.hand), first = got[0] && got[0].q, one = { on: new Set(got.map(({ q }) => q)), way: [0, 0] };
+      const got = reachedBy(bodies, o).map((q) => ({ q, hand: q.body.press(o) })).filter((x) => x.hand), first = got[0] && got[0].q, one = { on: new Set(got.map(({ q }) => q)), way: [0, 0] };
       return {
         /* Where on the part it is, from its middle, as shares of its half size. */
         from: first && first.s.at && first.s.size ? [0, 1].map((n) => (o.at[n] - first.s.at[n]) / first.s.size[n]) : [0, 0],
@@ -4054,7 +4159,7 @@
       get rides() { return bodies.flatMap((q) => q.body.rides).slice(0, RIDES); },
       get marks() { return bodies.flatMap((q) => q.body.marks).slice(-MARKED); },
       /* A blow at a place of the picture: on every body that lies there. Gives their names. */
-      hit(o) { return once(bodies.filter((q) => q.body.hit(o)).map(nameOf)); }
+      hit(o) { return once(reachedBy(bodies, o).filter((q) => q.body.hit(o)).map(nameOf)); }
     };
   }
 
@@ -4172,7 +4277,7 @@
           other: s.half ? s.other : null, dressed: typeof s.dressed === 'boolean' ? s.dressed : s.material !== undefined,
           hold: holdOf(s), fold: lineOf(s.fold), floor: lineOf(s.floor), rides: cleanShapes(s.rides, point, images, note),
           ofBoth: s.half ? cleanShapes(s.ofBoth, point, images, note) : []
-        });
+        }, s.half && (s.front === 1 || s.front === 2) ? { front: s.front } : {}, s.half && num(s.tied) > 0 ? { tied: min(num(s.tied), TIED_MOST) } : {});
       }
       const spring = cleanSpring(s);
       if (!spring || !placed) {
@@ -4215,7 +4320,7 @@
 
        const t = turnedOf(soft, size);          // null when nothing on the body is soft
        t.map();                                 // the shifts of this moment, for all that a frame shows as one picture
-       t.lies(n, image, laid, frame, beside);   // [a, b, c, d, x, y]: the place (px, py) of frame n is (a px + c py + x, b px + d py + y) of the picture
+       t.lies(n, image, laid, frame, before);   // [a, b, c, d, x, y]: the place (px, py) of frame n is (a px + c py + x, b px + d py + y) of the picture
 
      What goes with the head is left out, as a frame has its hair and cheeks elsewhere: there the frame is what is seen. */
   const LOOKS_AT = [24, 48, 96], ROUNDS_EACH = 8, SAME = [1, 0, 0, 1, 0, 0];
@@ -4387,16 +4492,22 @@
     }
     return {
       map,
-      lies(n, image, laid, frame, beside) {
+      has: (n) => found.has(n),
+      /* frame(n): the sheet, where on it frame n is, and its place on the picture. before: a Map, of each frame the one nearer to the front. It is
+         looked for from there, so it is the same whichever way the head came. */
+      lies(n, image, laid, frame, before) {
         if (still !== image) {
           still = image;
           view = null;
           found.clear();
         }
-        if (!found.has(n)) {
+        const line = [];
+        for (let k = n; k !== undefined && !found.has(k) && !line.includes(k); k = before.get(k)) line.unshift(k);
+        line.forEach((k) => {
+          const at = frame(k);
           /* A picture from another place of the web may be shown but not read: then the parts are where the picture has them. */
-          try { found.set(n, find(laid, frame, found.get(beside))); } catch (e) { found.set(n, SAME); }
-        }
+          try { found.set(k, find(laid, at, found.get(before.get(k)))); } catch (e) { found.set(k, SAME); }
+        });
         return found.get(n);
       }
     };
@@ -4466,9 +4577,9 @@
       const [x, y] = body.held;
       return [p[0] * x + p[2] * y + p[4] - x, p[1] * x + p[3] * y + p[5] - y, Math.atan2(p[1], p[0])];
     };
-    const hit = (o) => once(bodies.filter((q) => q.body.hit(o)).map(({ s }) => nameOf(s)));
+    const hit = (o) => once(reachedBy(bodies, o).filter((q) => q.body.hit(o)).map(({ s }) => nameOf(s)));
     const press = (o) => {
-      const got = bodies.map(({ s, body }) => ({ s, hand: body.press(o) })).filter((q) => q.hand);
+      const got = reachedBy(bodies, o).map(({ s, body }) => ({ s, hand: body.press(o) })).filter((q) => q.hand);
       return {
         on: once(got.map(({ s }) => nameOf(s))),
         to(v) { got.forEach((q) => q.hand.to(v)); },
@@ -4477,11 +4588,6 @@
     };
     const hands = touchesOf({ hit, press });
 
-    /* A cubic B-spline: how much each of four neighbours counts, a share f past the second. */
-    const spline = (f) => {
-      const g = 1 - f;
-      return [g * g * g / 6, (4 - 6 * f * f + 3 * f * f * f) / 6, (4 - 6 * g * g + 3 * g * g * g) / 6, f * f * f / 6];
-    };
     /* Which sixteen places of a grid a point hangs on, and how much on each. Points that no region reaches are left out. */
     function tied(xyz, body, taken) {
       const { w, h, spot, shows } = body.grid, who = [], base = [], much = [];
@@ -4684,7 +4790,8 @@
       if (now === built) return;
       built = now;
       masses.forEach(buildMass);
-      pairs = masses.filter((m) => m.pal && sideOf(m.o) > 0).map((m) => meet(m, masses.find((q) => q.o === m.pal)));
+      const shoved = gathered();
+      pairs = masses.flatMap((m, n) => masses.slice(n + 1).filter((q) => q.o === m.pal || beside3(m, q)).map((q) => (q.o === m.pal && sideOf(m.o) < 0 ? meet(q, m, shoved) : meet(m, q, shoved))));
       restart();
       holds.forEach((held) => held.again());          // the new ones know nothing of a hand that lies there
     }
@@ -4730,7 +4837,6 @@
         most: T.far * R / g, sag: T.sag, drawn: d, pivot: [middle, middle], meets: pal ? [pal[0], pal[1], MEETS] : null
       });
       /* What each place reads: the first of sixteen of the grid, how much of each, all of it times its share of the mass. */
-      const spline = (f) => [(1 - f) ** 3 / 6, (4 - 6 * f * f + 3 * f ** 3) / 6, (4 - 6 * (1 - f) ** 2 + 3 * (1 - f) ** 3) / 6, f ** 3 / 6];
       m.who = Int32Array.from(has, (q) => q[0]);
       m.first = new Int32Array(has.length);
       m.much = new Float32Array(has.length * 16);
@@ -4820,9 +4926,16 @@
       });
     }
 
+    /* Two of different parts that can run into each other: near, and with no skin in common. What shares its skin is drawn together by it. */
+    function beside3(m, q) {
+      const far = Math.hypot(...m.o.centre.map((v, k) => v - q.o.centre[k])), [a, b] = [m.o.radius, q.o.radius];
+      if (far < max(a, b) || far > a + b + NEAR * min(a, b)) return false;
+      const own1 = new Set(m.has.filter(([, much]) => much > .05).map(([i]) => i));
+      return !q.has.some(([i, much]) => much > .05 && own1.has(i));
+    }
     /* Two that meet, as in contact.js: rows down the line between them, each with the place of either half that stands out furthest towards
        the other. push: before a step, on the bodies; part: after it, on what is seen. */
-    function meet(one, other) {
+    function meet(one, other, shoved) {
       const both = [one, other], e = unit3(other.o.centre.map((v, k) => v - one.o.centre[k]));
       const t = unit3(down0.map((v, k) => v - e[k] * inner3(down0, e)));
       const mid = one.o.centre.map((v, k) => (v + other.o.centre[k]) / 2), R = (one.o.radius + other.o.radius) / 2, rows = [];
@@ -4858,30 +4971,22 @@
         gaps: () => rows.map(gapNow),
         push(dt) {
           if (!rows.length || both.every((m) => m.flesh.rests)) return;
-          const pushes = [[], []], stiff = both.map((m) => (2 * PI * m.T.hz) ** 2), k = min(...stiff) * PUSH, w = sqrt(min(...stiff));
-          rows.forEach((r, n) => {
-            if (!r.now) return;
-            const [gap, slid] = r.now, [wasGap, wasSlid] = r.was || r.now;
-            r.was = r.now;
-            if (gap >= 0) return;
-            const across = max(0, -gap * k - (gap - wasGap) / dt * w * SOFTEN * 2), along = -(slid - wasSlid) / dt * w * RUB;
+          const pushes = [[], []];
+          pushesOf(rows, dt, both.map((m) => (2 * PI * m.T.hz) ** 2)).forEach((push, n) => {
+            if (!push) return;
+            const [across, along] = push;
             both.forEach((m, a) => {
               const [x, y] = m.local(e.map((v, i) => (across * v + along * t[i]) * (a ? 1 : -1) / m.g));
               spots[a][n].forEach(([i, much]) => pushes[a].push([i, x * much, y * much]));
             });
           });
-          both.forEach((m, a) => m.flesh.shove(pushes[a]));
+          both.forEach((m, a) => shoved(both, m, pushes[a]));
         },
         part() {
           rows.forEach((r) => { r.now = [gapNow(r), gone(r.rim[1].i, t) - gone(r.rim[0].i, t)]; });
-          const need = rows.map((r) => max(0, -r.now[0])), much = need.map(() => 0);
+          const need = rows.map((r) => max(0, -r.now[0]));
           if (!need.some((v) => v > 1e-5)) return;
-          for (let k = 0; k < BALANCED; k++) {
-            rows.forEach((_, n) => {
-              const left = need[n] - come[n].reduce((sum, v, m) => sum + v * much[m], 0);
-              much[n] = max(0, much[n] + left / max(LEAST_GIVEN, come[n][n]));
-            });
-          }
+          const much = balanced(need, come);
           both.forEach((m, a) => m.has.forEach(([i], k) => {
             const far = much.reduce((sum, v, n) => sum + v * gives[a][n][k], 0) * (a ? 1 : -1);
             for (let c = 0; c < 3; c++) under[i * 3 + c] += e[c] * far;
@@ -4889,7 +4994,7 @@
         },
         restart() {
           rows.forEach((r) => { r.was = r.now = null; });
-          both.forEach((m) => m.flesh.shove([]));
+          both.forEach((m) => shoved(both, m, []));
         }
       };
     }
@@ -5626,18 +5731,18 @@ await taken(b, until);
     const parts = [], text = /%/.test(body) ? decodeURIComponent(body) : body, size = 1 << 18; for (let i = 0; i < text.length; i += size) { if (i) await new Promise((ok) => global.setTimeout(ok)); const raw = global.atob(text.slice(i, i + size)), bytes = new Uint8Array(raw.length); for (let k = 0; k < raw.length; k++) bytes[k] = raw.charCodeAt(k); parts.push(bytes); }
     return new Blob(parts, { type });
   }
-  async function warm(image, read = false) {
+  async function warm(image, read = false, gone = () => false) {
     let map = null; try {
-      await benched(); const b = bender(); if (!b || (b.skins.has(image) && !read) || !global.createImageBitmap) return;
-      const how = { premultiplyAlpha: 'premultiply' }; try { const url = new URL(image.src), read = url.protocol === 'data:' || url.origin === global.location.origin; map = await global.createImageBitmap(read ? await blobOf(image.src) : image, how); } catch (e) { map = await global.createImageBitmap(image, how); }
+      await benched(); const b = bender(); if (!b || gone() || (b.skins.has(image) && !read) || !global.createImageBitmap) return;
+      const how = { premultiplyAlpha: 'premultiply' }; try { const url = new URL(image.src), ours = url.protocol === 'data:' || url.origin === global.location.origin; map = await global.createImageBitmap(ours ? await blobOf(image.src) : image, how); } catch (e) { map = await global.createImageBitmap(image, how); }
       const { gl, skins } = b, w = image.naturalWidth, high = image.naturalHeight; if (map.width !== w || map.height !== high) return; if (read) COPIES.set(image, await global.createImageBitmap(map, { resizeWidth: max(1, round(w * COPIED_AS)), resizeHeight: max(1, round(high * COPIED_AS)), resizeQuality: 'medium' })); if (b.skins.has(image)) return; const on = gl.createTexture(), rows = max(16, floor(5e5 / w));
       for (let y = 0; y < high; y += rows) {
-        if (b !== bench || gl.isContextLost() || skins.has(image)) { gl.deleteTexture(on); return; }
+        if (b !== bench || gl.isContextLost() || skins.has(image) || gone()) { gl.deleteTexture(on); return; }
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, on); if (!y) gl.texStorage2D(gl.TEXTURE_2D, floor(Math.log2(max(w, high))) + 1, gl.RGBA8, w, high);
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, w, min(rows, high - y), gl.RGBA, gl.UNSIGNED_BYTE, map); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
         await taken(b);          // one after the other: when they pile up before the card, the page waits for it after all
       }
-      if (b !== bench || skins.has(image)) { gl.deleteTexture(on); return; }
+      if (b !== bench || skins.has(image) || gone()) { gl.deleteTexture(on); return; }
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, on); gl.generateMipmap(gl.TEXTURE_2D); smoothly(gl, gl.LINEAR_MIPMAP_LINEAR); skins.set(image, { on, with: [] }); await taken(b);
     } catch (e) { /* the old way */ } finally { if (map) map.close(); }
   }
@@ -5706,6 +5811,22 @@ await taken(b, until);
     const pieced = !!f.pieces && !!pictures && !!pictures[f.pieces], bones = f.bones.slice().sort((a, b) => (pieced ? !!a.piece - !!b.piece : 0)).map((b, n) => ({ piece: pieced && b.piece, from: b.from, at: [b.at[0], b.at[1], b.tip[0] - b.at[0], b.tip[1] - b.at[1]], wide: b.wide / long(b.at, b.tip), more: ((l, r, end) => [r, end(l), end(r)])(b.wide / long(b.at, b.tip), (b.wide2 || b.wide) / long(b.at, b.tip), (w) => (b.soft ? w + b.soft / long(b.at, b.tip) : w * 1.9 + .1)), reach: clamp(h.h / long(b.at, b.tip), .3, 1.5), way: WAYS[b.how], swing: b.spring && swingOf(b, f, size), pin: b.how === 'stays' ? 1 : 0, mind: { n }, now: [0, 0],
       up: abs(b.tip[0] - b.at[0]) > long(b.at, b.tip) * .25 ? (b.tip[0] > b.at[0] ? -1 : 1) : b.at[0] < h.x ? 1 : -1 }));
     const soft = f.soft && f.soft.length ? softsOf(f.soft, f, size, new Set(apart.map((a) => a.of).filter(Boolean))) : null;
+    /* Where the soft parts are in a frame of a turn, looked up from the frame before it. That takes some ms for each, so it is done while the page has time, one
+       after the other from the front, as soon as the sheet has come; what is shown before that is looked up when it is shown. */
+    const lieOf = (n, pictures) => { const s = strips.turn, i = pictures[s.sheet], [w1, h1] = s.cell, row = floor(i.naturalWidth / w1), of = (k) => [i, k % row * w1, floor(k / row) * h1, w1, h1, s.at]; return aside.lies(n, pictures[art.image], [{ image: pictures[art.image], at: [0, 0, ...size] }, ...apart.map((a) => ({ image: pictures[a.image], at: a.at })).filter((a) => a.image)], of, around.before); };
+    let soon = null;
+    function ahead(pictures) {
+      if (!aside || soon || !soft.ready || !there('turn')) return; soon = [...around.before.keys()]; const wait = global.requestIdleCallback ? (f) => global.requestIdleCallback(f, { timeout: 2000 }) : (f) => global.setTimeout(f, 60);
+      const next = () => { const n = soon.find((k) => !aside.has(k)); if (n === undefined || (pictures.signal && pictures.signal.aborted)) return; lieOf(n, pictures); wait(next); }; wait(next);
+    }
+    /* The soft parts go one step. A laugh shakes five times a second: at 30 pictures a second the top of a shake would fall between two of them, so a long step
+       is taken in two, with the body in between where the laugh has it then. */
+    let carrier = null;
+    function swung(dt, { laugh, still }, breath, world) {
+      const { pose, body, push } = set, was = carrier, go = (long, a, b) => soft.step(long, a, b, breath, !!still, push, world); carrier = [pose, body];
+      if (laugh && was && dt > 1 / 50 && dt < .2 && !world.figure) { const then = laughAt(laugh.t - dt / 2), less = then ? then.shake - (laugh.shake + num(was[2])) / 2 : 0, mid = (a, b) => a.map((v, i) => (v + b[i]) / 2), a = mid(pose, was[0]), b = mid(body, was[1]); a[3] += less * h.h * PACE.laugh.body; b[1] += less * PACE.laugh.shake * .5 * h.h * .025; go(dt / 2, a, b); carrier.push(laugh.shake); return go(dt / 2, pose, body); }
+      carrier.push(laugh ? laugh.shake : 0); return go(dt, pose, body);
+    }
     const life = lifeOf(), stirs = stirsOf(), aside = soft && around ? turnedOf(soft, size) : null;
     let held1 = null, stays = 0, kept = null, whole = false, mouth = null, words = 0, veil = 0, fronts = 1, spoke = 0, time = 0, face = null, near = 0, on = 0, shut = null, known = false, clear = false, figure = null, bright = 1, hued = 1, seam = null, more = 1;
     /* From here to there in about `long` seconds; at once when no time goes by. */
@@ -5805,7 +5926,7 @@ await taken(b, until);
           if (moment.still) { if (b.swing) { b.swing.reset(); b.now = [0, 0]; } if (b.way === WAYS.feels) b.now = b.way(v, time, b.up, b.mind, clamp(dt, 0, .05), b); return; }
           /* With a spring, what only swings is left to it; an ear still perks up, and trembles after that. */
           const own1 = b.swing && (b.way === WAYS.sways || b.way === WAYS.hangs) ? [0, 0] : b.way(v, time, b.up, b.mind, clamp(dt, 0, .05), b); if (!b.swing) { b.now = own1; return; } const s = b.swing.step(max(0, num(dt)), set.pose, set.body, set.push); b.now = [0, 1, 2].map((i) => num(own1[i]) + s[i]);
-        }); if (soft) soft.load(pictures || {}); set.soft = soft ? soft.step(max(0, num(dt)), set.pose, set.body, v('breath'), !!moment.still, set.push, Object.assign({}, moment.world, { placed, offset: art.at, life: life.step(max(0, num(dt)), moment), dots: dots / num(moment.dense, 1) })) : [];
+        }); if (soft) soft.load(pictures || {}); set.soft = soft ? swung(max(0, num(dt)), moment, v('breath'), Object.assign({}, moment.world, { placed, offset: art.at, life: life.step(max(0, num(dt)), moment), dots: dots / num(moment.dense, 1) })) : [];
         /* What sways without a spring does so for ever, and may be a little quicker. */
         stirs.step(num(dt), bones.flatMap((b) => [0, 1, 2].map((i) => num(b.now[i]) * (b.swing ? 1 : .5))).concat(set.soft.flatMap((o) => o.flat().slice(0, 3).map((n) => n / h.h)), near, on, veil, shots.map((s) => s.on), m && !set.strip ? set.lips : [], walker ? walker.open * .03 : 0, set.mood ? [set.mood[3] * .03, set.mood[7] * .03] : [0, 0]));
         /* What the picture depends on, each in dots of the screen or in shares that are seen as much, so that 1 is about one dot; and what is there or not, as a word. */
@@ -5818,10 +5939,7 @@ await taken(b, until);
       /* The same onto a sheet that is being laid. */
       put(sheet, pictures, base, layer) {
         if (layer) { overlay(sheet, pictures, layer); return; }
-        /* Where the soft parts are in a frame of a turn. It is looked up from the frame before it on its way, which is known when it is shown. */
-        const lies1 = (s, n) => {
-          if (!aside || !soft.ready) return; const i = pictures[s.sheet], [x, y, w1, h1] = cell(s, n), from = [i, x * i.naturalWidth, y * i.naturalHeight, w1 * i.naturalWidth, h1 * i.naturalHeight, s.at], l = aside.lies(n, image, [{ image, at: [0, 0, ...size] }, ...apart.map((a) => ({ image: pictures[a.image], at: a.at })).filter((a) => a.image)], from, set.beside); set.beside = n; put('lies', ...l.slice(0, 4)); put('liesAt', l[4], l[5]);
-        };
+        const lies1 = (n) => { if (!aside || !soft.ready) return; const l = lieOf(n, pictures); put('lies', ...l.slice(0, 4)); put('liesAt', l[4], l[5]); }; ahead(pictures);
         const { b, W } = sheet, image = pictures[art.image], view = viewOf(base, W), dot = Math.hypot(view[0], view[1]) / W, U = {}, put = (name, ...value) => { U[name] = value; }, all = (name, list) => { U[name] = list; };
         skinOf(b, 0, image);
         if (!known) { known = true; clear = isCutOut(image); if (clear) { const [x0, y0, x1, y1] = filled(image); held1 = [x0 * size[0], y0 * size[1], (x1 - x0) * size[0], (y1 - y0) * size[1]]; } figure = clear ? null : figureOf(laid(image), size, h); if (m) [bright, hued] = lightOn(image, size, h); if (m) seam = seamOf(image, size, at, rest); }
@@ -5849,7 +5967,7 @@ await taken(b, until);
         if (set.mood && set.mood[3] + set.mood[7] > .002) { const [one, two, u, , e1, e2, eu] = set.mood, s = strips[set.mood[8]], none = s.keys.rest, of = (f, much) => (f === none ? 0 : much); play(5, s, one, two, of(one, 1 - firm(u, 1)), of(two, firm(u, 1))); put('eyes1', ...cell(s, e1)); put('eyes2', ...cell(s, e2)); put('border', high * .45, high * .7); put('eyesMix', of(e1, 1 - firm(eu, 1)), of(e2, firm(eu, 1))); }
         if (set.strip) { const [one, two, u0] = set.strip, u = firm(u0, 0), shut1 = graph.key('shut'), a1 = one === shut1 ? 0 : (1 - u) * (1 - other1), b1 = two === shut1 ? 0 : u * (1 - other1); if (a1 + b1 > .002) play(3, strips.mouth, one, two, a1, b1); }
         if (lidded) { const n = lidWay.length - 1, [w0, w1] = PACE.looks.wake, awake = set.mood ? 1 - clamp((moods[set.mood[8]].narrow - w0) / (w1 - w0)) : 1, of = (v) => (face && on > .5 ? (v > .6 ? n : 0) : round(clamp(v) * awake * n)), l1 = of(set.lids), r1 = of(eyes.length > 1 ? set.wink : set.lids); if (l1 || r1) play(4, strips.lids, lidWay[l1], lidWay[r1], l1 ? 1 : 0, r1 ? 1 : 0); const [p0, p1] = [eyes[0], eyes[eyes.length - 1]].map((e) => e.at[0]); put('between', p0 === p1 ? 1e9 : (p0 + p1) / 2); }
-        if (set.turned >= 0) { const s = strips.turn; skinOf(b, 10, pictures[s.sheet]); put('turnCell', ...cell(s, set.turned)); lies1(s, set.turned); layers.length = 0; layers.push({ kind: [7, 0, 0, 0], box: s.at, how: [1, max(0, Math.log2(dot * s.cell[0] / s.at[2])), 0, 0], at, own: rest }); }
+        if (set.turned >= 0) { const s = strips.turn; skinOf(b, 10, pictures[s.sheet]); put('turnCell', ...cell(s, set.turned)); lies1(set.turned); layers.length = 0; layers.push({ kind: [7, 0, 0, 0], box: s.at, how: [1, max(0, Math.log2(dot * s.cell[0] / s.at[2])), 0, 0], at, own: rest }); }
         all('cells', cells); all('mixes', mixes);
         put('words', face && !face.side ? smooth(words) : gone > 0 ? smooth(veil) : 0); if (figure) skinOf(b, 5, figure, image); put('still', figure ? 1 : 0);
         put('layers', layers.length); all('kind', layers.map((l) => l.kind)); put('part', 1, 0, 0, 0);
@@ -5876,7 +5994,7 @@ await taken(b, until);
           const tint = (c) => { const v = shares(c), l = lightOf(v, 0); return v.map((x) => l + (x - l) * hued); }; put('inside', ...tint(m.inside)); put('tongue', ...tint(m.tongue)); put('teeth', ...tint(m.teeth || m.inside).map((v) => v * bright), m.teeth ? 1 : 0);
         }
         /* As far as anything can have gone from where it is on the picture. */
-        const [px, py, turn, sink] = set.pose, B = set.body, room = abs(px) * 1.6 + abs(py) * 1.3 + abs(sink) + abs(B[0]) + abs(B[1]) + abs(B[2]) + abs(B[3]) + abs(turn) * long([0, 0], size) + (h.w + h.h) * .08 + bones.reduce((n, q) => n + long([0, 0], [q.at[2], q.at[3]]) * 1.6 * (abs(num(q.now[0])) + abs(num(q.now[1])) + 1.5 * abs(num(q.now[2]))), 0) + (soft && soft.ready ? farthest(soft.map) * 1.5 : 0);
+        const [px, py, turn, sink] = set.pose, B = set.body, room = abs(px) * 1.6 + abs(py) * 1.3 + abs(sink) + abs(B[0]) + abs(B[1]) + abs(B[2]) + abs(B[3]) + abs(turn) * long([0, 0], size) + (h.w + h.h) * .08 + bones.reduce((n, q) => n + long([0, 0], [q.at[2], q.at[3]]) * 1.6 * (abs(num(q.now[0])) + abs(num(q.now[1])) + 1.5 * abs(num(q.now[2]))), 0) + (soft && soft.ready ? farthest(set.turned >= 0 && aside ? aside.map() : soft.map) * 1.5 : 0);
         const moved1 = [base[0], base[1], base[2], base[3], base[4] + base[0] * set.push[0] + base[2] * set.push[1], base[5] + base[1] * set.push[0] + base[3] * set.push[1]], softly = !!soft, whole1 = clear ? held1 : full;
         last1 = { U, moved1, room, dot };
         if (face || pieced && set.turned < 0 || shown.length) { sheet.lay(programOf(b, 'all', softly), U, moved1, clear && !face && !pieced ? whole1 : full, face || pieced ? size[0] : room); return; }
@@ -6022,7 +6140,9 @@ await taken(b, until);
     }
     return shared;
   }
-  const rest = () => { if (shared && !users && shared.state === 'running') Promise.resolve(shared.suspend()).catch(() => {}); };
+  const rest = () => { if (shared && !users && shared.state !== 'closed') Promise.resolve(shared.suspend()).catch(() => {}); };
+  /* For what plays through it itself: it stays awake until the function that this gives is called. */
+  const borrowed = () => { let on = true; audioContext(); users++; asked = -9e9; rouse(); return () => { if (on) { on = false; users--; rest(); } }; };
   const held = (ctx) => ctx.state !== 'running' && ctx.state !== 'closed';
   const resume = (ctx) => { if (held(ctx)) Promise.resolve(ctx.resume()).catch(() => {}); };
   function meter(ctx) {
@@ -6283,16 +6403,17 @@ await taken(b, until);
     const text = await res.text(); if (text.length > MAX.text) throw flaw('large', 'the package is too large');
     return check(JSON.parse(text), url.href);
   }
-  const loadPicture = (src) => new Promise((ok, no) => { const i = new global.Image(); i.decoding = 'async'; i.onload = () => ok(i); i.onerror = () => no(flaw('load', 'a picture could not be loaded')); i.src = src; });
+  const loadPicture = (src, signal) => new Promise((ok, no) => { const i = new global.Image(); i.decoding = 'async'; i.onload = () => ok(i); i.onerror = () => no(flaw('load', 'a picture could not be loaded')); i.src = src; if (signal) signal.addEventListener('abort', () => { if (i.complete) return; i.onload = i.onerror = null; i.removeAttribute('src'); no(signal.reason); }, { once: true }); });
   /* What is looked at to find the soft parts of a body in the frames of a turn (turned.js): for each such sheet, the pictures the figure is made of. */
   const readFor = (rig) => new Map(rig.parts.flatMap((p) => Object.values(p.arts).filter((a) => a.face && a.face.soft && a.face.soft.length && a.face.strips && a.face.strips.turn).map((a) => [a.face.strips.turn.sheet, [a.image, ...rig.parts.flatMap((q) => Object.values(q.arts)).filter((l) => l.with === p.id && l.image).map((l) => l.image)]])));
-  /* had: the pictures of the character before. One that is the same is used again, so changing a face on it costs nothing. */
-  async function loadPictures(images, had = {}, late = new Set(), tell = () => {}, read = new Map()) {
+  /* signal: a sheet that comes when its character has gone is not unpacked, and leaves nothing on the card.
+     had: the pictures of the character before. One that is the same is used again, so changing a face on it costs nothing. */
+  async function loadPictures(images, had = {}, late = new Set(), tell = () => {}, read = new Map(), signal = null) {
     const names = Object.keys(images).filter((k) => !late.has(k)), old = Object.values(had), of = (k) => old.find((i) => i.src === images[k]), got = await Promise.all(names.map((k) => of(k) || loadPicture(images[k]))), dots = (i) => num(i.naturalWidth) * num(i.naturalHeight); let all = got.reduce((n, i) => n + dots(i), 0); if (all > MAX.dots) throw flaw('large', 'the pictures of the package are too large');
     const out = names.reduce((o, k, i) => Object.assign(o, { [k]: got[i] }), {}), take = (k, i) => { all += dots(i); if (all > MAX.dots) throw flaw('large', 'too large'); out[k] = i; tell(k); };
     /* The sheets of frames come when they come. One that does not is no fault: the mouth speaks with the takes, or stays shut. */
-    const coming = new Set([...late].filter((k) => own(images, k))); Object.defineProperty(out, 'coming', { value: coming });
-    const waits = [...late].filter((k) => own(images, k)).map((k) => (of(k) ? Promise.resolve(take(k, of(k))) : loadPicture(images[k]).then((i) => warm(i, read.has(k)).then(() => Promise.all((read.get(k) || []).map((n) => copied(out[n])))).then(() => take(k, i)))).then(() => true, (e) => { global.console.warn('stage: ' + k + ': ' + e.message); return false; }).finally(() => coming.delete(k)));
+    const gone = () => !!signal && signal.aborted; Object.defineProperty(out, 'signal', { value: signal }); const coming = new Set([...late].filter((k) => own(images, k))); Object.defineProperty(out, 'coming', { value: coming });
+    const waits = [...late].filter((k) => own(images, k)).map((k) => (of(k) ? Promise.resolve(take(k, of(k))) : loadPicture(images[k], signal).then((i) => warm(i, read.has(k), gone).then(() => Promise.all((gone() ? [] : read.get(k) || []).map((n) => copied(out[n])))).then(() => { if (gone()) { forget(i); throw signal.reason; } take(k, i); }))).then(() => true, (e) => { if (!gone()) global.console.warn('stage: ' + k + ': ' + e.message); return false; }).finally(() => coming.delete(k)));
     Object.defineProperty(out, 'whole', { value: Promise.all(waits).then((l) => l.every(Boolean)) }); return out;
   }
 
@@ -6328,6 +6449,7 @@ await taken(b, until);
     if (!o.ring) el.dataset.uiRing = 'off';
     host.append(el);
 
+    let unload1 = () => {};          // the sheets of this character that have not come yet are not waited for any more
     let doll = null, art = null, brain = null, rig = null, over = false, failed = false, faults = 0, led = false, lastSound = -9, clock = 0, seen = true, W = 0, due = 0, load = null, ear = null, micEar = null, talk = false, quiet = 9, cut = false, shownLevel = -1, name = o.name, keep = {}, mouths = null, tapped = null, told = -9, reading = null;
     let problem = null;                  // why there is no character: { where, word, error }
     let owed = 0, turnAt = 0, lookAt = 0, covered = false, lived = global.performance.now();       // for the page's clock: time not yet given, when to draw next, when to look for a cover, when it last ran
@@ -6354,15 +6476,15 @@ await taken(b, until);
     let shown = null;          // what was given last, so that another view of it can be taken
     async function avatar(what) {
       shown = what;
-      if (load) load.abort(); const mine = load = new AbortController(); failed = false; problem = null; faults = 0;
+      if (load) load.abort(); const mine = load = new AbortController(), late = new AbortController(); failed = false; problem = null; faults = 0;
       const isRig = plain(what) || (typeof what === 'string' && /\.json([?#]|$)/i.test(what));
       const showStill = (src) => { const url = src && UI.safeUrl(src) ? src : ''; pic.hidden = !url; if (url && pic.getAttribute('src') !== url) pic.src = url; };
       name = o.name || (plain(what) && typeof what.name === 'string' && what.name.slice(0, 80)) || ''; letter.textContent = [...name][0] || '';
       if (o.still || !isRig) showStill(o.still || what); else { pic.hidden = true; pic.removeAttribute('src'); }
-      if (!what) { doll = null; art = null; rig = null; el.dataset.uiStill = ''; delete el.dataset.uiLive; rebuild(); label(); return false; }
+      if (!what) { if (art) { Object.values(art[1]).forEach(forget); unload1(); } doll = null; art = null; rig = null; el.dataset.uiStill = ''; delete el.dataset.uiLive; rebuild(); label(); return false; }
       try {
         let got, pictures;
-        if (isRig) { got = seenIn((await getRig(what, mine.signal)).rig, o.view); pictures = await loadPictures(got.images, art ? art[1] : {}, sheetsOf(got), () => { if (!over && art && art[1] === pictures) again(); }, readFor(got)); }
+        if (isRig) { got = seenIn((await getRig(what, mine.signal)).rig, o.view); pictures = await loadPictures(got.images, art ? art[1] : {}, sheetsOf(got), () => { if (!over && art && art[1] === pictures) again(); }, readFor(got), late.signal); }
         else {
           if (!UI.safeUrl(what)) throw flaw('address', 'not a picture address'); const i = await loadPicture(what), r = flat(i.naturalWidth || 256, i.naturalHeight || 256);
           got = check(r).rig; got.parts[0].arts.rest = { image: 'picture', at: [-r.size[0] * .03, -r.size[1] * .03, r.size[0] * 1.06, r.size[1] * 1.06] }; pictures = { picture: i };
@@ -6373,10 +6495,10 @@ await taken(b, until);
         whole = wholeOf(got); const next = puppet(got, pictures, whole); if (next.load()) { await new Promise((ok) => global.setTimeout(ok)); if (mine.signal.aborted || over) return false; } framed(got.size); size();
         const before = art ? mapsOn(Object.values(art[1])) : [];
         next.draw(ctx, W, make(got, next).out, 0, true);                                       // it has to draw once before it takes the old one's place
-        if (art) Object.values(art[1]).forEach((i) => { if (!Object.values(pictures).includes(i)) forget(i); }); forgetMaps(before); doll = next; art = [got, pictures]; rig = got; name = o.name || got.name; if (!o.still && typeof got.still === 'string') { try { showStill(pictureUrl(got.still, '')); } catch (e) { /* it has a letter */ } }
+        if (art) Object.values(art[1]).forEach((i) => { if (!Object.values(pictures).includes(i)) forget(i); }); forgetMaps(before); unload1(); unload1 = () => late.abort(); doll = next; art = [got, pictures]; rig = got; name = o.name || got.name; if (!o.still && typeof got.still === 'string') { try { showStill(pictureUrl(got.still, '')); } catch (e) { /* it has a letter */ } }
         rebuild(); delete el.dataset.uiStill; el.dataset.uiLive = ''; el.dataset.uiPixel = got.pixel ? 'on' : ''; far(); label(); paint(0, true); emit('ready', { name: got.name });
         return true;
-      } catch (e) { if (mine.signal.aborted) return false; fail(e, 'avatar'); label(); return false; }
+      } catch (e) { if (mine.signal.aborted) return false; fail(e, 'avatar'); label(); return false; } finally { if (!art || art[1].signal !== late.signal) late.abort(); }
     }
 
     const wideOf = () => max(el.clientWidth, whole ? el.clientHeight : 0) || num(o.size, 160), sideOf = () => clamp(round(wideOf() * min(global.devicePixelRatio || 1, tier > 1 ? 1 : 2)), 16, 1024);
@@ -6795,7 +6917,7 @@ await taken(b, until);
       /* A promise: true once the sheets of frames, which come after the character, are there too; false when one is missing. */
       get whole() { return Promise.resolve(me.ready).then((ok) => (ok && art && art[1].whole !== undefined ? art[1].whole : !!ok)); },
       get now() { return Object.assign({ still: !doll }, brain.now); }, get canvas() { return canvas; }, ready: null,
-      destroy() { if (over) return; if (art) Object.values(art[1]).forEach(forget); if (spoken) spoken.stop(); spoken = null; eyesOn(false); unprompt(); over = true; unfinger(); hands.reset(); films.forEach((f) => f.abort()); reading = null; unfollow(); if (homes.get(host) === me) homes.delete(host); if (load) load.abort(); Object.keys(seats).forEach((k) => { if (seats[k].load) seats[k].load.abort(); seats[k].scene = null; seats[k].el.replaceChildren(); }); cast.delete(onFrame); leave(); if (lids) lids.disconnect(); moves.disconnect(); doc.removeEventListener('close', nudge, true); doc.removeEventListener('fullscreenchange', nudge); if (see) see.disconnect(); if (fit) fit.disconnect(); if (calm && calm.removeEventListener) calm.removeEventListener('change', change); attr.disconnect(); doc.removeEventListener('ui-strings', words); lips(null); if (ear) ear.end(); if (micEar) micEar.end(); el.remove(); }
+      destroy() { if (over) return; if (art) Object.values(art[1]).forEach(forget); unload1(); if (spoken) spoken.stop(); spoken = null; eyesOn(false); unprompt(); over = true; unfinger(); hands.reset(); films.forEach((f) => f.abort()); reading = null; unfollow(); if (homes.get(host) === me) homes.delete(host); if (load) load.abort(); Object.keys(seats).forEach((k) => { if (seats[k].load) seats[k].load.abort(); seats[k].scene = null; seats[k].el.replaceChildren(); }); cast.delete(onFrame); leave(); if (lids) lids.disconnect(); moves.disconnect(); doc.removeEventListener('close', nudge, true); doc.removeEventListener('fullscreenchange', nudge); if (see) see.disconnect(); if (fit) fit.disconnect(); if (calm && calm.removeEventListener) calm.removeEventListener('change', change); attr.disconnect(); doc.removeEventListener('ui-strings', words); lips(null); if (ear) ear.end(); if (micEar) micEar.end(); el.remove(); }
     };
     homes.set(host, me);
     let leave = () => {};
@@ -6831,6 +6953,6 @@ await taken(b, until);
   }
 
   UI.stage = Object.assign(stage, { create: stage, views: (rig) => Object.keys(viewsOf(rig)), clock: sharedClock, prepare, contract: 1, check, open, rigs: {}, scenes: {}, checkScene, states: STATES, follows: FOLLOWS, reactions: Object.keys(REACTIONS), ways: Object.keys(WAYS), senses: SENSES, sense, moods: Object.keys(MOODS), strengths: STRENGTHS, visemes: Object.keys(VISEMES), feel: FEEL, pace: PACE });
-  UI.stage.sums = { viewsOf, seenIn, nearestView, viewAt, lineSound, loudness, fitted, blobOf, keeper, tape, filmType, audioContext, cleanClip, mind, puppet, plan, pacer, snap, keyed, shapeOf, score, aimAt, shutAt, mouthOf, graphOf, stepsOf, walkerOf, laughAt, moodOf, aroundOf, pulls, springOf, chainOf, fleshOf, swingOf, softsOf, turnedOf, softMesh, softFigure, carried, eventsOf, EVENTS, touchesOf, TOUCHES, bodyOf, cleanSofts, SOFT_BODIES, COVERS, CLOTHS, LEVELS, LIFE, lifeOf, weightsOf, cleanSpring, SPRINGS, MATERIALS, takes: TAKES, MIGRATE, SHAPES, listen };
+  UI.stage.sums = { viewsOf, seenIn, nearestView, viewAt, lineSound, loudness, fitted, blobOf, keeper, tape, filmType, audioContext, borrowed, cleanClip, mind, puppet, plan, pacer, snap, keyed, shapeOf, score, aimAt, shutAt, mouthOf, graphOf, stepsOf, walkerOf, laughAt, moodOf, aroundOf, pulls, springOf, chainOf, fleshOf, swingOf, softsOf, turnedOf, softMesh, softFigure, carried, eventsOf, EVENTS, touchesOf, TOUCHES, bodyOf, cleanSofts, SOFT_BODIES, COVERS, CLOTHS, LEVELS, LIFE, lifeOf, weightsOf, cleanSpring, SPRINGS, MATERIALS, takes: TAKES, MIGRATE, SHAPES, listen };
   UI.part('stage', /*@version*/'3.0.0', true);
 })(typeof window !== 'undefined' ? window : globalThis);
