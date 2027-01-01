@@ -1,10 +1,10 @@
 {
   "note": "Written by python -m forgeui refresh. Do not edit.",
   "version": "3.0.0",
-  "commit": "ceefc8e37b55",
+  "commit": "5f6f04a05770",
   "kind": "dev",
-  "date": "2027-01-01T15:43:39+09:00",
-  "hash": "0f06163eaac0",
+  "date": "2027-01-01T17:33:05+09:00",
+  "hash": "6b5f2e2b09df",
   "parts": [
     "core",
     "stage",
@@ -21,9 +21,9 @@
   "files": {
     "scripts/themeforge/check.py": "c51e244c62a0f7b58ec377c031316917a00c17de8506c710dc37f71d5a0fb90b",
     "src/dispatch_voice/static/ui-theme/README.md": "b01400896967986155e1d2d1b858aa53fd68f75d2f416f32523fb28d018dbd88",
-    "src/dispatch_voice/static/ui-theme/VERSION": "8b6e109c00d2d448f78218f86cda9a19e8af81351cfdc70834f8c6da7be7ce09",
+    "src/dispatch_voice/static/ui-theme/VERSION": "6f2efae26360fd2224b8713dec69edb147d778ede03067905c1a1c3aec456b00",
     "src/dispatch_voice/static/ui-theme/app.json": "8d324ebe706a03f2808d19ba388db320a83ed66f129970aa9d3be94c2ac3c4e8",
-    "src/dispatch_voice/static/ui-theme/files.json": "bece31af483ef3af11d0c3a2b80a8a37f354aeb6d209093841ed81f7af886f52",
+    "src/dispatch_voice/static/ui-theme/files.json": "d81950ffcfb84e12b611e4e51a85a8633391007dff0e6258a29519402c9fd244",
     "src/dispatch_voice/static/ui-theme/icons.svg": "73675c3673bde938db78d392da34b112c1887e479a6b71870a63c9c1d8eb08bf",
     "src/dispatch_voice/static/ui-theme/parts/animals.md": "b854b5ff571ec3bce1cde775da94e24d2f8ee9945f751de66fa37eb443480087",
     "src/dispatch_voice/static/ui-theme/parts/core.md": "f89ebd6abed87dbcaf639dee6949ba9aadd2719cfc86adfa668328398b02dd18",
@@ -56,7 +56,7 @@
     "src/dispatch_voice/static/ui-theme/parts/ui-voice.css": "ac9256aeabcaf989cda49c70ef577e3781435e041ad821675b84b83a15d674f4",
     "src/dispatch_voice/static/ui-theme/parts/ui-voice.js": "2535b0207fe4e00b6fd0bacb22e7f8ae6fd214f101055f56d9d3e95ae83be13f",
     "src/dispatch_voice/static/ui-theme/parts/voice.md": "2127954873bfa5ad3b09aa9c347c0b5d19139ed2e7bf264ad7cbaabaaaefe95f",
-    "src/dispatch_voice/static/ui-theme/ui-components.js": "953daf98aa3f9635b976728f73c198d0ef0969785fa2c8dab80f03b3cba3bf48"
+    "src/dispatch_voice/static/ui-theme/ui-components.js": "03ad99c8b0e8249379b1e02a81ad0131cd684e28a2fda924c727f18c55d91305"
   },
   "sections": {
     "README.md": "052972f0332c202159a975930b42050f83ad7fa8a2b55436434cb0fe997442b7",

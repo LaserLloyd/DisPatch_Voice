@@ -1,7 +1,7 @@
 {
   "name": "CoreForge",
   "version": "3.0.0",
-  "hash": "0f06163eaac0",
+  "hash": "6b5f2e2b09df",
   "repo": "LaserLloyd/CoreForge",
   "parts": {
     "core": {
@@ -452,7 +452,7 @@
   },
   "files": {
     "README.md": "b01400896967986155e1d2d1b858aa53fd68f75d2f416f32523fb28d018dbd88",
-    "VERSION": "8b6e109c00d2d448f78218f86cda9a19e8af81351cfdc70834f8c6da7be7ce09",
+    "VERSION": "6f2efae26360fd2224b8713dec69edb147d778ede03067905c1a1c3aec456b00",
     "icons.svg": "73675c3673bde938db78d392da34b112c1887e479a6b71870a63c9c1d8eb08bf",
     "parts/animals.md": "b854b5ff571ec3bce1cde775da94e24d2f8ee9945f751de66fa37eb443480087",
     "parts/core.md": "f89ebd6abed87dbcaf639dee6949ba9aadd2719cfc86adfa668328398b02dd18",
@@ -485,7 +485,7 @@
     "parts/ui-voice.css": "ac9256aeabcaf989cda49c70ef577e3781435e041ad821675b84b83a15d674f4",
     "parts/ui-voice.js": "2535b0207fe4e00b6fd0bacb22e7f8ae6fd214f101055f56d9d3e95ae83be13f",
     "parts/voice.md": "2127954873bfa5ad3b09aa9c347c0b5d19139ed2e7bf264ad7cbaabaaaefe95f",
-    "ui-components.js": "953daf98aa3f9635b976728f73c198d0ef0969785fa2c8dab80f03b3cba3bf48"
+    "ui-components.js": "03ad99c8b0e8249379b1e02a81ad0131cd684e28a2fda924c727f18c55d91305"
   },
   "subset": {
     "files": [
