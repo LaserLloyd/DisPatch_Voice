@@ -1,7 +1,7 @@
 {
   "name": "CoreForge",
   "version": "3.0.0",
-  "hash": "4529def51802",
+  "hash": "d38c7fa8a9da",
   "repo": "LaserLloyd/CoreForge",
   "parts": {
     "core": {
@@ -452,7 +452,7 @@
   },
   "files": {
     "README.md": "b01400896967986155e1d2d1b858aa53fd68f75d2f416f32523fb28d018dbd88",
-    "VERSION": "9563412fee7b813f8c92fdefcafa844e4d6f492832eb10d08eb6bddb92793dd9",
+    "VERSION": "63eb3decd3a5c65b4add2908bd95af77c40c712758ac71856d1472f4dec5a2b4",
     "icons.svg": "73675c3673bde938db78d392da34b112c1887e479a6b71870a63c9c1d8eb08bf",
     "parts/animals.md": "b854b5ff571ec3bce1cde775da94e24d2f8ee9945f751de66fa37eb443480087",
     "parts/core.md": "f89ebd6abed87dbcaf639dee6949ba9aadd2719cfc86adfa668328398b02dd18",
@@ -481,11 +481,11 @@
     "parts/ui-menus.js": "69068f6f275323cbd9b815476a5de5e67d4832b4b6a2cd455d4ea32eabcd2ff7",
     "parts/ui-rigs.js": "f83f5af54287f1296bb127f89ed6f2bfa7f59b98d18dcfc5a3195465a35385e1",
     "parts/ui-stage.css": "2b475b5d35560b48dc2dbc81a6ad9a762157886d7487ef8334148190cc392541",
-    "parts/ui-stage.js": "92b050f51d1709991ae643e16f169ef16a55e9efb39e13eb2114bdc1c18e8d1f",
+    "parts/ui-stage.js": "1625e36c76d74e419120d87884405d2aad0c82f9fb35524fa0eeae54e50ce4a0",
     "parts/ui-voice.css": "ac9256aeabcaf989cda49c70ef577e3781435e041ad821675b84b83a15d674f4",
     "parts/ui-voice.js": "2535b0207fe4e00b6fd0bacb22e7f8ae6fd214f101055f56d9d3e95ae83be13f",
     "parts/voice.md": "2127954873bfa5ad3b09aa9c347c0b5d19139ed2e7bf264ad7cbaabaaaefe95f",
-    "ui-components.js": "d297a444e8538b28927aecc89689c5484a8571eb34f1fedf68727cac0532cef4"
+    "ui-components.js": "a69a18ee1de9929f6cf9d5336b29f518cd6e469f10f0bfda7f62b83ea60604f8"
   },
   "subset": {
     "files": [

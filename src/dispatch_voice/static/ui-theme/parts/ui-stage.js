@@ -1,7 +1,7 @@
 /* GENERATED part ui-stage.js: CoreForge 3.0.0, drop-in bundle (ui-theme/).
    https://github.com/LaserLloyd/CoreForge . Do not edit this copy: update the whole
    folder (python ui-theme/update.py) and keep app styles in the app.
-   body sha256: 86c55b176dbf4cd5 */
+   body sha256: 97bb5d4b04cc6c44 */
 /* ui-stage.js: a character in a circle that waits, listens, thinks and talks: from a picture and a
    sound alone, or from a rig drawn in layers (optional part of CoreForge; needs ui-components.js).
    Directions: docs/parts/stage.md. The rig format: docs/RIGS.md
@@ -5410,6 +5410,9 @@
     const top = hang(m.top), low = max(top, hang(m.bottom)), line = top + (low - top) * .4; return [mid[0], -mid[1], turn, Math.hypot(b[0] - a[0], b[1] - a[1]) / 2, line + mid[1], line - top, low - line, mid[1] + max(low + .35, m.chin ? hang(m.chin) : 0)];
   }
 
+  /* How much skin there is between a drawn mouth and the chin. */
+  const underOf = (m, at) => (m && m.chin ? max(0, inFrame(m.chin, at)[1] - inFrame(m.bottom, at)[1]) : 1);
+
   /* Where all that is drawn of a mouth begins and ends, teeth and lips and all, at eight places from corner to corner: [eight above, eight below], in fours; zeros where nobody said. */
   function drawnIn(m, at) {
     if (!m || !m.above || !m.below) return [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]; const a = inFrame(m.from, at), b = inFrame(m.to, at), mid = mixed(a, b, .5), turn = Math.atan2(b[1] - a[1], b[0] - a[0]);
@@ -5628,8 +5631,9 @@ vec3 mouthful(float x, float y, float room, float deep) {
    how far the upper lip is above and the lower below that line, and where the chin is.
    Everything is done as a difference between own and to: where they are the same, a dot stays where it is, so a take that is all there
    looks as it was drawn. */
+vec2 drawnOn;                                                        // not zero where one row of skin is shown over a whole strip: the step to the next row that would do as well
 vec2 mouthBack(vec2 p, int l, out float gap, out vec4 hole) {
-  gap = 0.0; lipsOnly = 0.0; hole = vec4(inside, 0.0); vec2 q = into(p, mouthAt[l]); if (abs(q.x) > 3.4 || q.y < -2.6 || q.y > 5.5) return p;
+  drawnOn = vec2(0.0); gap = 0.0; lipsOnly = 0.0; hole = vec4(inside, 0.0); float rows = 0.0; vec2 q = into(p, mouthAt[l]); if (abs(q.x) > 3.4 || q.y < -2.6 || q.y > 5.5) return p;
   vec4 own = ownEdge[l], oP = ownPlace[l]; float nose = mouthMore.y, chin = max(.3, own.w - own.x - own.z), soft = dot1 / length(mouthAt[l].zw);
   float wide = max(mouthMore.w, max(oP.w, toPlace.w) + .3), low = fades(chin * .3, chin * .95, q.y) * fades(.15, max(.4, nose * .6), -q.y), near = fades(1.0, wide, abs(q.x)) * low;
   vec2 u = turned(q - vec2(toPlace.x, 0.0), -toPlace.z); float side = abs(u.x), x = u.x / toPlace.w;
@@ -5644,12 +5648,12 @@ vec2 mouthBack(vec2 p, int l, out float gap, out vec4 hole) {
   if (whole1) { x = u.x / oP.w; vec2 e = edgeAt(l, x) + oP.y * tips; float tall = e.y - e.x; part = max(part, .1 / max(.1, tall)); tipAt = 1.05; arch = fades(1.0, tipAt, abs(x)); up0 = mine + (e.x - mine) * arch; down0 = mine + (e.y - mine) * arch; up = now + (e.x - mine) * part * arch; down = now + (e.y - mine) * part * arch; }
   /* The lips and a little around them, up to the smile lines: all that a picture of the mouth may show. */
   lipsOnly = how[l].w < 0.0 ? 1.0 : fades(.3, .95, max(max(how[l].w > 0.0 ? (side - toPlace.w * .9) / .16 : (side - toPlace.w) / .4, (up - u.y) / .48), (u.y - down) / .55));
-  /* Around such a mouth the face stays: what it uncovers is the skin right beside it. */
-  if (whole1 && u.y <= up) u.y = min(u.y, up0 - (up - u.y) * .03);
-  else if (whole1 && (u.y >= down || abs(x) >= tipAt)) { float under = max(0.0, u.y - down); u.y = max(u.y - (toEdge.w - own.w) * exp(-x * x / (3.4 * clamp(mouthMore.w - 1.0, .4, 1.0))) * smoothstep(0.0, chin * .85, under) * fades(chin * .75, chin * 2.1 + abs(toEdge.w - own.w), under), down0 + under * .03); }
+  /* Around such a mouth the face stays: what it uncovers is the skin right beside it. Between the lip and the chin all of the skin gives alike, so that a mole there keeps its shape. */
+  if (whole1 && u.y <= up) { float to = up0 - (up - u.y) * .03; if (u.y > to) { u.y = to; rows = -.02; } }
+  else if (whole1 && (u.y >= down || abs(x) >= tipAt)) { float under = max(0.0, u.y - down); float to = down0 + under * .03; u.y = u.y - (toEdge.w - own.w) * exp(-x * x / (3.4 * clamp(mouthMore.w - 1.0, .4, 1.0))) * clamp(under / chin, 0.0, 1.0) * fades(chin * .75, chin * 2.1 + abs(toEdge.w - own.w), under); if (u.y < to) { u.y = to; rows = .05 * (how[l].w < 0.0 ? -how[l].w : 1.0); } }
   else if (u.y <= up) { float d = up - u.y; d -= d * .3 * mouthMore.z * fades(.05, .6, d) * arch; u.y = min(up - d + (up0 - up) * fades(0.0, nose * .8, d), up0 - d * .03); }          // never back into the mouth: a wide one that closes far would show its lips a second time
   else if (u.y >= down || abs(x) >= tipAt) {
-    float under = max(0.0, u.y - down), go = mix(down - down0, (toEdge.w - own.w) * exp(-x * x / (3.4 * clamp(mouthMore.w - 1.0, .4, 1.0))), smoothstep(min(.2, chin * .3), chin * .85, under)) * fades(chin * .75, chin * 2.1 + abs(toEdge.w - own.w), under);
+    float under = max(0.0, u.y - down), go = mix(down - down0, (toEdge.w - own.w) * exp(-x * x / (3.4 * clamp(mouthMore.w - 1.0, .4, 1.0))), clamp((under - min(.1, chin * .15)) / (chin * .8), 0.0, 1.0)) * fades(chin * .75, chin * 2.1 + abs(toEdge.w - own.w), under);
     under -= under * .3 * mouthMore.z * fades(.05, .6, under) * arch; u.y = max(down + under - go, down0 + under * .03);
   } else {
     float room = down - up, real = down0 - up0, y = u.y - up, deep = toEdge.y + toEdge.z;
@@ -5663,7 +5667,7 @@ vec2 mouthBack(vec2 p, int l, out float gap, out vec4 hole) {
     } else if (kind[l].x > 1 || kind[l].w > 1) { u.y = up0 + y * real / max(room, .001); gap = 0.0; }
     else { u.y = y < room * .5 ? up0 - soft : down0 + soft; hole = vec4(mouthful(v, y, room, deep), .75 * fades(0.0, .055, min(y, room - y))); }        // a: the lip rolls in here
   }
-  u.y -= oP.y * tips; return outOf(turned(u, mix(toPlace.z, oP.z, near)) + vec2(mix(toPlace.x, oP.x, near), 0.0), mouthAt[l]);
+  u.y -= oP.y * tips; float turn1 = mix(toPlace.z, oP.z, near); vec2 mid1 = vec2(mix(toPlace.x, oP.x, near), 0.0), at1 = outOf(turned(u, turn1) + mid1, mouthAt[l]); if (rows != 0.0) drawnOn = outOf(turned(u + vec2(0.0, rows), turn1) + mid1, mouthAt[l]) - at1; return at1;
 }
 
 #if MODE == 0 || MODE == 3
@@ -5739,7 +5743,10 @@ void main() {
     /* Where the picture below shows a part of a wide drawn grin, a picture of another mouth shows its skin there, or the ends of the grin would stand beside it. */
     if (k.x == 0 && grin.z > 0.0) { vec2 out1 = max(grin.xy - p, p - grin.xy - grin.zw) / grin.z; bare = fades(.02, .08, max(out1.x, out1.y)); }
 #endif
-    vec4 got = seen(l, p); if (k.x < 2 && lift != 0.0) got.rgb = pow(clamp(got.rgb / max(got.a, .001), 0.0, 1.0), vec3(1.0 - lift)) * got.a;          // as a gamma, so shade on skin stays warm
+    vec4 got = seen(l, p);
+    /* A mole or a short line that lies in that row would run down as a drip: of four rows close by, the second lightest. */
+    if (lips > 0 && drawnOn != vec2(0.0)) { vec4 a = got, b = seen(l, p + drawnOn), c = seen(l, p + drawnOn * 2.0), d = seen(l, p + drawnOn * 3.0), t; if (grey(a.rgb) < grey(b.rgb)) { t = a; a = b; b = t; } if (grey(c.rgb) < grey(d.rgb)) { t = c; c = d; d = t; } if (grey(a.rgb) < grey(c.rgb)) { t = a; a = c; c = t; t = b; b = d; d = t; } got = grey(b.rgb) > grey(c.rgb) ? b : c; }
+    if (k.x < 2 && lift != 0.0) got.rgb = pow(clamp(got.rgb / max(got.a, .001), 0.0, 1.0), vec3(1.0 - lift)) * got.a;          // as a gamma, so shade on skin stays warm
 #if SOFT
     if (k.x < 2 && dents > 0) got.rgb *= mix(vec3(1.0), .72 + .17 * got.rgb, shade(l, p, got));          // the shade a colour has in drawings: what it has least of goes first
 #endif
@@ -5947,7 +5954,7 @@ await taken(b, until);
     const edge = m ? clamp((h.w / 2 - abs(at[0] - h.x)) / long(m.from, m.to) * 1.5, 1.35, 2.4) : 2.3;          // its pull ends before the outline of the head
     const narrow = m ? clamp((.8 - long(m.from, m.to) / h.w) / .4, .12, 1) : 1, wider = (n) => max(1 / (1 + .45 * (edge - 1)), 1 + n * narrow);
     /* Pictures of the mouth, by the names of the mouths, each measured in the frame of the picture's own. */
-    const shots = m ? Object.keys(T.mouth).map((name) => ({ name, take: T.mouth[name], own: mouthIn(T.mouth[name].mouth, at), all: drawnIn(T.mouth[name].mouth, at), on: 0 })) : [];
+    const shots = m ? Object.keys(T.mouth).map((name) => ({ name, take: T.mouth[name], own: mouthIn(T.mouth[name].mouth, at), all: drawnIn(T.mouth[name].mouth, at), under: underOf(T.mouth[name].mouth, at), on: 0 })) : [];
     /* Whole other faces: the looks, and the head turned. */
     const other = (take, side) => { const mm = take.mouth, own = m && (mm ? frameOf(mm.from, mm.to) : at); return { take, side, marks: marksOf(f, take, side), at: own, own: m && (mm ? mouthIn(Object.assign({ chin: null }, mm), own) : rest), shows: !!mm, eyes: (take.eyes.length === eyes.length ? take.eyes : f.eyes).map((e, i) => Object.assign(eyeIn(e), { side: eyes[i].side })) }; };
     const looks = Object.fromEntries(Object.keys(T.looks).map((k) => [k, other(T.looks[k], 0)])), turns = Object.fromEntries(Object.keys(T.turns).map((k) => [k, other(T.turns[k], k === 'left' ? -1 : 1)]));
@@ -6054,10 +6061,12 @@ await taken(b, until);
       /* Each of these pictures stays close to how it was drawn, as the corners of a grin sit high in the cheeks and those of a small mouth do not: half way from the one to the other
          the teeth would be bars, and the eyes and the jaw would be pulled along. What speaks is the opening, and the change from one picture to the next. */
       const drawn1 = grins && !(face && near > .02 && words < .5) ? (only ? only.own : rest) : null;
-      if (drawn1) { const near1 = (i, by) => drawn1[i] + clamp(shape[i] - drawn1[i], -by, by), all1 = max(.01, drawn1[5] + drawn1[6]), much = clamp((shape[5] + shape[6]) / all1, only ? LOW : .85, only ? 1.2 : 1.05), above = only && only.all[2].some(Boolean) ? drawn1[4] - (only.all[0][3] + only.all[1][0]) / 2 : drawn1[5]; shape = [near1(0, .03), near1(1, .04), near1(2, .02), drawn1[3] * clamp(shape[3] / drawn1[3], .94, 1.06), drawn1[4] - above * (1 - much), drawn1[5] * much, drawn1[6] * much, drawn1[7]]; }          // the upper lip stays where it is, as it does in speech: what it uncovered would be the nose, pulled long; and the jaw is the picture's
+      if (drawn1) { const near1 = (i, by) => drawn1[i] + clamp(shape[i] - drawn1[i], -by, by), all1 = max(.01, drawn1[5] + drawn1[6]), above = only && only.all[2].some(Boolean) ? drawn1[4] - (only.all[0][3] + only.all[1][0]) / 2 : drawn1[5],
+        /* A mouth that is open down to the chin has little skin under it: drawn up further than that bears, it would be bars and take the line of the chin along. */
+        most1 = only ? max(LOW, 1 - only.under * .4 / max(.01, above + drawn1[6])) : .85, much = clamp((shape[5] + shape[6]) / all1, min(1, most1), only ? 1.2 : 1.05); shape = [near1(0, .03), near1(1, .04), near1(2, .02), drawn1[3] * clamp(shape[3] / drawn1[3], .94, 1.06), drawn1[4] - above * (1 - much), drawn1[5] * much, drawn1[6] * much, drawn1[7]]; if (only && only.under < .12) shape = drawn1.slice(); }          // the upper lip stays where it is, as it does in speech: what it uncovered would be the nose, pulled long; and the jaw is the picture's
       shots.filter((s) => (grins ? s === only : s.on > 0)).forEach((s) => layers.push({ shot: s, on: grins ? 1 : smooth(s.on) * (1 - smooth(clamp((shut - .55) / .45))) * fits(s) }));          // shut lips are those of the picture itself
       /* p, b, m: the lips meet while the jaw stays where it is, and press. */
-      if (shut && drawn1) { shape[5] *= 1 - .2 * shut; shape[6] *= 1 - .2 * shut; look[7] = look[7] * (1 - shut) - num(moment.press); }
+      if (shut && drawn1) { if (!(only && only.under < .12)) { shape[5] *= 1 - .2 * shut; shape[6] *= 1 - .2 * shut; } look[7] = look[7] * (1 - shut) - num(moment.press); }
       else if (shut) { shape = shape.map((n, i) => (i === 5 || i === 6 ? n * (1 - shut) : i === 7 ? n - (n - rest[7]) * .55 * shut : n + (rest[i] - n) * .75 * shut)); look[7] = look[7] * (1 - shut) - num(moment.press); }
       const deep = shape[5] + shape[6]; set.lips = shape; set.shots = layers;
       /* tight: a grin from ear to ear says "oo" with its middle alone. */
@@ -6137,7 +6146,7 @@ await taken(b, until);
         /* A grin gives way to a picture as a whole: that one has the place of all of the old mouth, and was drawn on a face that is not bent. So the face under it stays as it is. */
         const bare1 = grins && shown.length && shown[0].shot.take.at[0] <= m.room[0] + 1 && shown[0].shot.take.at[0] + shown[0].shot.take.at[2] >= m.room[0] + m.room[2] - 1 ? shown[0].shot.own : null;
         groups.forEach((_, g) => {
-          const add = (role, unit, take, on, at1, own1, goes) => { if (take) skinOf(b, unit, pictures[take.image]); layers.push({ kind: [role, unit, g, goes], box: take ? take.at : full, how: [on, take ? fine(pictures[take.image], take.at[2]) : fine(image, size[0]), role > 1 ? .04 : .02, role === 1 && face.side && clear ? 1 : role > 1 && bare1 ? -1 : role > 1 && same(own1) ? 1 : 0], at: at1, own: own1, all: bare1 && !role ? drawnIn(null) : role > 1 ? shown.find((s) => s.shot.take === take).shot.all : role || at1 !== at ? drawnIn(null) : drawnIn(m, at) }); };
+          const add = (role, unit, take, on, at1, own1, goes) => { if (take) skinOf(b, unit, pictures[take.image]); layers.push({ kind: [role, unit, g, goes], box: take ? take.at : full, how: [on, take ? fine(pictures[take.image], take.at[2]) : fine(image, size[0]), role > 1 ? .04 : .02, role === 1 && face.side && clear ? 1 : role > 1 && bare1 ? -clamp(shown.find((s) => s.shot.take === take).shot.under / .35, .02, 1) : role > 1 && same(own1) ? 1 : 0], at: at1, own: own1, all: bare1 && !role ? drawnIn(null) : role > 1 ? shown.find((s) => s.shot.take === take).shot.all : role || at1 !== at ? drawnIn(null) : drawnIn(m, at) }); };
           const seen = face ? smooth(on) : 0, lent = face && !face.side ? smooth(words) : 0; if (seen < 1 || lent > 0) add(0, 0, null, 1, at, bare1 || rest, 0);
           if (seen > 0) { add(0, 0, null, seen, face.at, face.own, 1); add(1, 1, face.take, seen, face.at, face.own, 1); }
           shown.forEach((s, i) => add(2, 2 + i, s.shot.take, s.on, at, s.shot.own, 0));

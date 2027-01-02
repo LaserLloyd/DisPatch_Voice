@@ -1,7 +1,7 @@
 /* GENERATED component helpers: CoreForge 3.0.0, drop-in bundle (ui-theme/).
    https://github.com/LaserLloyd/CoreForge . Do not edit this copy: update the whole
    folder (python ui-theme/update.py) and keep app styles in the app.
-   body sha256: 741e8c1171b81bab */
+   body sha256: 9ac36e72f14561d0 */
 /* ============================================================================
    ui-components.js — behaviour for the component layer (optional) · CoreForge
    ----------------------------------------------------------------------------
@@ -922,8 +922,11 @@
     makerShutHere: 'Drawn here, without the picture service.',
     makerDrawnOrPhoto: 'Is it a drawing or a photo? A drawn mouth is made in another way.',
     makerGainsNow: '{name} was made with an earlier version. Saved again, its mouth closes cleanly.',
-    makerSeenDouble: 'Two mouths when it talks? That is in the pictures drawn for it earlier. Start over from the picture to have them drawn again.',
+    makerSeenDouble: 'The old mouth still shows beside the new ones here: they were drawn with an earlier version. Start over from the picture to have them drawn again.',
     makerGainsMore: '{name} was made with an earlier version. Saved again, it gets what this version does better.',
+    makerWhatItIs: 'What it is',
+    makerADrawing: 'A drawing',
+    makerAPhoto: 'A photo',
     makerWaySuggested: 'Suggested',
     makerStopped: 'Stopped: {done} of {count} are there.',
     makerSomeOff: 'Did not work: {names}. It does without.',
