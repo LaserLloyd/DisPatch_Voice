@@ -17,11 +17,11 @@ async def test_a_typed_message_is_submitted_and_echoed_as_a_typed_transcript():
     task = asyncio.create_task(s.run())
     ws.push_json({"type": "start"}); await settle(5)
     ws.push_json({"type": "pause"}); await settle(5)                 # a headset: mic muted
-    ws.push_json({"type": "typed", "text": "  what's the weather in Fussa?  "})
+    ws.push_json({"type": "typed", "text": "  what's the weather in Lisbon?  "})
     assert await wait_until(lambda: submitted)
-    assert submitted == [(THREAD, "what's the weather in Fussa?")]
+    assert submitted == [(THREAD, "what's the weather in Lisbon?")]
     tr = ws.json_of("transcript")
-    assert tr and tr[-1] == {"type": "transcript", "text": "what's the weather in Fussa?",
+    assert tr and tr[-1] == {"type": "transcript", "text": "what's the weather in Lisbon?",
                              "merged": False, "typed": True, "message_id": "m-user"}
     assert not ws.json_of("eot"), "nothing was heard: no end-of-turn"
     assert {"type": "state", "state": "thinking"} in ws.sent
