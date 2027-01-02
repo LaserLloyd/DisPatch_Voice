@@ -2,7 +2,7 @@
 
 For the soft parts of a character on the page ([stage.soft.md](stage.soft.md)). Nothing to call: a mouse or a finger on the character moves the part under it while it
 talks on. Pressed, a part gives way from where the finger is and keeps its dent; dragged, it goes along; let go, it swings out in under a second. What is worn
-goes with it, and the other half stirs a little. `touch: false` in the options turns it off; the calls below still work.
+goes with it, and the other half stirs a little (not where one lies in front). `touch: false` in the options turns it off; the calls below still work.
 
 It takes nothing from the page: a tap still gives `tap`, a button around the stage still works, and when the app drags the whole figure along, the part is not
 pulled. Only a finger that starts on a soft part does not scroll the page until it is lifted. An element that lies over the stage gets the pointer instead: pass the place on.

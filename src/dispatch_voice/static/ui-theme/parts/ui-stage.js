@@ -1,7 +1,7 @@
 /* GENERATED part ui-stage.js: CoreForge 3.0.0, drop-in bundle (ui-theme/).
    https://github.com/LaserLloyd/CoreForge . Do not edit this copy: update the whole
    folder (python ui-theme/update.py) and keep app styles in the app.
-   body sha256: 1d945bfa9a388a67 */
+   body sha256: 86c55b176dbf4cd5 */
 /* ui-stage.js: a character in a circle that waits, listens, thinks and talks: from a picture and a
    sound alone, or from a rig drawn in layers (optional part of CoreForge; needs ui-components.js).
    Directions: docs/parts/stage.md. The rig format: docs/RIGS.md
@@ -1935,6 +1935,7 @@
   const FOLD = .75;          // how much less shows along the fold below, seen from the side
   /* The share of its length that a part, the skin around it, and what lies between two halves keeps when it is pressed together. */
   const FULL = .7, THIN = .25, BETWEEN = .55;
+  const OWN_TIME = [.94, 1.1];          // one before the other: how quickly the front one swings and the one behind, so the two are not one thing
   const ASIDE = .6;          // how far a half of a pair gets broader away from the other one: 0 to both sides, 1 only outwards
   const SIDES = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0] };
   const turnBy = (p, angle) => [p[0] * cos(angle) - p[1] * sin(angle), p[0] * sin(angle) + p[1] * cos(angle)];
@@ -2016,7 +2017,7 @@
       long = found.long;
     }
     const turn = num(s.turn) * PI / 180, c = cos(turn), sn = sin(turn), half = min(long[0], long[1]);
-    const T = tunedBody(s, headH ? sqrt(long[0] * long[1]) / headH : 0);
+    const T = tunedBody(s, headH ? sqrt(long[0] * long[1]) / headH : 0); if (s.front) T.hz *= s.front === s.half ? OWN_TIME[0] : OWN_TIME[1];
     /* side: which way it is held, when it hangs from one side of itself; atPoint: when it hangs from a point. */
     const side = own(SIDES, s.hold) && turnBy(SIDES[s.hold], turn), atPoint = Array.isArray(s.hold), oneSided = side || atPoint;
     const along = drawn[0] || drawn[1] ? drawn : (side && side.map((v) => -v)) || [0, 1];
@@ -2075,7 +2076,7 @@
     }
 
     /* On one picture two halves share what lies between them: each fades out towards the other, and what is between goes least of all. */
-    const meets = s.other && !s.layered ? meetingOf(s, s.other) : null;
+    const meets = s.other && !s.layered && !s.front ? meetingOf(s, s.other) : null;
     const mine = (x, y) => smooth(clamp(.4 + (meets.at - x * meets.way[0] - y * meets.way[1]) / (.5 * half)));
     yield;
     const shows = showsOf();
@@ -2120,7 +2121,7 @@
     /* What gets broader does so about a line through its middle, along the pull, most on its outline and less and less in the ring. A half
        of a pair has the other one beside it, so it can only go the other way: there the line lies where they meet. */
     const about = toGrid(...at);
-    if (s.other) {
+    if (s.other && !s.front) {
       const { way, at: line } = meetingOf(s, s.other), far = ASIDE * (line - at[0] * way[0] - at[1] * way[1]);
       about.splice(0, 2, ...toGrid(at[0] + way[0] * far, at[1] + way[1] * far));
     }
@@ -2203,7 +2204,7 @@
       late: Float32Array.from(loose, (v) => T.late * clamp(v, 0, 1.2)),
       sink: heavy ? T.sink : 0, hz: T.hz, damp: T.damp, ripple: T.ripple, firm: T.firm, most: T.far * half / g, sag: T.sag, drawn: down,
       pivot: toGrid(...held),
-      meets: s.other ? turnBy(meetingOf(s, s.other).way, -lies).concat(MEETS) : null
+      meets: s.other && !s.front ? turnBy(meetingOf(s, s.other).way, -lies).concat(MEETS) : null
     });
     return {
       T, w, h, g, half, lies, turned, down, held, part, shows, swells, about, tightest, seam, sideOf, across, ground, rides, rideAt, flesh,
@@ -2614,6 +2615,7 @@
   /* How many dots of nothing a stiff piece may bring in from the rim of the picture, where its last row goes on. */
   const RIM = 16;
   const STAYS = [0, 0, 0, 0, 0];          // a stiff piece that does not move
+  const WHOLE = 1.3;          // one that lies before or behind another is a thing of its own: a hand takes the whole of it along, as wide as this share of half its width, and the dent stays where the finger is
   const SWING_KEPT = .4;          // seconds: how long the way it swings is remembered
   const FORWARD = .5;          // how much further towards us it comes when it gets broader, as a share of that
   const FILLS = 2;          // how often room is made and filled in one step
@@ -2949,14 +2951,14 @@
       const { T, g, half, lies, flesh } = region, from = spotOf(at);
       if (!T.reach || !on(from)) return null;
       const aside = turnBy(beside, -seen[2] - lies), p = [from[0] + aside[0] * half / g, from[1] + aside[1] * half / g];
-      const spot = (num(wide) || share * half) / g, hand = flesh.press({ at: p, size: spot });
+      const spot = (num(wide) || share * half) / g, hand = flesh.press({ at: p, size: s.front ? max(spot, WHOLE * half / g) : spot });
       const k = most ? T.reach * half / g : 1 / g, R = T.dent * half / g;
       let dent = null;
       return {
         to(v) {
           const [x, y] = turnBy([num(v[0]), num(v[1])], -seen[2] - lies), z = num(v[2]) * k;
           const sideways = Math.hypot(x, y) * k, inwards = max(0, -z);
-          const grip = sideways > inwards, deep = max(inwards, sideways * (grip ? .8 : .5)), broad = grip ? takes : 1;
+          const grip = sideways > inwards, deep = max(inwards, sideways * (grip ? .8 : .5)), broad = grip && !s.front ? takes : 1;
           hand.to([x * k * broad, y * k * broad, z]);          // what is gripped goes in where the hand is, not the whole of it
           if (deep < 1e-3 && !dent) return;
           if (!dent) {
@@ -3095,7 +3097,7 @@
        c.step(dt);          // before the bodies take their step
        c.part();            // after it */
   /* What is worn over both is a tie as well: where one goes the other is drawn along, and the more the tighter it is. tied: the share of its way a half that is moved by itself
-     brings the other one to, 0 to this. Where one half lies before the other (front: 1 or 2) they slide over each other and nothing pushes. */
+     brings the other one to, 0 to this. Where one half lies before the other (front: 1 or 2) they are two things: nothing pushes, and nothing is tied. */
   const TIED_MOST = .9, TIE_DAMPS = .5, EASY = .4;          // EASY: a body gives way in more than one manner, so less is needed than for a weight on a spring
   const ROWS = 7, PUSH = 4, SOFTEN = .5, RUB = .25;          // rows; how hard against the tie itself; how much is damped, across and along
   const PUSHED = .3;          // how far around a row the push reaches, as a share of half the width
@@ -3208,7 +3210,7 @@
       });
     }
     /* Where the middle of each half is, and the places that are drawn along: all that is seen of it, most in the middle. */
-    const tied = pair && both.every((b) => b.there) ? num(one.s.tied) : 0, mids = tied ? [one, other].map(({ s, body }) => body.shape.toGrid(...s.at)) : [], drawn = tied ? both.map((b) => Array.from(b.shape.shows, (v, i) => [i, v]).filter((v) => v[1] > .05)) : [];
+    const tied = pair && !one.s.front && both.every((b) => b.there) ? num(one.s.tied) : 0, mids = tied ? [one, other].map(({ s, body }) => body.shape.toGrid(...s.at)) : [], drawn = tied ? both.map((b) => Array.from(b.shape.shows, (v, i) => [i, v]).filter((v) => v[1] > .05)) : [];
     let before = null;
     /* A spring between the two, so stiff that the one that is not touched comes as far as `tied` says: k / (k + its own) of the way. */
     function pull(dt, pushes) {
@@ -3286,11 +3288,12 @@
     }];
   }
 
-  /* Which of them a hand or a blow can reach: where one half lies before the other, what touches both touches the front one only. */
-  const reachedBy = (list, o) => list.filter(({ s: { front, half, other } }) => {
-    if (!front || front === half || !Array.isArray(o.at)) return true;
-    const { at: [x, y], size: [a, b], turn } = other, [u, v] = turnBy([num(o.at[0]) - x, num(o.at[1]) - y], -num(turn) * PI / 180);
-    return Math.hypot(u / a, v / b) > 1;
+  /* Which of them a hand or a blow can reach. Where one half lies before the other they are two things: a touch is on one of them, the front one as far as that goes, and beside it on the nearer one. */
+  const reachedBy = (list, o) => list.filter(({ s: { at, size, turn, front, half, other } }) => {
+    if (!front || !other || !Array.isArray(o.at)) return true;
+    const offOf = (q) => { const [u, v] = turnBy([num(o.at[0]) - q.at[0], num(o.at[1]) - q.at[1]], -num(q.turn) * PI / 180); return Math.hypot(u / q.size[0], v / q.size[1]); };
+    const mine = offOf({ at, size, turn }), its = offOf(other), first = front === half;
+    return first ? mine <= 1 || mine <= its : its > 1 && its > mine;
   });
   /* ---- Springs: what is worn over soft parts ----
      Based on: a sheet with weight, held together by its own pull and carried by rubbing on what is under it, summed implicitly (Baraff and
@@ -3996,6 +3999,15 @@
       if (!anchor) to[2] += leans * num(own1.lean, 1);
       return [to, anchor ? [0, 0, 0] : way];
     }
+    /* Where one half lies before the other each has its own time: what the figure does comes to the one behind a little later, so they never go up and down as one. */
+    const LATER = .09;
+    function laterFor(q, dt, now) {
+      if (!q.s.front || q.s.front === q.s.half) return now;
+      const list = q.came || (q.came = []); list.push({ t: 0, now }); list.forEach((o, n) => { if (n < list.length - 1) o.t += dt; });
+      while (list.length > 2 && list[1].t >= LATER) list.shift();
+      const [a, b] = list; if (!b) return now; const k = clamp((a.t - LATER) / (a.t - b.t || 1)), part = a.t < LATER ? 0 : k, mix = (l, m) => l.map((v, n) => num(v) + (num(m[n]) - num(v)) * part);
+      return [mix(a.now[0], b.now[0]), mix(a.now[1], b.now[1])];
+    }
     /* For every cell a region with two handles reaches: how much of the first spring, of the second, and of the change in width it
        takes. */
     function reachOf(q, pictures) {
@@ -4111,9 +4123,10 @@
       bodies.forEach((q) => {
         if (calm) {
           q.body.restart();
+          q.came = null;
           return;
         }
-        const [to, seen] = carry(q, pose, body, push, world), passed = passOn(q, dt);
+        const [to, seen] = laterFor(q, dt, carry(q, pose, body, push, world)), passed = passOn(q, dt);
         to[0] += passed[0];
         to[1] += passed[1];
         const lifted = world.life ? 1 - world.life.breath * num(q.s.inputs.breath, 1) : 1;
@@ -4197,12 +4210,11 @@
     }
     /* What a hand does to one half of a pair goes through the ribs to the other, a little: as a jolt of what carries it. */
     const PASSES = .16, PASSED = .035;          // how much of the way, and in how many seconds
-    const BEHIND = .3;          // the share of that where one lies before the other
     function passOn(q, dt) {
       const to = [0, 0], was = q.passed || to;
       pressing.forEach((h) => {
-        if (!q.s.half || h.on.has(q) || ![...h.on].some((o) => o.s.group === q.s.group)) return;
-        const long = Math.hypot(...h.way) || 1, much = min(long, .45 * q.body.reach) / long * PASSES * (q.s.front ? BEHIND : 1);          // a hand that goes further takes nothing more along
+        if (!q.s.half || q.s.front || h.on.has(q) || ![...h.on].some((o) => o.s.group === q.s.group)) return;
+        const long = Math.hypot(...h.way) || 1, much = min(long, .45 * q.body.reach) / long * PASSES;          // a hand that goes further takes nothing more along
         to[0] -= h.way[0] * much;
         to[1] -= h.way[1] * much;
       });
@@ -4244,7 +4256,7 @@
         trunk.slow = null;
         hands.forEach(stopHand);
         contacts.forEach((c) => c.restart());
-        bodies.forEach((q) => q.body.restart());
+        bodies.forEach((q) => { q.body.restart(); q.came = null; });
         cloths.forEach((q) => q.cloth.restart());
       },
       /* What lies before and behind the soft parts, as one sheet (layersOf), and where the stiff pieces are now: middle, turn, way. */
