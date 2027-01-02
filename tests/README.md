@@ -9,6 +9,24 @@ npm run test:ci                  # same, but a missing jsdom FAILS (CI)
 python3 scripts/check-locales.py # locale bundles
 ```
 
+The other checks CI runs, and the contract test, which CI does not run:
+
+```
+uvx ruff@0.16.7 check src packages/forge-voice-core/src scripts   # the version is pinned in .github/workflows/ci.yml
+python3 scripts/check_installable.py --python 3.13                # builds the wheel and the sdist, installs each with pip
+
+# tests/contract/ against a DisPatch checkout, in DisPatch's own environment:
+git clone -b dev https://github.com/LaserLloyd/DisPatch_Chat.git ../DisPatch_Chat
+V=$PWD; cd ../DisPatch_Chat/backend
+DISPATCH_BACKEND=$PWD uv run --frozen --with-editable "$V" pytest -q -o testpaths= --rootdir "$V" "$V/tests/contract"
+```
+
+The audio tests need `ffmpeg` on `PATH` (`apt-get install ffmpeg`) and skip without it; set
+`DISPATCH_VOICE_REQUIRE_FFMPEG=1`, as CI does, to make a missing one fail.
+
+A plain Linux container runs everything above. Without the speech models (`dispatch-voice fetch-models`) about 50 tests
+skip and the contract test of the voice profiles fails; the browser harnesses need a Chromium.
+
 Use `uv sync --all-extras` (not a bare `uv sync`) on a machine that has the optional
 watermark extra installed: a bare sync removes it.
 
