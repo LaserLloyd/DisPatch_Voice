@@ -41,7 +41,8 @@ export function answerOf(raw, core = globalThis.UIComponents) {
 
 /**
  * One reply on its way through the server's voice. `push(text, whole)` = more of it, or all of it so
- * far; `end()` = that was the last; `stop()` = not a sound more. `onSay({ text, rate, pause_ms })`
+ * far; `end()` = that was the last; `stop()` = not a sound more; `open()` = go to the server now,
+ * what was pushed before is kept until then. `onSay({ text, rate, pause_ms })`
  * comes for each sentence, `onSound(pcm)` for its pieces, `onSaid()` at its end, `onOver(failed)` once.
  */
 export function readReply(url, { onSay, onSound, onSaid, onOver, WS = globalThis.WebSocket }) {
@@ -49,24 +50,28 @@ export function readReply(url, { onSay, onSound, onSaid, onOver, WS = globalThis
   let sent = 0;
   let waiting = [];
   let over = false;
-  const ws = new WS(url);
-  ws.binaryType = 'arraybuffer';
+  let ws = null;
   const finish = (failed) => { if (!over) { over = true; onOver(failed); } };
   const send = (frame) => { if (waiting) waiting.push(frame); else if (!over) ws.send(JSON.stringify(frame)); };
-  ws.onopen = () => { const all = waiting; waiting = null; all.forEach(send); };
-  ws.onmessage = ({ data }) => {
-    if (over) return;
-    if (typeof data !== 'string') { onSound(new Int16Array(data)); return; }
-    const m = JSON.parse(data);
-    if (m.type === 'say') onSay(m);
-    else if (m.type === 'said') onSaid();
-    else if (m.type === 'done') finish(false);
-  };
-  ws.onclose = (e) => {
-    if (!over) console.warn(`voice: reading aloud ended (${e.code} ${e.reason})`);
-    finish(true);
-  };
   return {
+    open() {
+      if (ws || over) return;
+      ws = new WS(url);
+      ws.binaryType = 'arraybuffer';
+      ws.onopen = () => { const all = waiting; waiting = null; all.forEach(send); };
+      ws.onmessage = ({ data }) => {
+        if (over) return;
+        if (typeof data !== 'string') { onSound(new Int16Array(data)); return; }
+        const m = JSON.parse(data);
+        if (m.type === 'say') onSay(m);
+        else if (m.type === 'said') onSaid();
+        else if (m.type === 'done') finish(false);
+      };
+      ws.onclose = (e) => {
+        if (!over) console.warn(`voice: reading aloud ended (${e.code} ${e.reason})`);
+        finish(true);
+      };
+    },
     push(text, whole = false) {
       if (whole && !text.startsWith(raw)) { raw = text; sent = answerOf(raw).length; return; }   // a repaired text: on from here
       raw = whole ? text : raw + text;
@@ -75,7 +80,7 @@ export function readReply(url, { onSay, onSound, onSaid, onOver, WS = globalThis
       sent = Math.max(sent, answer.length);
     },
     end() { send({ type: 'end' }); },
-    stop() { over = true; ws.close(); },
+    stop() { over = true; if (ws) ws.close(); },
   };
 }
 
@@ -233,11 +238,19 @@ export function createReadAloud(shell, {
       onOver(bad) {
         if (bad) { failed = true; stop(); return; }
         job.done = true;
+        connect();
         pump();
       },
     });
     jobs.push(job);
+    connect();
     return job;
+  }
+
+  /** One reply at a time goes to the voice, the next when it is made: DisPatch closes the oldest of too many sockets. */
+  function connect() {
+    const next = jobs.find((j) => !j.done);
+    if (next) next.reply.open();
   }
 
   function drop(job) {
@@ -275,7 +288,7 @@ export function createReadAloud(shell, {
     failed: stop,
     // The voice warms up while the bot thinks; a turn that ends without a word lets it go again.
     turn: () => { if (!jobs.some((j) => !j.id)) begin(null); },
-    settle() { for (const job of jobs.filter((j) => !j.id)) drop(job); pump(); },
+    settle() { for (const job of jobs.filter((j) => !j.id)) drop(job); connect(); pump(); },
     start: take,
     delta(id, text, whole) { const job = take(id); if (job) job.reply.push(text, whole); },
     streamDone(id, messageId) { read.add(messageId); const job = jobOf(id); if (job) job.reply.end(); },

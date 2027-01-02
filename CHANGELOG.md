@@ -13,6 +13,7 @@ All notable changes to DisPatch Voice.
 - **Speaker button works like a conference call.** A tap (or S) mutes and unmutes the speaker on this device: the reply voice, the phone's own voice and the tones go quiet while the reply keeps playing, captioned and reported as before, and the server is told nothing. A long press, right click or O opens the options (Mute speaker, and the output devices where the browser can choose one). The button is now shown on phones too. The mute is not remembered: each voice chat starts with the speaker on.
 
 ### Fixed
+- **Three or more replies waiting to be read aloud are all heard.** Each took a connection of its own, and DisPatch closes the oldest of too many; now one reply at a time connects.
 - **Mute only greys the ring.** With the microphone or the speaker off the character stays awake: it looks around, thinks and keeps saying the reply. It used to freeze and fade with the microphone off, and the speaker's mute did not show on it at all.
 - **Spoken acknowledgements in a cloned voice are back.** With version 1.0 of the tokenizers library, which a restart could bring in, every
   one failed to render. Both the old and the new library work now.

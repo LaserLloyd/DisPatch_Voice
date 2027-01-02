@@ -145,15 +145,35 @@ test('a turn without a word lets the voice go again; a second reply waits for th
   d.tell('start', 'r1');
   d.tell('start', 'r2');
   await tick(1);
-  d.sockets[2].say('Second.');
-  await tick(5);
-  assert.equal(d.sources.length, 0);
   d.sockets[1].say('First.');
   d.sockets[1].done();
+  await tick(1);
+  d.sockets[2].say('Second.');
   await tick(5);
+  assert.equal(d.sources.length, 1);
   d.sources[0].onended();
   await tick(5);
   assert.equal(d.sources.length, 2);
+}));
+
+test('three replies at once are all heard: one socket at a time, as DisPatch closes the oldest of too many', dom, () => desk(async (d) => {
+  d.button.click();
+  for (const id of ['r1', 'r2', 'r3']) {
+    d.tell('start', id);
+    d.tell('delta', id, `Reply ${id}.`, false);
+    d.tell('streamDone', id, `m-${id}`);
+  }
+  for (const i of [0, 1, 2]) {
+    await tick(5);
+    assert.equal(d.sockets.length, i + 1);
+    assert.equal(d.sockets[i].text, `Reply r${i + 1}.`);
+    assert.deepEqual(d.sockets[i].sent.at(-1), { type: 'end' });
+    d.sockets[i].say(`Reply r${i + 1}.`);
+    d.sockets[i].done();
+  }
+  for (const i of [0, 1, 2]) { await tick(5); d.sources[i].onended(); }
+  assert.equal(d.button.dataset.state, 'on');
+  assert.equal(d.said.at(-1), 'silent');
 }));
 
 test('a network that does not run gives way to lips', dom, () => desk(async (d) => {
